@@ -1,6 +1,6 @@
-![TuxArsenal](imagens/capa.svg)
+![TuxVolt](imagens/capa.svg)
 
-# TuxArsenal
+# TuxVolt
 
 **Open-source hardware control center for Linux.** · [Português](README.md)
 
@@ -8,7 +8,7 @@
 
 ## Why
 
-On Windows, each manufacturer ships its own app to control performance, fans, power and lighting. Almost none of them exist for Linux, so people have to combine several tools. TuxArsenal aims to bring it all together in one place, with a complete graphical interface.
+On Windows, each manufacturer ships its own app to control performance, fans, power and lighting. Almost none of them exist for Linux, so people have to combine several tools. TuxVolt aims to bring it all together in one place, with a complete graphical interface.
 
 ## How it works
 

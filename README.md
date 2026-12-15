@@ -1,6 +1,6 @@
-![TuxArsenal](imagens/capa.svg)
+![TuxVolt](imagens/capa.svg)
 
-# TuxArsenal
+# TuxVolt
 
 **Central de controle de hardware para Linux, em código aberto.** · [English](README.en.md)
 
@@ -8,7 +8,7 @@
 
 ## Por que existe
 
-No Windows, cada fabricante tem o seu programa para controlar desempenho, ventoinhas, energia e iluminação. No Linux, quase nenhum deles existe, e é preciso juntar várias ferramentas. O TuxArsenal quer reunir tudo em um só lugar, com interface gráfica completa e em português.
+No Windows, cada fabricante tem o seu programa para controlar desempenho, ventoinhas, energia e iluminação. No Linux, quase nenhum deles existe, e é preciso juntar várias ferramentas. O TuxVolt quer reunir tudo em um só lugar, com interface gráfica completa e em português.
 
 ## Como funciona
 
