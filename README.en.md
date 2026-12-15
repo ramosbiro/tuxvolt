@@ -2,43 +2,47 @@
 
 # TuxArsenal
 
-**Open-source control center for ASUS hardware on Linux.** · [Português](README.md)
+**Open-source hardware control center for Linux.** · [Português](README.md)
 
 > 🚧 **In development, early stage (December 2026).** There is nothing to download yet. This page shows the goal, the scope and the progress.
 
 ## Why
 
-Armoury Crate, the ASUS app that controls performance, fans, power and lighting, only exists for Windows. People who run Linux as their main system have to combine several tools and commands. TuxArsenal aims to bring that control together in one place, with a complete graphical interface.
+On Windows, each manufacturer ships its own app to control performance, fans, power and lighting. Almost none of them exist for Linux, so people have to combine several tools. TuxArsenal aims to bring it all together in one place, with a complete graphical interface.
 
-## Scope
+## How it works
 
-| Area | Planned scope | Status |
-|---|---|---|
-| Dashboard | Live temperatures, clocks, power draw, fans, memory and battery | Planned |
-| Performance | Silent, Balanced, Turbo and Manual profiles | Planned |
-| Fans | Per-profile curves, where the hardware allows it | Planned |
-| Power | CPU and GPU power limits, battery charge limit | Planned |
-| GPU | Graphics modes and integrated/dedicated switching | Planned |
-| Lighting | Keyboard, light bars and accessories, synchronized | Planned |
-| Peripherals | ASUS keyboards and mice connected to the computer | Planned |
-| Scenarios | Automatic profile switching by app, AC or battery | Planned |
+- **General dashboard, for any PC:** CPU, memory, graphics card, disks, temperatures, fans, power draw and battery in real time, depending on what the hardware reports to Linux.
+- **Arsenals, one module per brand:** each one brings that manufacturer's controls. The program detects the hardware and shows only what it supports.
 
-## How
+The dashboard shows the hardware of any PC; control is available on compatible models, which will be listed here as they are tested.
+
+## Roadmap
+
+| Stage | Arsenal | Scope | Status |
+|---|---|---|---|
+| 1 | General dashboard | Information and sensors on any PC | Planned |
+| 2 | ASUS | Performance profiles, fan curves, power, battery, keyboard and lighting | Planned |
+| 3 | Graphics cards | NVIDIA, then AMD and Intel | Planned |
+| 4 | Lighting | Multiple brands, integrating with OpenRGB | Planned |
+| 5 | Other brands | Lenovo, MSI, Gigabyte, Dell, HP and whatever the community can test | Planned |
+
+First test machine: ASUS ROG Flow Z13 (2022, i9-12900H and RTX 3050 Ti).
+
+## Design
 
 - A **system service** with minimal privileges that talks to the Linux kernel through its public interfaces. It is the only part that touches the hardware, and only within the limits the hardware itself reports.
 - A separate **graphical interface** that never runs as administrator.
-- **Hardware detection**: only what a given model really supports is shown.
+- **No untested controls:** a module only enables commands on models where they have been verified.
 - `.deb` (Debian, Ubuntu and derivatives) and `.rpm` (Fedora) **packages**. Flatpak for the interface at a later stage.
-
-First test machine: ROG Flow Z13 (2022, i9-12900H and RTX 3050 Ti).
 
 ## Related projects
 
-[asusctl](https://github.com/OpenGamingCollective/asusctl), [g-helper-linux](https://github.com/utajum/g-helper-linux) and [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB) already cover important parts of this. The focus here is a single interface, packaged for Debian and Fedora, with minimal privileges, building on what already works.
+[asusctl](https://github.com/OpenGamingCollective/asusctl), [g-helper-linux](https://github.com/utajum/g-helper-linux) and [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB) already cover important parts of this. The focus here is a single interface for several brands, building on what already works.
 
 ## Disclaimer
 
-Independent project, not affiliated with, sponsored or endorsed by ASUS. ASUS, ROG, Armoury Crate and Aura Sync are trademarks of ASUSTeK Computer Inc., mentioned only to indicate compatibility.
+Independent project, not affiliated with, sponsored or endorsed by any manufacturer. Brand names belong to their owners and are mentioned only to indicate compatibility.
 
 ## License
 

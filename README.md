@@ -2,53 +2,47 @@
 
 # TuxArsenal
 
-**Central de controle para equipamentos ASUS no Linux, em código aberto.** · [English](README.en.md)
+**Central de controle de hardware para Linux, em código aberto.** · [English](README.en.md)
 
 > 🚧 **Em desenvolvimento, fase inicial (dezembro de 2026).** Ainda não há versão para baixar. Esta página mostra o objetivo, o escopo e o andamento.
 
 ## Por que existe
 
-O Armoury Crate, programa da ASUS que controla desempenho, ventoinhas, energia e iluminação, só existe para Windows. Quem usa Linux como sistema principal precisa juntar várias ferramentas e comandos. O TuxArsenal quer reunir esse controle em um só lugar, com interface gráfica completa e em português.
+No Windows, cada fabricante tem o seu programa para controlar desempenho, ventoinhas, energia e iluminação. No Linux, quase nenhum deles existe, e é preciso juntar várias ferramentas. O TuxArsenal quer reunir tudo em um só lugar, com interface gráfica completa e em português.
 
-## O que vai fazer
+## Como funciona
 
-| Área | Escopo planejado | Situação |
-|---|---|---|
-| Painel | Temperaturas, frequências, consumo, ventoinhas, memória e bateria em tempo real | Planejado |
-| Desempenho | Perfis Silencioso, Equilibrado, Turbo e Manual | Planejado |
-| Ventoinhas | Curvas por perfil, onde o equipamento permitir | Planejado |
-| Energia | Limites de potência da CPU e da GPU, limite de carga da bateria | Planejado |
-| GPU | Modos da placa de vídeo e troca entre integrada e dedicada | Planejado |
-| Iluminação | Teclado, barras de luz e acessórios, com sincronização | Planejado |
-| Periféricos | Teclados e mouses ASUS ligados ao computador | Planejado |
-| Cenários | Troca automática de perfil por aplicativo, tomada ou bateria | Planejado |
+- **Painel geral, para qualquer PC:** processador, memória, placa de vídeo, discos, temperaturas, ventoinhas, consumo e bateria em tempo real, conforme o que o equipamento informa ao Linux.
+- **Arsenais, um módulo por marca:** cada um traz os controles daquele fabricante. O programa detecta o equipamento e mostra só o que ele aceita.
+
+O painel mostra o hardware de qualquer PC; o controle vale para os modelos compatíveis, que serão listados aqui conforme forem testados.
+
+## Plano
+
+| Etapa | Arsenal | Escopo | Situação |
+|---|---|---|---|
+| 1 | Painel geral | Informações e sensores de qualquer PC | Planejado |
+| 2 | ASUS | Perfis de desempenho, curvas de ventoinha, energia, bateria, teclado e iluminação | Planejado |
+| 3 | Placas de vídeo | NVIDIA, depois AMD e Intel | Planejado |
+| 4 | Iluminação | Várias marcas, em integração com o OpenRGB | Planejado |
+| 5 | Outras marcas | Lenovo, MSI, Gigabyte, Dell, HP e as que a comunidade puder testar | Planejado |
+
+Primeiro equipamento de testes: ASUS ROG Flow Z13 (2022, i9-12900H e RTX 3050 Ti).
 
 ## Como será feito
 
 - **Serviço do sistema** com o mínimo de permissões, que conversa com o kernel Linux pelas interfaces públicas dele. Só ele mexe no hardware, e só dentro dos limites que o próprio equipamento informa.
 - **Interface gráfica** separada, sem acesso de administrador.
-- **Detecção do equipamento**: só aparece o que aquele modelo realmente aceita.
+- **Nenhum controle sem teste:** um módulo só libera comandos nos modelos em que já foram conferidos.
 - **Pacotes** `.deb` (Debian, Ubuntu e derivados) e `.rpm` (Fedora). Flatpak para a interface em uma etapa seguinte.
-
-Primeiro equipamento de testes: ROG Flow Z13 (2022, i9-12900H e RTX 3050 Ti).
-
-## Andamento
-
-- [x] Nome, escopo e página do projeto
-- [ ] Levantamento do que cada modelo expõe no kernel
-- [ ] Serviço do sistema e leitura dos sensores
-- [ ] Perfis, ventoinhas e energia
-- [ ] Interface gráfica
-- [ ] GPU, iluminação e periféricos
-- [ ] Pacotes para Debian e Fedora
 
 ## Projetos relacionados
 
-[asusctl](https://github.com/OpenGamingCollective/asusctl), [g-helper-linux](https://github.com/utajum/g-helper-linux) e [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB) já cobrem partes importantes desse caminho. O foco aqui é reunir tudo em uma interface só, com pacotes para Debian e Fedora e o mínimo de permissões, aproveitando o que já funciona.
+[asusctl](https://github.com/OpenGamingCollective/asusctl), [g-helper-linux](https://github.com/utajum/g-helper-linux) e [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB) já cobrem partes importantes desse caminho. O foco aqui é reunir tudo em uma interface só, para várias marcas, aproveitando o que já funciona.
 
 ## Aviso
 
-Projeto independente, sem vínculo, patrocínio ou aprovação da ASUS. ASUS, ROG, Armoury Crate e Aura Sync são marcas da ASUSTeK Computer Inc., citadas aqui só para indicar compatibilidade.
+Projeto independente, sem vínculo, patrocínio ou aprovação de nenhum fabricante. As marcas citadas pertencem aos seus donos e aparecem aqui só para indicar compatibilidade.
 
 ## Licença
 
