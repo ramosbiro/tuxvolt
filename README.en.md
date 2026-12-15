@@ -32,6 +32,10 @@ Armoury Crate, the ASUS app that controls performance, fans, power and lighting,
 
 First test machine: ROG Flow Z13 (2022, i9-12900H and RTX 3050 Ti).
 
+## Related projects
+
+[asusctl](https://github.com/OpenGamingCollective/asusctl), [g-helper-linux](https://github.com/utajum/g-helper-linux) and [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB) already cover important parts of this. The focus here is a single interface, packaged for Debian and Fedora, with minimal privileges, building on what already works.
+
 ## Disclaimer
 
 Independent project, not affiliated with, sponsored or endorsed by ASUS. ASUS, ROG, Armoury Crate and Aura Sync are trademarks of ASUSTeK Computer Inc., mentioned only to indicate compatibility.

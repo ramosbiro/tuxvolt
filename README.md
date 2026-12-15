@@ -42,6 +42,10 @@ Primeiro equipamento de testes: ROG Flow Z13 (2022, i9-12900H e RTX 3050 Ti).
 - [ ] GPU, iluminação e periféricos
 - [ ] Pacotes para Debian e Fedora
 
+## Projetos relacionados
+
+[asusctl](https://github.com/OpenGamingCollective/asusctl), [g-helper-linux](https://github.com/utajum/g-helper-linux) e [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB) já cobrem partes importantes desse caminho. O foco aqui é reunir tudo em uma interface só, com pacotes para Debian e Fedora e o mínimo de permissões, aproveitando o que já funciona.
+
 ## Aviso
 
 Projeto independente, sem vínculo, patrocínio ou aprovação da ASUS. ASUS, ROG, Armoury Crate e Aura Sync são marcas da ASUSTeK Computer Inc., citadas aqui só para indicar compatibilidade.
