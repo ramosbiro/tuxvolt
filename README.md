@@ -40,6 +40,10 @@ Primeiro equipamento de testes: ASUS ROG Flow Z13 (2022, i9-12900H e RTX 3050 Ti
 
 [asusctl](https://github.com/OpenGamingCollective/asusctl), [g-helper-linux](https://github.com/utajum/g-helper-linux) e [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB) já cobrem partes importantes desse caminho. O foco aqui é reunir tudo em uma interface só, para várias marcas, aproveitando o que já funciona.
 
+## Ajustes avançados: por sua conta e risco
+
+Overclock, limites de potência e controle manual de ventoinhas podem causar instabilidade, perda de dados, desgaste ou dano ao equipamento, e podem afetar a garantia do fabricante. Quem usa decide e assume esse risco. O programa vai pedir que você leia e aceite este aviso antes do primeiro ajuste avançado, vai manter o texto nas configurações e vai oferecer a volta ao padrão de fábrica a qualquer momento. O software é fornecido sem garantia, nos termos da GPL-3.0.
+
 ## Aviso
 
 Projeto independente, sem vínculo, patrocínio ou aprovação de nenhum fabricante. As marcas citadas pertencem aos seus donos e aparecem aqui só para indicar compatibilidade.
