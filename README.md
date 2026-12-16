@@ -2,7 +2,7 @@
 
 # TuxVolt
 
-**Central de controle de hardware para Linux, em código aberto.** · [English](README.en.md)
+**Central de controle de hardware para Linux, em código aberto.** · **[Site](https://ramosbiro.github.io/tuxvolt/)** · [English](README.en.md)
 
 > 🚧 **Em desenvolvimento, fase inicial (dezembro de 2026).** Ainda não há versão para baixar. Esta página mostra o objetivo, o escopo e o andamento.
 

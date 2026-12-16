@@ -2,7 +2,7 @@
 
 # TuxVolt
 
-**Open-source hardware control center for Linux.** · [Português](README.md)
+**Open-source hardware control center for Linux.** · **[Website](https://ramosbiro.github.io/tuxvolt/?lang=en)** · [Português](README.md)
 
 > 🚧 **In development, early stage (December 2026).** There is nothing to download yet. This page shows the goal, the scope and the progress.
 
