@@ -134,3 +134,29 @@ class OnFakes(unittest.TestCase):
                 self.assertEqual(reader(files).read(), [])
             self.assertEqual(Graphics(files, lambda: None).read(), [])
             self.assertEqual(Machine(files).name, "")
+
+
+class ShapeTest(unittest.TestCase):
+    """The shape of the computer, with what real ones say and with boards that say nonsense."""
+
+    def kind(self, chassis, battery=False, screen=False, fans=0, disks=1, product="X", vendor="Y"):
+        with tempfile.TemporaryDirectory() as root:
+            fake = Fake.__new__(Fake)
+            fake.root = root
+            for name, text in (("sys_vendor", vendor), ("product_name", product), ("chassis_type", chassis)):
+                fake.put(f"/sys/class/dmi/id/{name}", text)
+            if battery:
+                fake.put("/sys/class/power_supply/BAT0/type", "Battery")
+            if screen:
+                fake.put("/sys/class/drm/card0-eDP-1/status", "connected")
+            for n in range(fans):
+                fake.put(f"/sys/class/hwmon/hwmon2/fan{n + 1}_input", 900)
+            for n in range(disks):
+                fake.put(f"/sys/block/sd{'abcdefgh'[n]}/removable", 0)
+            return Machine(Files(root)).kind
+
+    def test_shapes(self):
+        for wanted, what in (("laptop", {"chassis": 10, "battery": True, "screen": True}), ("tablet", {"chassis": 32, "battery": True, "screen": True}), ("tablet", {"chassis": 31, "battery": True}), ("desktop", {"chassis": 3, "fans": 3}), ("desktop", {"chassis": 7}),
+                             ("tower", {"chassis": 7, "fans": 7}), ("tower", {"chassis": 3, "disks": 6}), ("allinone", {"chassis": 13, "screen": True}), ("mini", {"chassis": 35}), ("mini", {"chassis": 3, "product": "NUC14RVH", "vendor": "Intel"}), ("handheld", {"chassis": 10, "battery": True, "screen": True, "product": "83E1", "vendor": "LENOVO"}),
+                             ("laptop", {"chassis": 2, "battery": True, "screen": True}), ("laptop", {"chassis": 3, "battery": True, "screen": True}), ("desktop", {"chassis": 1})):
+            self.assertEqual(self.kind(**what), wanted, what)

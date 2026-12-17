@@ -85,7 +85,7 @@ body:not([data-view=machine]) #modes{opacity:0;pointer-events:none;transform:tra
 @media (max-width:1080px){#dock button span{display:none}#dock button[aria-current] span{display:inline}}
 @media (max-width:760px),(max-aspect-ratio:1/1){
  #panel{width:100%;top:38vh;padding:14px 20px 20px}#scrim{background:linear-gradient(transparent 22%,rgb(5 4 12/.9) 46%)}#who{max-width:none;right:18px}
- .tag{width:29vw;position:fixed}.tag.right{text-align:left}.tag.right u{transform-origin:left;background:linear-gradient(90deg,var(--cold),var(--warm) 55%,var(--light))}#lines{display:none}.tag .n{font-size:30px}
+ .tag{width:29vw;position:fixed}.tag.right{text-align:left}.tag.right b{margin-left:0}.tag.right u{transform-origin:left;background:linear-gradient(90deg,var(--cold),var(--warm) 55%,var(--light))}#lines{display:none}.tag .n{font-size:30px}
  #dock button{padding:0 13px}#modes button{padding:10px 14px 12px;font-size:15px}.big .n{font-size:76px}}
 @media (max-height:620px){#modes{bottom:80px}#panel{bottom:80px}}
 .still *{transition-duration:.01s!important;animation:none!important}

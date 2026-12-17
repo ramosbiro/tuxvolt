@@ -11,7 +11,8 @@ const size = (b, d) => { const u = ['B', 'KB', 'MB', 'GB', 'TB']; let i = 0; whi
 const disk = b => b >= 1e12 ? `${num(b / 1e12, Math.round(b / 1e11) % 10 ? 1 : 0)} TB` : `${num(b / 1e9)} GB`;
 const warm = t => t == null ? '' : config.fahrenheit ? `${num(t * 9 / 5 + 32)} °F` : `${num(t)} °C`;
 
-const scene = new Scene($('#scene'));
+const scene = new Scene($('#scene')), bridge = window.webkit?.messageHandlers?.tuxvolt;
+const FORMS = ['tablet', 'laptop', 'desktop', 'tower', 'mini', 'allinone', 'handheld'], form = () => FORMS.includes(config.form) ? config.form : hello.machine.kind;
 
 // ---- numbers that glide, and get wider as they grow ------------------------
 
@@ -37,7 +38,7 @@ function glideAll(dt) {
 const tags = new Map(), lines = $('#lines'), NS = 'http://www.w3.org/2000/svg';
 function wanted() {
   const gpu = now.graphics[0] && 'gpu.' + now.graphics[0].card, disk = now.disks[0] && 'disk.' + now.disks[0].name, net = now.network[0] && 'net.' + now.network[0].name, fans = now.fans.length && 'fans', power = now.battery ? 'battery' : net;
-  const [left, right] = (hello.machine.kind === 'desktop' ? [['cpu', net, disk], ['memory', fans, gpu]] : [['cpu', 'memory', power], [gpu, fans, disk]]).map(side => side.filter(Boolean)); // on the side where the part is, so that the lines do not cross
+  const [left, right] = (['desktop', 'tower', 'allinone'].includes(form()) ? [['cpu', net, disk], ['memory', fans, gpu]] : [['cpu', 'memory', power], [gpu, fans, disk]]).map(side => side.filter(Boolean)); // on the side where the part is, so that the lines do not cross
   return { left, right };
 }
 function tell(id) {
@@ -208,7 +209,7 @@ function computer() {
 function settings() {
   const set = values => { config = { ...config, ...values }; send({ do: 'config', values }); dress(); }, cost = el('p'), news = el('p', { className: 'note' }), bar = el('div', { className: 'bar', hidden: true }, el('i')), look = el('button', { className: 'key', textContent: _('look_now'), onclick: () => send({ do: 'update' }) });
   const film = el('div', { className: 'film', role: 'radiogroup' }, ...['auto', ...Object.keys(PALETTES)].map(name => el('button', { role: 'radio', ariaChecked: String(config.palette === name), onclick: e => { [...film.children].forEach(c => c.ariaChecked = String(c === e.currentTarget)); set({ palette: name }); scene.pulse(); } }, el('i', { style: `background:linear-gradient(90deg,${(PALETTES[name] || PALETTES[forMaker(hello.machine.maker)]).join()})` }), name === 'auto' ? _('auto_color') : _('film_' + name))));
-  panel.replaceChildren(el('h2', { textContent: _('settings') }), block(_('film'), null, el('p', { textContent: _('film_note') }), film), block(_('every'), choice([.5, 1, 2, 5], config.every, v => set({ every: v }), v => `${num(v, v < 1 ? 1 : 0)} s`), cost), block(_('fahrenheit'), toggle(config.fahrenheit, v => set({ fahrenheit: v }))), block(_('motion'), toggle(config.motion, v => set({ motion: v }))),
+  panel.replaceChildren(el('h2', { textContent: _('settings') }), block(_('form'), null, el('p', { textContent: _('form_note', _(hello.machine.kind)) }), choice(['auto', ...FORMS], config.form || 'auto', v => { set({ form: v }); built = ''; receive({ now }); scene.pulse(); }, v => _(v === 'auto' ? 'form_auto' : v))), block(_('film'), null, el('p', { textContent: _('film_note') }), film), block(_('every'), choice([.5, 1, 2, 5], config.every, v => set({ every: v }), v => `${num(v, v < 1 ? 1 : 0)} s`), cost), block(_('fahrenheit'), toggle(config.fahrenheit, v => set({ fahrenheit: v }))), block(_('motion'), toggle(config.motion, v => set({ motion: v }))),
     block(_('updates'), toggle(config.updates, v => set({ updates: v })), el('p', { textContent: _('updates_on') }), el('div', { className: 'tools' }, look, news), bar), block(`TuxVolt ${hello.version}`, null, el('p', { textContent: _('about') }), el('p', { textContent: _('independent'), style: 'margin:8px 0' }), el('p', { textContent: _('no_warranty') }), el('div', { className: 'tools' }, ...['website', 'code', 'report'].map(l => el('button', { className: 'key', textContent: _(l), onclick: () => send({ do: 'open', link: l }) })))));
   return { now: () => { if (now.cost) cost.textContent = _('own_cost', `${num(now.cost, 1)}%`); }, update(u) { const busy = ['looking', 'downloading', 'installing'].includes(u.state); look.textContent = _(u.state === 'ready' ? 'install' : 'look_now'); look.disabled = busy; look.classList.toggle('main', u.state === 'ready'); news.textContent = !u.state ? '' : (u.state === 'other' ? _('updates_other') : _('update_' + u.state, u.version)) + (busy && u.progress != null ? ` ${num(100 * u.progress)}%` : ''); bar.hidden = !busy; bar.classList.toggle('busy', u.progress == null); bar.style.setProperty('--v', u.progress ?? 0); } };
 }
@@ -251,7 +252,7 @@ function receive(message) {
     now = message.now; beat = performance.now();
     remember('cpu', now.cpu.load); remember('memory', now.memory.load); remember('battery', now.battery?.watts); now.fans.forEach((f, n) => remember('fan.' + n, f[1])); now.graphics.forEach(g => remember('gpu.' + g.card, g.load ?? 0)); now.disks.forEach(d => remember('disk.' + d.name, d.load)); now.network.forEach(n => { remember(`net.${n.name}.received`, n.received); remember(`net.${n.name}.sent`, n.sent); });
     const info = { threads: hello.cpu.threads, efficient: hello.cpu.efficient, graphics: now.graphics.map(g => g.card), disks: now.disks.map(d => d.name), battery: !!now.battery, net: now.network[0]?.name, fans: now.fans.length }, same = JSON.stringify(info);
-    if (same !== built) { built = same; scene.build(hello.machine.kind, info); scene.resize(); }
+    if (same !== built) { built = same; scene.build(form(), info); resized = true; }
     scene.feed(now); scene.history(history.cpu); tagAll(); refresh?.now?.();
   }
   if (message.control) { const c = hello.controls.find(c => c.id === message.control.id); if (c) { const changed = c.value !== message.control.value; Object.assign(c, { value: message.control.value, said: message.control.worked === false ? _('did_not_take') : message.control.note ? _('holding_back', message.control.note) : '' }); if (message.control.worked === false) toast(_('did_not_take')); modes(); if (view === 'controls' && (changed || c.said) && c.kind !== 'range') refresh = controls(); } }
@@ -260,23 +261,28 @@ function receive(message) {
   if (message.stopped) toast(_(message.stopped.worked ? 'asked_to_end' : 'could_not_end', message.stopped.name));
 }
 
-let last = performance.now(), slow = 0, skip = 0;
+let last = performance.now(), slow = 0, skip = 0, resized = false, shape = 0;
+/** In the same frame that draws: a canvas that changes size is empty until the next drawing, and the page would blink. */
+function fit() {
+  resized = false; scene.resize(); if (!now) return;
+  tagAll(); light();
+  const is = Math.round(innerWidth / innerHeight * 4); if (is !== shape) { shape = is; scene.focus(part, ['part', 'machine'].includes(view) ? null : view); } // the bar of a phone that comes and goes does not move the camera
+}
 function frame(time) {
   requestAnimationFrame(frame);
   const dt = Math.min(.1, (time - last) / 1000);
-  if (config.motion === false && dt < .2 && time - last < 200) return; // without movement, a few times a second are enough
-  if (document.hidden || (!document.hasFocus() || now?.battery?.state === 'discharging' && scene.calm > 5) && !scene.fixed && (skip ^= 1)) return; // half as often on battery, or behind another window
+  if (resized) fit(); else if (config.motion === false && time - last < 200) return; // without movement, a few times a second are enough
+  else if (document.hidden || bridge && (!document.hasFocus() || now?.battery?.state === 'discharging' && scene.calm > 5) && !scene.fixed && (skip ^= 1)) return; // half as often on battery, or behind another window
   last = time; if (!now) return;
-  slow += (dt - slow) * .05; if (!scene.fixed && slow > .045 && scene.quality > .5 && scene.revealed > 4) { scene.quality -= .25; slow = .02; scene.bloom.enabled = scene.quality > .5; scene.resize(); } // a modest card gets a lighter picture
+  slow += (dt - slow) * .12; if (!scene.fixed && slow > .042 && scene.quality > .5 && scene.revealed > 1.5) { scene.lighter(); slow = .02; scene.resize(); } // a modest card gets a lighter picture
   scene.frame(dt); glideAll(dt); connect(); if (view !== 'machine') refresh?.frame?.(); if (still < 60) { tint(); still++; }
 }
-addEventListener('resize', () => { scene.resize(); if (now) { tagAll(); light(); scene.focus(part, ['part', 'machine'].includes(view) ? null : view); } });
+addEventListener('resize', () => { resized = true; });
 addEventListener('keydown', e => { if (e.key === 'Escape') go('machine'); if (e.ctrlKey && e.key >= '1' && e.key <= '6') { e.preventDefault(); go(Object.keys(PAGES)[e.key - 1]); } if (view === 'part' && /^Arrow(Left|Right)$/.test(e.key)) { const all = order(); go('part', all[(all.indexOf(part) + (e.key === 'ArrowRight' ? 1 : -1) + all.length) % all.length]); } });
 scene.touched = id => id ? go('part', id) : view !== 'machine' && go('machine');
 scene.over = id => { $('#scene').classList.toggle('over', !!id); for (const [k, t] of tags) t.node.classList.toggle('lit', k === id); };
 
 window.tuxvolt = { receive, go, scene };
 scene.fixed = /fixed/.test(location.search);
-const bridge = window.webkit?.messageHandlers?.tuxvolt;
 if (bridge) { send = what => bridge.postMessage(JSON.stringify(what)); send({ do: 'hello' }); } else send = await (await import('./demo.js')).demo(receive);
 requestAnimationFrame(frame);

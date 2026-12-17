@@ -2,6 +2,13 @@
 
 This project follows [semantic versioning](https://semver.org).
 
+## 0.1.1 (2026-12-17)
+
+- Three more shapes: full tower, with up to six fans and four disks in place, mini PC and all-in-one.
+- It finds out the shape better: besides what the maker wrote in the board, it looks at the battery, the screen, the fans and the disks. If it is still wrong, as it may be in a computer built at home, pick the right one in the settings.
+- The picture no longer goes dark for an instant when the window changes size, and the outlines of the chips no longer tremble.
+- Smoother lines, and a lighter picture from the first second on computers without a graphics card.
+
 ## 0.1.0 (2026-12-16)
 
 First version.

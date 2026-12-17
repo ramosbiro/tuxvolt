@@ -4,7 +4,9 @@ import platform
 import re
 
 _VOID = re.compile(r"^(to be filled.*|system (manufacturer|product name|version)|default string|not (applicable|specified|available)|o\.?e\.?m\.?|none|unknown|x+|0+|-)?$", re.I)
-PORTABLE, TABLET, HANDHELD = (8, 9, 10, 14), (30, 31, 32), (11,)
+# What the maker writes in the board (SMBIOS, type of chassis)
+PORTABLE, TABLET, HANDHELD, TOWER, ALL_IN_ONE, MINI = (8, 9, 10, 14), (30, 31, 32), (11,), (3, 4, 5, 6, 7, 15, 16, 17, 23, 24), (13,), (34, 35, 36)
+SMALL = re.compile(r"\bnuc\d*|\bbrix\b|deskmini|beelink|minisforum|gmktec|geekom|\bmini ?pc\b|mac ?mini|\btiny\b|\bpn\d\d\b|\bser\d\b|steam machine", re.I)
 MAKERS = {"asustek computer inc.": "ASUS", "asus": "ASUS", "lenovo": "Lenovo", "dell inc.": "Dell", "alienware": "Alienware", "hp": "HP", "hewlett-packard": "HP", "micro-star international co., ltd.": "MSI", "msi": "MSI",
           "gigabyte technology co., ltd.": "Gigabyte", "gigabyte": "Gigabyte", "acer": "Acer", "razer": "Razer", "samsung electronics co., ltd.": "Samsung", "framework": "Framework", "valve": "Valve", "asrock": "ASRock",
           "microsoft corporation": "Microsoft", "apple inc.": "Apple", "system76": "System76", "tuxedo": "TUXEDO", "huawei": "Huawei", "lg electronics": "LG", "positivo": "Positivo", "qemu": "QEMU", "raspberry pi foundation": "Raspberry Pi"}
@@ -33,12 +35,26 @@ class Machine:
         if self.virtual and self.maker == "QEMU":
             self.model, self.series = "", ""  # it would be the name of a chipset of 1996
         words = f"{product} {family} {version}".lower()
+        self.kind = self._kind(chassis, words, f"{vendor} {self.model}")
+
+    def _kind(self, chassis, words, name):
+        """The shape of the computer. The type of chassis says it, but boards of home-made computers may say anything: a
+        battery and a screen of its own weigh more. Nothing tells a full tower from a smaller one: many fans or disks do."""
+        own_screen = any(re.match(r"card\d+-(eDP|LVDS|DSI)", one) for one in self.files.list("/sys/class/drm"))
+        battery = any(self.files.text(f"/sys/class/power_supply/{one}/type") == "Battery" and self.files.text(f"/sys/class/power_supply/{one}/scope") != "Device" for one in self.files.list("/sys/class/power_supply"))
         if re.search(r"steam deck|jupiter|galileo|rog ally|rc7\dx?l|legion go|83e1|83l3|83n6|83q2|claw|ayaneo|onexplayer|win (mini|max|4)", words) or chassis in HANDHELD:
-            self.kind = "handheld"
-        elif chassis in TABLET:
-            self.kind = "tablet"
-        else:
-            self.kind = "laptop" if chassis in PORTABLE or not chassis and files.list("/sys/class/power_supply") else "desktop"
+            return "handheld"
+        if chassis in TABLET:
+            return "tablet"
+        if chassis in PORTABLE and (battery or own_screen or not self.virtual) or battery and (own_screen or chassis not in TOWER):
+            return "laptop"
+        if chassis in ALL_IN_ONE or own_screen and not battery:
+            return "allinone"
+        if chassis in MINI or SMALL.search(name):
+            return "mini"
+        fans = sum(re.fullmatch(r"fan\d+_input", name) is not None and bool(self.files.number(f"/sys/class/hwmon/{chip}/{name}")) for chip in self.files.list("/sys/class/hwmon") for name in self.files.list(f"/sys/class/hwmon/{chip}"))
+        disks = sum(bool(re.match(r"sd|nvme|hd", one)) and not self.files.number(f"/sys/block/{one}/removable") for one in self.files.list("/sys/block"))
+        return "tower" if fans >= 6 or disks >= 5 else "desktop"
 
     @staticmethod
     def _clean(text):

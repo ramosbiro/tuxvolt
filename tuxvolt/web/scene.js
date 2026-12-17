@@ -25,7 +25,7 @@ function shell(heat = .5, strength = 1) {
 }
 /** A chip: dark body, lit from inside by how warm it is. */
 function chip(heat = .4) {
-  return new T.ShaderMaterial({ uniforms: { ...shared, uHeat: { value: heat }, uGlow: { value: .5 } }, vertexShader: VERTEX,
+  return new T.ShaderMaterial({ polygonOffset: true, polygonOffsetFactor: 1.5, polygonOffsetUnits: 2, uniforms: { ...shared, uHeat: { value: heat }, uGlow: { value: .5 } }, vertexShader: VERTEX, // a little behind its own outline: at the same depth the two fight, and the line flickers
     fragmentShader: `${PAINT}${SWEEP} uniform float uHeat,uGlow; void main(){float e=edge();if(e<0.)discard;vec3 n=normalize(vNormalW),v=normalize(cameraPosition-vWorld);float f=pow(1.-max(dot(n,v),0.),3.);float lit=.5+.5*dot(n,normalize(vec3(.3,1.,.5)));
       vec3 c=mix(vec3(.018,.017,.03),paint(uHeat)*.5,.12+uGlow*.3)*(.5+lit)+paint(min(1.,uHeat+.12))*f*(.35+uGlow*.7);c+=paint(.8)*exp(-e*9.)+paint(.86)*ring()*.7;gl_FragColor=vec4(c,1.);}` });
 }
@@ -116,6 +116,10 @@ const KINDS = {
   handheld: { size: [3.7, 1.45], cpu: [-.2, -.2, .56], gpu: [.45, -.2, .34], memory: [-.2, .24, .6, .16], disk: [.5, .3, .42, .16], battery: [0, .5, 1.5, .26], net: [-.72, -.3, .22, .2], fans: [[.98, -.22, .3]] },
 };
 KINDS.tablet = { ...KINDS.laptop, size: [3.3, 2.2] };
+KINDS.desktop.stand = true; // the board is upright, and the parts look at who sits in front
+KINDS.tower = { ...KINDS.desktop, size: [2.5, 2.9], tall: 1, disk: [-.2, .05, .72, .18], fans: [[-.98, -.95, .34], [1.5, -1.12, .44], [1.5, -.1, .44], [1.5, .92, .44], [-.3, -1.62, .36], [.62, -1.62, .36]] };
+KINDS.mini = { size: [2.1, 2.1], cpu: [-.2, -.3, .62], gpu: [.55, -.38, .34], memory: [-.1, .34, .9, .2], disk: [-.1, .68, .62, .18], battery: null, net: [.72, .28, .26, .24], fans: [[.42, -.02, .46]] };
+KINDS.allinone = { ...KINDS.laptop, size: [3.9, 2.4], battery: null, stand: true, cpu: [-.5, -.3, .6], gpu: [.45, -.3, .48], fans: [[-1.45, -.35, .4], [1.4, -.35, .4]] };
 
 export class Scene {
   constructor(canvas) {
@@ -127,12 +131,13 @@ export class Scene {
     this.look = V(0, 0, 0); this.eye = { turn: -.55, tilt: .62, far: 8.4 }; this.goal = { look: V(0, 0, 0), turn: -.55, tilt: .62, far: 7.2, shift: 0, rise: 0 }; this.shift = 0; this.rise = 0;
     this.hand = { turn: 0, tilt: 0, vt: 0, vl: 0 };
     this.open = 0; this.openGoal = .5; this.parts = {}; this.links = []; this.layers = []; this.fans = []; this.motion = true; this.started = 0; this.revealed = 0; this.calm = 0;
-    this.composer = new EffectComposer(this.gl);
+    const context = this.gl.getContext(), about = context.getExtension('WEBGL_debug_renderer_info'), soft = /swiftshader|llvmpipe|softpipe|software|basic render/i.test(about ? context.getParameter(about.UNMASKED_RENDERER_WEBGL) : ''); // no graphics card: the processor draws
+    this.composer = new EffectComposer(this.gl, new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType, samples: soft ? 0 : 4 }));
     this.composer.addPass(new RenderPass(this.world, this.camera));
     this.bloom = new UnrealBloomPass(new T.Vector2(256, 256), .5, .5, .2);
     this.composer.addPass(this.bloom);
     this.composer.addPass(new OutputPass());
-    this.quality = 1; this.fixed = false;
+    this.quality = soft ? .75 : 1; this.fixed = false;
     this._floor();
     this._hand();
   }
@@ -185,15 +190,15 @@ export class Scene {
     this.links.forEach(l => this.world.remove(l.stream.points));
     this.parts = {}; this.links = []; this.layers = []; this.fans = []; this.air = [];
     const K = KINDS[kind] || KINDS.laptop, body = this.body = new T.Group(), board = this.board = new T.Group(), line = rim(.3, .8), hot = rim(.62, .8);
-    this.kind = KINDS[kind] ? kind : 'laptop';
+    this.kind = KINDS[kind] ? kind : 'laptop'; this.stand = !!K.stand; const box = kind === 'desktop' || kind === 'tower';
     this.world.add(body); body.add(board);
     const [W, D] = K.size;
     const layer = (object, y, gap) => { object.userData = { y, gap }; body.add(object); this.layers.push(object); return object; };
     // the board itself, with its traces
     const pcb = new T.Mesh(new T.PlaneGeometry(W * .93, D * .62), new T.ShaderMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending, uniforms: { ...shared, uMap: { value: this._traces(W * .93, D * .62, K) } }, vertexShader: VERTEX.replace('varying vec3 vLocal;', 'varying vec3 vLocal; varying vec2 vUv;').replace('{vLocal', '{vUv=uv;vLocal'),
       fragmentShader: `${PAINT}${SWEEP} varying vec2 vUv; uniform sampler2D uMap; void main(){if(edge()<0.)discard;vec4 m=texture2D(uMap,vUv);float run=pow(.5+.5*sin(vUv.x*14.+vUv.y*9.-uTime*2.2),8.);gl_FragColor=vec4(paint(.22+run*.42)*(m.r*(.5+run*1.)+.02)+paint(.9)*ring()*(.12+m.r),1.);}` }));
-    pcb.rotation.x = -Math.PI / 2; pcb.position.set(0, -.03, kind === 'desktop' ? 0 : -D * .16); board.add(pcb);
-    if (kind === 'desktop') pcb.scale.set(.82, 1.5, 1);
+    pcb.rotation.x = -Math.PI / 2; pcb.position.set(0, -.03, box || kind === 'mini' ? 0 : -D * .16); board.add(pcb);
+    if (box) pcb.scale.set(.82, 1.5, 1); else if (kind === 'mini') pcb.scale.set(1, 1.45, 1);
 
     const put = (name, group, x, z, touch) => { board.add(at(group, x, 0, z)); this.parts[name] = { group, touch: touch || [group], heat: .4, anchor: new T.Object3D() }; group.add(this.parts[name].anchor); this.parts[name].anchor.position.y = .12; return this.parts[name]; };
     // processor: the threads are a skyline on it
@@ -207,8 +212,8 @@ export class Scene {
       if (n === 0) {
         const w = p[2], d = p[3] || p[2];
         g.add(solid(plate(w, .05, d, .03), chip(), hot));
-        const grid = new Towers(96, kind === 'desktop' ? 24 : 12, w * (kind === 'desktop' ? .9 : .66), d * .66, .22, .8); grid.mesh.position.y = .03; g.add(grid.mesh);
-        if (kind !== 'desktop') for (let i = 0; i < 4; i++) g.add(at(solid(plate(.1, .035, .16, .01), chip(.35), null), (i % 2 ? 1 : -1) * (w / 2 + .09), 0, (i < 2 ? -1 : 1) * w * .24));
+        const grid = new Towers(96, box ? 24 : 12, w * (box ? .9 : .66), d * .66, .22, .8); grid.mesh.position.y = .03; g.add(grid.mesh);
+        if (!box) for (let i = 0; i < 4; i++) g.add(at(solid(plate(.1, .035, .16, .01), chip(.35), null), (i % 2 ? 1 : -1) * (w / 2 + .09), 0, (i < 2 ? -1 : 1) * w * .24));
         Object.assign(put('gpu.' + id, g, p[0], p[1]), { grid, wave: 0 });
       } else {
         g.add(solid(plate(.2, .05, .2, .02), chip(), hot));
@@ -221,11 +226,11 @@ export class Scene {
     const cells = new Towers(8, tall ? 2 : 8, m[2] * .92, m[3] * .86, .1, .78, () => 1, .3, .6); cells.mesh.position.y = .01; mem.add(cells.mesh);
     Object.assign(put('memory', mem, m[0], m[1]), { cells });
     // disks
-    info.disks.slice(0, 2).forEach((id, n) => {
-      const d = K.disk, g = new T.Group();
+    info.disks.slice(0, box ? 4 : 2).forEach((id, n) => {
+      const bay = box && n > 0, d = bay ? [1.02, .98 + (n - 1) * (K.tall ? .34 : .28), .5, .22] : K.disk, g = new T.Group(); // the first on the board, the others in the bays
       g.add(solid(plate(d[2], .03, d[3], .02), chip(.3), line));
       const blocks = new Towers(5, 5, d[2] * .9, d[3] * .7, .07, .82, () => 1, .26, .56); blocks.mesh.position.y = .015; g.add(blocks.mesh);
-      Object.assign(put('disk.' + id, g, d[0] + (kind === 'desktop' && n ? -.1 : 0), d[1] + n * (d[3] + .09)), { blocks });
+      Object.assign(put('disk.' + id, g, d[0], d[1] + (bay ? 0 : n * (d[3] + .09))), { blocks });
     });
     // battery
     if (K.battery && info.battery) {
@@ -251,21 +256,36 @@ export class Scene {
     if (info.net) link('net.' + info.net, 'cpu', 26, 26, .3);
     link('battery', 'cpu', 40, 46, .26); if (gpu) link('battery', gpu, 40, 40, .26);
 
-    this._case(kind, W, D, layer, line);
+    this._case(this.kind, W, D, layer, line, K);
     shared.uReveal.value = -3.2; this.revealed = 0;
     this.focus(null);
   }
 
-  _case(kind, W, D, layer, line) {
+  _case(kind, W, D, layer, line, K) {
     const body = this.body;
-    if (kind === 'desktop') {
-      this.board.rotation.set(0, 0, 0);
+    if (kind === 'desktop' || kind === 'tower') {
+      const high = K.tall ? 4.1 : 3.2, long = K.tall ? 3.9 : 3.5, low = high / 2;
       body.rotation.set(Math.PI / 2 - .0, 0, 0); // the board stands up, parts to the viewer
-      const back = layer(solid(plate(3.5, .05, 3.2, .06), shell(.4), line), -.2, -.35); back.position.x = .22;
-      const glass = layer(solid(plate(3.5, .02, 3.2, .06), shell(.5, .9), line), .95, 1.1); glass.position.x = .22;
-      [[.22, -1.6, 3.5, .04], [.22, 1.6, 3.5, .04]].forEach(([x, z, w, d]) => layer(at(solid(plate(w, 1.1, d, .02), shell(.42, .7), line), x, 0, z), .38, .2));
-      const power = layer(at(solid(plate(.9, .5, .55, .03), shell(.5, .9), line), -.9, 0, 1.2), .1, .1); power.userData.gap = .1;
-      this.body.position.y = .35;
+      const back = layer(solid(plate(long, .05, high, .06), shell(.4), line), -.2, -.35); back.position.x = .22;
+      const glass = layer(solid(plate(long, .02, high, .06), shell(.5, .9), line), .95, 1.1); glass.position.x = .22;
+      [-low, low].forEach(z => layer(at(solid(plate(long, 1.1, .04, .02), shell(.42, .7), line), .22, 0, z), .38, .2));
+      layer(at(solid(plate(.9, .5, .55, .03), shell(.5, .9), line), -.9, 0, low - .4), .1, .1);
+      [-1, 1].forEach(side => layer(at(solid(plate(.5, .9, .1, .02), shell(.5, .8), line), .22 + side * long * .38, 0, low + .08), .38, .2));
+      return;
+    }
+    if (kind === 'allinone') {
+      body.rotation.set(Math.PI / 2, 0, 0);
+      layer(solid(plate(W, .05, D, .1), shell(.42), line), -.14, -.3);
+      const screen = layer(solid(plate(W * 1.04, .03, D * 1.12, .08), shell(.5, .8), line), .16, 1.0); screen.add(at(this._screen(W * .99, D * 1.02), 0, .03, 0));
+      layer(at(solid(plate(.5, .06, .95, .04), shell(.5, .8), line), 0, 0, D * .72), -.14, -.3); layer(at(solid(plate(1.7, .95, .06, .03), shell(.5, .9), line), 0, 0, D * .95), .1, 0);
+      return;
+    }
+    if (kind === 'mini') {
+      body.rotation.set(0, 0, 0);
+      layer(solid(plate(W, .06, D, .22), shell(.42), line), -.2, -.34);
+      const lid = layer(solid(plate(W, .05, D, .22), shell(.5, .9), line), .42, .62); lid.add(at(solid(new T.TorusGeometry(W * .3, .012, 8, 72).rotateX(Math.PI / 2), rim(.4, .7), null), 0, .04, 0));
+      const ring = layer(solid(plate(W, .26, D, .22), shell(.4, .55), line), .1, .06);
+      [-.5, -.2, .1, .4].forEach((x, n) => ring.add(at(solid(plate(n > 1 ? .16 : .22, .09, .04, .01), chip(.5), null), x * W * .8, 0, D / 2)));
       return;
     }
     body.rotation.set(0, 0, 0); body.position.y = 0;
@@ -336,11 +356,11 @@ export class Scene {
 
   /** Flies to a part, or back to the whole machine. `view` is one of the pages that are not a part. */
   focus(name, view) {
-    const p = name && this.parts[name], wide = this.gl.domElement.clientWidth / Math.max(1, this.gl.domElement.clientHeight), narrow = wide < 1 ? 1.5 : wide < 1.3 ? 1.18 : 1, stand = this.kind === 'desktop';
+    const p = name && this.parts[name], wide = this.gl.domElement.clientWidth / Math.max(1, this.gl.domElement.clientHeight), narrow = wide < 1 ? 1.5 : wide < 1.3 ? 1.18 : 1, stand = this.stand;
     this.aim = p ? name : null; this.hand.turn = this.hand.tilt = this.hand.vt = this.hand.vl = 0; this.zoom = 1;
     if (p) { this.openGoal = 1; this.goal = { turn: stand ? -.3 : -.7, tilt: stand ? .12 : .5, far: (name === 'battery' || name === 'fans' ? 3.8 : 2.7) * narrow, shift: wide < 1 ? 0 : .2, rise: wide < 1 ? .2 : 0 }; }
     else if (view) { this.openGoal = view === 'computer' ? 1 : .35; this.goal = { turn: view === 'processes' ? .6 : .5, tilt: stand ? .18 : view === 'sensors' ? 1.2 : .7, far: (view === 'computer' ? 10 : 9) * narrow, shift: wide < 1 ? 0 : .24, rise: wide < 1 ? .26 : 0 }; }
-    else { this.openGoal = .55; this.goal = { turn: this.kind === 'laptop' ? -.42 : -.5, tilt: stand ? .16 : .56, far: (stand ? 9.6 : this.kind === 'laptop' ? 10.2 : this.kind === 'tablet' ? 9.4 : 8.8) * narrow, shift: 0, rise: .085 }; }
+    else { this.openGoal = .55; this.goal = { turn: this.kind === 'laptop' ? -.42 : -.5, tilt: stand ? .16 : .56, far: ({ desktop: 9.6, tower: 11.6, allinone: 9.6, mini: 7.2 }[this.kind] || (this.kind === 'laptop' ? 10.2 : this.kind === 'tablet' ? 9.4 : 8.8)) * narrow, shift: 0, rise: .085 }; }
   }
   /** Energy goes through the whole machine: a change of mode. */
   pulse(name = 'cpu') { const p = this.parts[name] || this.parts.cpu; p.anchor.getWorldPosition(shared.uPulseFrom.value); shared.uPulse.value = 0; }
@@ -348,10 +368,17 @@ export class Scene {
 
   resize() {
     const w = this.canvas.clientWidth, h = this.canvas.clientHeight, ratio = Math.min(window.devicePixelRatio || 1, 2) * this.quality;
-    if (!w || !h) return;
+    if (!w || !h || this.sized === [w, h, ratio].join()) return;
+    this.sized = [w, h, ratio].join();
     this.gl.setPixelRatio(ratio); this.gl.setSize(w, h, false); this.composer.setPixelRatio(ratio); this.composer.setSize(w, h);
     this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
     this.dust.material.uniforms.uScale.value = h * ratio / 800; this.links.forEach(l => { l.stream.u.uScale.value = h * ratio / 800; });
+  }
+
+  /** For a modest card: fewer points, then no glow and no smoothing. */
+  lighter() {
+    this.quality -= .25; this.bloom.enabled = this.quality > .5;
+    for (const target of [this.composer.renderTarget1, this.composer.renderTarget2]) if (target.samples) { target.samples = 0; target.dispose(); }
   }
 
   frame(dt) {
@@ -363,7 +390,7 @@ export class Scene {
     CASE.value += ((this.aim ? .16 : 1) - CASE.value) * soft(3);
     this.open += (this.openGoal - this.open) * soft(2.6);
     for (const l of this.layers) l.position.y = l.userData.y + l.userData.gap * this.open;
-    const breathe = this.motion ? Math.sin(t * .7) * .035 : 0; this.body.position.y = (this.kind === 'desktop' ? .35 : -.05) + breathe;
+    const breathe = this.motion ? Math.sin(t * .7) * .035 : 0; this.body.position.y = ({ desktop: .35, tower: .62, allinone: .55 }[this.kind] ?? -.05) + breathe;
     for (const p of Object.values(this.parts)) {
       if (p.goal == null) continue;
       p.heat += (p.goal - p.heat) * soft(2); p.shown = (p.shown || 0) + ((p.load || 0) - (p.shown || 0)) * soft(3);
@@ -377,10 +404,10 @@ export class Scene {
     for (const l of this.links) {
       const s = l.stream;
       if (s.from) { // the air: it leaves as warm as the chips are
-        s.from.getWorldPosition(a); s.u.uA.value.copy(a); const up = this.kind === 'desktop'; b.copy(a).add(up ? V(0, 1.4, .5) : V(0, .9, -2.4)); s.u.uB.value.copy(b); s.u.uC.value.copy(a).lerp(b, .45).add(up ? V(0, 0, .3) : V(0, -.1, 0)); s.goal = Math.min(1, (this.fans[s.fan]?.speed || 0) / 5200); s.u.uHeat.value = this.parts.cpu.heat;
+        s.from.getWorldPosition(a); s.u.uA.value.copy(a); const up = this.stand; b.copy(a).add(up ? V(0, 1.4, .5) : V(0, .9, -2.4)); s.u.uB.value.copy(b); s.u.uC.value.copy(a).lerp(b, .45).add(up ? V(0, 0, .3) : V(0, -.1, 0)); s.goal = Math.min(1, (this.fans[s.fan]?.speed || 0) / 5200); s.u.uHeat.value = this.parts.cpu.heat;
       } else {
         const from = this.parts[l.a], to = this.parts[l.b]; from.anchor.getWorldPosition(a); to.anchor.getWorldPosition(b); s.u.uA.value.copy(a); s.u.uB.value.copy(b);
-        s.u.uC.value.copy(a).add(b).multiplyScalar(.5).add(this.kind === 'desktop' ? V(0, 0, l.arc) : V(0, l.arc, 0)); s.goal = Math.max(from.shown || 0, from.busy || 0) * .5 + (to.shown || 0) * .5; s.u.uHeat.value = .35 + .6 * Math.max(from.heat, to.heat) * .8;
+        s.u.uC.value.copy(a).add(b).multiplyScalar(.5).add(this.stand ? V(0, 0, l.arc) : V(0, l.arc, 0)); s.goal = Math.max(from.shown || 0, from.busy || 0) * .5 + (to.shown || 0) * .5; s.u.uHeat.value = .35 + .6 * Math.max(from.heat, to.heat) * .8;
       }
       if (this.motion) s.move(dt);
     }
@@ -392,7 +419,7 @@ export class Scene {
     this.hand.tilt = Math.min(1.45 - g.tilt, Math.max(-.2 - g.tilt, this.hand.tilt));
     const drift = this.motion && this.calm > 4 ? Math.sin(t * .16) * .16 : 0;
     e.turn += (g.turn + this.hand.turn + drift - e.turn) * k * 1.4; e.tilt += (g.tilt + this.hand.tilt - e.tilt) * k * 1.4; e.far += (g.far * (this.zoom || 1) - e.far) * k; this.shift += (g.shift - this.shift) * k; this.rise += (g.rise - this.rise) * k;
-    if (this.aim && this.parts[this.aim]) this.parts[this.aim].anchor.getWorldPosition(a); else a.set(0, this.kind === 'laptop' ? .62 : .08, this.kind === 'tablet' ? .4 : 0);
+    if (this.aim && this.parts[this.aim]) this.parts[this.aim].anchor.getWorldPosition(a); else a.set(0, { laptop: .62, tower: .5, desktop: .25, allinone: .35 }[this.kind] ?? .08, this.kind === 'tablet' ? .4 : 0);
     this.look.lerp(a, k);
     this.camera.position.set(this.look.x + Math.sin(e.turn) * Math.cos(e.tilt) * e.far, this.look.y + Math.sin(e.tilt) * e.far, this.look.z + Math.cos(e.turn) * Math.cos(e.tilt) * e.far);
     this.camera.lookAt(this.look);

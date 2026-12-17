@@ -7,7 +7,7 @@
 TuxVolt draws the machine it runs on as a hologram: the parts it really has, where they are in a computer of its kind, in the color of their real temperature. Drag to turn it, touch a part and the camera dives into it.
 
 - **Every core is a tower** that rises with its load. Fans turn as fast as they were measured, and energy runs from the battery to the chips as fast as it is spent.
-- **2-in-1, laptop, desktop and handheld**: it finds out which one yours is, its maker, and picks the colors. Six palettes, named after those of thermal cameras.
+- **2-in-1, laptop, desktop, full tower, mini PC, all-in-one and handheld**: it finds out which one yours is from what the maker wrote in the board, the battery, the screen, the fans and the disks. If it gets it wrong, you choose. The colors follow the maker. Six palettes, named after those of thermal cameras.
 - **Everything measured**: processor with all its threads, graphics (NVIDIA, AMD, Intel), memory, disks, fans, battery, network, processes and every sensor the kernel publishes.
 - **Controls your computer has**: power profile, charge limit, keyboard light and screen brightness. Each change is read back, to be sure that it worked.
 - **Light and polite**: less than half a megabyte to download. A graphics card that sleeps to save battery is left asleep. On battery it draws half as often, and it shows how much it uses itself.

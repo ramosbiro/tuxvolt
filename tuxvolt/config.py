@@ -4,9 +4,10 @@ import os
 
 from gi.repository import GLib
 
-DEFAULTS = {"palette": "auto", "fahrenheit": False, "every": 1.0, "motion": True, "size": [1180, 760], "updates": True, "update_checked": 0, "version": ""}
+DEFAULTS = {"palette": "auto", "form": "auto", "fahrenheit": False, "every": 1.0, "motion": True, "size": [1180, 760], "updates": True, "update_checked": 0, "version": ""}
 
 PALETTES = ("auto", "ironbow", "arctic", "lava", "phosphor", "ultraviolet", "whitehot")
+FORMS = ("auto", "tablet", "laptop", "desktop", "tower", "mini", "allinone", "handheld")
 
 
 class Config(dict):
@@ -27,6 +28,8 @@ class Config(dict):
                 self[key] = value
         if self["palette"] not in PALETTES:
             self["palette"] = "auto"
+        if self["form"] not in FORMS:
+            self["form"] = "auto"
         self["every"] = min(10.0, max(.5, float(self["every"])))
         if len(self["size"]) != 2 or not all(type(one) is int and 300 <= one <= 10000 for one in self["size"]):
             self["size"] = list(DEFAULTS["size"])

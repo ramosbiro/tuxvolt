@@ -147,7 +147,7 @@ class App(Gtk.Application):
             self._heard(self.sampler.now)
 
     def _page_config(self):
-        return {name: self.config[name] for name in ("palette", "fahrenheit", "every", "motion", "updates")}
+        return {name: self.config[name] for name in ("palette", "form", "fahrenheit", "every", "motion", "updates")}
 
     @staticmethod
     def _control(one):
