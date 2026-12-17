@@ -46,6 +46,12 @@ class AsusTest(unittest.TestCase):
         self.assertEqual(asus.check_curve(SAFE_CURVE[:7]), "curve_shape")
         self.assertEqual(self.ask("curve", "cpu", "40,50,60,70,80,90,100,105", "0,0,0,0,10,75,90,100"), "refused")
 
+    def test_charge_level(self):
+        self.assertEqual(self.ask("charge", 60), "ok")
+        self.assertEqual(self.files.number("/sys/class/power_supply/BAT0/charge_control_end_threshold"), 60)
+        self.assertEqual(self.ask("charge", 50), "refused")
+        self.assertEqual(asus_helper.main(["charge", "80"], root=Fake("desktop").root), "refused")
+
     def test_lights(self):
         effect, keep, apply = asus.light_packets("breathe", "ff2200", "fast", "0000ff")
         self.assertEqual(effect[:13], bytes([0x5D, 0xB3, 0, 1, 0xFF, 0x22, 0, 0xF5, 0, 0, 0, 0, 0xFF]))

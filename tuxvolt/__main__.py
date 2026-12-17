@@ -27,6 +27,13 @@ def report():
         print(f"Battery: {battery['level']}%, {battery['state']}, health {battery['health']}, limit {battery['limit']}")
     for chip in Sensors(files).read():
         print(f"{chip['chip']}: " + ", ".join(f"{one['label'] or one['kind']} {one['value']:g}" for one in chip["sensors"]))
+    from .hardware import asus
+    found = asus.found(files)
+    if found:  # what a model not yet known offers: enough for us to add it
+        print("ASUS settings: " + (", ".join(f"{name}={one['value']}" + ("" if one["changes"] else " (shown)") for name, one in sorted(found["settings"].items())) or "none"))
+        print("ASUS fan curves: " + (", ".join(f"{fan} {'own' if one['own'] else 'factory'} " + " ".join(f"{t}°/{s}%" for t, s in one["points"]) for fan, one in found["fans"].items()) or "none"))
+        print("ASUS lights: " + (", ".join(f"{one['part']} 0b05:{one['product']} ({one['device']})" for one in found["lights"]) or "none"))
+        print("All firmware attributes: " + (" ".join(files.list(asus.ARMOURY)) or "none"))
 
 
 def main():

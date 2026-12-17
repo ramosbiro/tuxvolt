@@ -208,7 +208,7 @@ def controls(kind, fake=None):
     found = [Control("profile", "choice", "balanced", options=["power-saver", "balanced", "performance"])]
     if kind == "desktop":
         return found
-    found += [Control("charge", "switch", True, limit=80), Control("keyboard", "range", 2, top=3), Control("screen", "range", 320, top=400)]
+    found += [Control("charge", "switch", True, limit=80), Control("charge_level", "level", 80, options=[60, 80, 100]), Control("keyboard", "range", 2, top=3), Control("screen", "range", 320, top=400)]
     if fake:
         from tuxvolt import asus_helper, controls as real
         from tuxvolt.hardware import Files

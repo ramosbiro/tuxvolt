@@ -106,6 +106,36 @@ class ChargeLimit:
         return self._service.call("EnableChargeThreshold", GLib.Variant("(b)", (value,))) is not None and self.value == value
 
 
+class ChargeLevel:
+    """Where the battery stops: 60, 80 or 100%. asusd when it runs, else the helper after the password."""
+    id, kind, slow, options = "charge_level", "level", True, [60, 80, 100]
+
+    def __init__(self, files, changed):
+        from .asus_helper import charge_places
+        self._files, self._places = files, charge_places(files)
+        self._daemon = _Service("xyz.ljones.Asusd", "/xyz/ljones", "xyz.ljones.Platform", changed) if self._places else None
+        self._helper = os.path.exists(Asus.HELPER) and shutil.which("pkexec")
+
+    def __bool__(self):
+        return bool(self._places) and bool(self._daemon or self._helper)
+
+    @property
+    def value(self):
+        return self._files.number(self._places[0])
+
+    def set(self, value):
+        if value not in self.options:
+            return False
+        if self._daemon:
+            self._daemon.set("ChargeControlEndThreshold", GLib.Variant("y", value))
+        else:
+            try:
+                subprocess.run(["pkexec", Asus.HELPER, "charge", str(value)], capture_output=True, timeout=120, check=False)
+            except (OSError, subprocess.SubprocessError):
+                return False
+        return self.value == value
+
+
 class Keyboard:
     """The light of the keyboard."""
     id, kind = "keyboard", "range"
@@ -233,4 +263,4 @@ class Asus:
 
 def find(files, changed, chosen=None):
     """The controls this computer has."""
-    return [one for one in (Profile(changed), ChargeLimit(changed), Keyboard(changed), Screen(files), Asus(files, changed, chosen)) if one]
+    return [one for one in (Profile(changed), ChargeLimit(changed), ChargeLevel(files, changed), Keyboard(changed), Screen(files), Asus(files, changed, chosen)) if one]

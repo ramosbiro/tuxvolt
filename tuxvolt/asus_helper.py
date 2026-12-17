@@ -6,6 +6,7 @@ of hardware/asus.py, and only four things can be asked:
   curve cpu|gpu|mid T1,..,T8 S1,..,S8   a fan curve in °C and %, then it is turned on
   factory cpu|gpu|mid             back to the curve of the factory
   light hidrawN EFFECT RRGGBB SPEED  the light of the keyboard or of the back window
+  charge 60|80|100                where the battery stops charging (any laptop whose kernel offers it)
 Answers ok, or a word that says what went wrong."""
 import os
 import re
@@ -18,6 +19,16 @@ from .hardware import asus
 def _write(files, path, value):
     with open(files.path(path), "w", encoding="ascii") as file:
         file.write(str(value))
+
+
+def charge_places(files):
+    """The threshold files of the batteries; with a bad name, nothing."""
+    found = []
+    for name in files.list("/sys/class/power_supply"):
+        place = f"/sys/class/power_supply/{name}/charge_control_end_threshold"
+        if re.fullmatch(r"BAT\w*", name) and files.text(f"/sys/class/power_supply/{name}/type") == "Battery" and files.exists(place):
+            found.append(place)
+    return found
 
 
 def main(arguments, root="/"):
@@ -49,6 +60,13 @@ def main(arguments, root="/"):
                 _write(files, f"{place}/pwm{n}_auto_point{p}_pwm", round(s * 255 / 100))
             _write(files, f"{place}/pwm{n}_enable", 1)
             return "ok" if asus.fans(files)[rest[0]]["own"] else "not_taken"
+        if what == "charge" and len(rest) == 1 and rest[0] in ("60", "80", "100"):
+            places = charge_places(files)
+            if not places:
+                return "refused"
+            for place in places:
+                _write(files, place, int(rest[0]))
+            return "ok" if all(files.number(place) == int(rest[0]) for place in places) else "not_taken"
         if what == "light" and len(rest) == 4:
             device, effect, color, speed = rest
             if not re.fullmatch(r"hidraw\d+", device) or not any(one["device"] == device for one in asus.lights(files)) or not asus.check_light(effect, color, speed):

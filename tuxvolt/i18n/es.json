@@ -54,6 +54,8 @@
  "cable": "Cable",
  "cached": "En caché",
  "capacity": "Capacidad",
+ "charge_level": "Dejar de cargar en",
+ "charge_level_note": "100% cuando necesites toda la batería para un viaje; 80% o 60% cuando la computadora vive enchufada, para que la batería dure más años.",
  "charge_limit": "Límite de carga",
  "charge_note": "Deja de cargar al {}%, para que la batería dure más años.",
  "charge_note_plain": "Deja de cargar antes de llenarse, para que la batería dure más años.",

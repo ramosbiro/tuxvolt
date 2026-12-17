@@ -54,6 +54,8 @@
  "cable": "Cable",
  "cached": "Cached",
  "capacity": "Capacity",
+ "charge_level": "Stop charging at",
+ "charge_level_note": "100% when you need the whole battery for a trip; 80% or 60% when the computer lives on the charger, so the battery lasts more years.",
  "charge_limit": "Charge limit",
  "charge_note": "Stops charging at {}%, so that the battery lasts more years.",
  "charge_note_plain": "Stops charging before the battery is full, so that it lasts more years.",

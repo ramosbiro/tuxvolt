@@ -242,6 +242,7 @@ function controls() {
     if (c.kind === 'asus') return asusBlocks(c);
     const set = value => send({ do: 'control', id: c.id, value }), said = el('p', { className: 'note', textContent: c.said || '' });
     if (c.kind === 'choice') return [block(_('profile'), null, choice(c.options, c.value, set, _), el('p', { textContent: _(c.value + '_note') }), said), automations(c.options)];
+    if (c.kind === 'level') return block(_('charge_level'), null, choice(c.options, c.value, v => { c.said = _('waiting'); set(v); }, v => `${v}%`), el('p', { textContent: _('charge_level_note') }), said);
     if (c.kind === 'switch') return block(_('charge_limit'), toggle(c.value, set), el('p', { textContent: c.limit ? _('charge_note', c.limit) : _('charge_note_plain') }), said);
     const out = el('output'), range = el('input', { type: 'range', min: 0, max: c.top, value: c.value, ariaLabel: _(c.id + '_light'), oninput: () => { show(); clearTimeout(range.wait); range.wait = setTimeout(() => set(+range.value), 110); } }), show = () => { out.textContent = `${num(100 * range.value / c.top)}%`; range.style.setProperty('--v', range.value / c.top); };
     show(); return block(_(c.id + '_light'), out, range, said);
