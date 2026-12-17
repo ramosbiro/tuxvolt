@@ -11,7 +11,7 @@ LAPTOP = {
     "dmi": {"sys_vendor": "ASUSTeK COMPUTER INC.", "product_name": "ROG Flow Z13 GZ301ZE_GZ301ZE", "product_family": "ROG Flow Z13", "board_vendor": "ASUSTeK COMPUTER INC.", "board_name": "GZ301ZE", "bios_version": "GZ301ZE.319", "bios_date": "08/02/2024", "chassis_type": "31"},
     "cpu": "12th Gen Intel(R) Core(TM) i9-12900H", "threads": 20, "pairs": 6, "atom": "12-19", "top": 5000000, "sensor": ("coretemp", "Package id 0"), "memory": 16 * GIGA,
     "disks": [("nvme0n1", "WD_BLACK SN770M 2TB", 2000398934016, 0)], "net": [("wlan0", True)], "battery": True, "fans": [("cpu_fan", 3100), ("gpu_fan", 2800)], "fan_chip": "asus",
-    "cards": [("card0", "0x8086", "0x46a6", "1"), ("card1", "0x10de", "0x25a0", "0")], "nvidia": "NVIDIA GeForce RTX 3050 Ti Laptop GPU"}
+    "cards": [("card0", "0x8086", "0x46a6", "1"), ("card1", "0x10de", "0x25a0", "0")], "nvidia": "NVIDIA GeForce RTX 3050 Ti Laptop GPU", "asus": True}
 DESKTOP = {
     "dmi": {"sys_vendor": "Micro-Star International Co., Ltd.", "product_name": "MS-7E12", "product_family": "To be filled by O.E.M.", "board_vendor": "Micro-Star International Co., Ltd.", "board_name": "MAG X670E TOMAHAWK WIFI (MS-7E12)", "bios_version": "1.I0", "bios_date": "03/18/2026", "chassis_type": "3"},
     "cpu": "AMD Ryzen 9 7900X 12-Core Processor", "threads": 24, "pairs": 12, "atom": "", "top": 5733000, "sensor": ("k10temp", "Tctl"), "memory": 64 * GIGA,
@@ -96,6 +96,8 @@ class Fake:
                 put(base + key, value)
             put("/sys/class/power_supply/AC0/type", "Mains")
             put("/sys/class/power_supply/AC0/online", 0)
+        if about.get("asus"):
+            asus_files(self)
 
     def step(self, load, passed=1.0):
         about, put, chance = self.about, self.put, self.random
@@ -171,6 +173,25 @@ class Fake:
         return Library()
 
 
+def asus_files(fake):
+    """An ROG Flow Z13 as the kernel shows it: two settings, one only shown, two fan curves and two lights."""
+    put = fake.put
+    for name, value, options in (("panel_overdrive", 1, "0;1"), ("boot_sound", 0, "0;1"), ("dgpu_disable", 0, "0;1")):
+        place = f"/sys/class/firmware-attributes/asus-armoury/attributes/{name}"
+        put(f"{place}/current_value", value), put(f"{place}/default_value", value), put(f"{place}/possible_values", options)
+    curve = "/sys/class/hwmon/hwmon12"
+    put(f"{curve}/name", "asus_custom_fan_curve")
+    for n, base in ((1, 0), (2, 5)):
+        for p, (t, s) in enumerate(zip((39, 49, 59, 69, 79, 89, 98, 104), (0, 18, 25, 36, 48, 63, 79, 100)), 1):
+            put(f"{curve}/pwm{n}_auto_point{p}_temp", t), put(f"{curve}/pwm{n}_auto_point{p}_pwm", round(min(100, s + base) * 255 / 100))
+        put(f"{curve}/pwm{n}_enable", 2)
+    for n, product in ((0, "1A30"), (1, "18C6")):
+        put(f"/sys/class/hidraw/hidraw{n}/device/uevent", f"HID_ID=0003:00000B05:0000{product}\nHID_NAME=ASUSTeK Computer Inc. GZ301")
+        with open(os.path.join(fake.root, f"sys/class/hidraw/hidraw{n}/device/report_descriptor"), "wb") as file:
+            file.write(bytes([0x06, 0x31, 0xFF, 0x09, 0x76, 0xA1, 0x01, 0x85, 0x5D, 0x19, 0x00]))
+        put(f"/dev/hidraw{n}", "")
+
+
 class Control:
     """A control that lives in the memory, to see the page of the controls."""
 
@@ -183,9 +204,25 @@ class Control:
         return True
 
 
-def controls(kind):
+def controls(kind, fake=None):
     found = [Control("profile", "choice", "balanced", options=["power-saver", "balanced", "performance"])]
-    return found if kind == "desktop" else [*found, Control("charge", "switch", True, limit=80), Control("keyboard", "range", 2, top=3), Control("screen", "range", 320, top=400)]
+    if kind == "desktop":
+        return found
+    found += [Control("charge", "switch", True, limit=80), Control("keyboard", "range", 2, top=3), Control("screen", "range", 320, top=400)]
+    if fake:
+        from tuxvolt import asus_helper, controls as real
+        from tuxvolt.hardware import Files
+
+        class Asus(real.Asus):
+            """The real control, with the helper writing in the files of the fake computer instead of asking pkexec."""
+            def __init__(self):
+                super().__init__(Files(fake.root), lambda: None)
+                self.owner, self._daemon = "helper", None
+
+            def _helper(self, *arguments):
+                return asus_helper.main([str(x) for x in arguments], root=fake.root) == "ok"
+        found.append(Asus())
+    return found
 
 
 def main():
@@ -198,7 +235,7 @@ def main():
     GLib.timeout_add(1000, lambda: fake.step(load * (.8 + .35 * math.sin(fake.turn / 9))) or True)
     for _one in range(90):
         fake.step(load * (.8 + .35 * math.sin(fake.turn / 9)))
-    sys.exit(app.App(root=fake.root, nvidia=fake.nvidia, controls=lambda files, changed: controls(kind)).run(["tuxvolt"]))
+    sys.exit(app.App(root=fake.root, nvidia=fake.nvidia, controls=lambda files, changed, **_more: controls(kind, fake)).run(["tuxvolt"]))
 
 
 if __name__ == "__main__":

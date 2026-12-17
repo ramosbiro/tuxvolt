@@ -1,7 +1,14 @@
 """What can be changed, through the services the system already has: each one checks who may do what. TuxVolt never runs as root.
 
 Every control is read again after it is set: `works` says whether the hardware took the value."""
+import os
+import re
+import shutil
+import subprocess
+
 from gi.repository import Gio, GLib
+
+from .hardware import asus
 
 PROFILES = ("power-saver", "balanced", "performance")
 
@@ -145,6 +152,85 @@ class Screen:
         return self._service.call("SetBrightness", GLib.Variant("(ssu)", ("backlight", self._name, value))) is not None and abs(self.value - value) <= max(1, self.top // 50)
 
 
-def find(files, changed):
+class Asus:
+    """The ASUS settings, fans and lights. asusd, when it runs, owns them and we only ask it (one owner per thing); without
+    it our own helper writes them, after the password. Every change is read back from the kernel."""
+    id, kind, slow = "asus", "asus", True
+    HELPER = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "asus-helper")
+    PROFILES = {"balanced": 0, "performance": 1, "quiet": 2, "low-power": 3, "power-saver": 3, "custom": 4}
+
+    def __init__(self, files, changed, chosen=None):
+        self._files, self._chosen = files, chosen if chosen is not None else {}
+        self._found = asus.found(files)
+        self._daemon = _Service("xyz.ljones.Asusd", "/xyz/ljones", "xyz.ljones.Platform", changed) if self._found else None
+        self.owner = "asusd" if self._daemon else "helper" if os.path.exists(self.HELPER) and shutil.which("pkexec") else "none"
+
+    def __bool__(self):
+        return bool(self._found) and any(self._found.values())
+
+    @property
+    def value(self):
+        self._found = asus.found(self._files) or self._found
+        return {**self._found, "owner": self.owner, "chosen": self._chosen}
+
+    def set(self, value):
+        """value: {what: setting|curve|factory|light, ...}. Answers whether the machine took it."""
+        what = value.get("what") if isinstance(value, dict) else None
+        if self.owner == "none" or what not in ("setting", "curve", "factory", "light"):
+            return False
+        if what == "setting":
+            one = self._found["settings"].get(value.get("name"))
+            if not asus.check_setting(one, value.get("value")):
+                return False
+            done = self._asusd_setting(value["name"], value["value"]) if self.owner == "asusd" else self._helper("setting", value["name"], value["value"])
+            return done and asus.settings(self._files).get(value["name"], {}).get("value") == value["value"]
+        if what in ("curve", "factory"):
+            fan = value.get("fan")
+            if fan not in self._found["fans"] or what == "curve" and asus.check_curve(value.get("points")):
+                return False
+            if self.owner == "asusd":
+                return self._asusd_curve(fan, value.get("points"))
+            if what == "factory":
+                return self._helper("factory", fan)
+            return self._helper("curve", fan, ",".join(str(p[0]) for p in value["points"]), ",".join(str(p[1]) for p in value["points"]))
+        device, effect, color, speed = (value.get(k) for k in ("device", "effect", "color", "speed"))
+        light = next((one for one in self._found["lights"] if one["device"] == device), None)
+        if not light or not asus.check_light(effect, color, speed):
+            return False
+        done = self._asusd_light(light["product"], effect, color, speed) if self.owner == "asusd" else self._helper("light", device, effect, color.lower(), speed)
+        if done:
+            self._chosen[light["product"]] = [effect, color.lower(), speed]
+        return done
+
+    def _helper(self, *arguments):
+        try:
+            return subprocess.run(["pkexec", self.HELPER, *map(str, arguments)], capture_output=True, text=True, timeout=120, check=False).stdout.strip() == "ok"
+        except (OSError, subprocess.SubprocessError):
+            return False
+
+    def _asusd_setting(self, name, value):
+        return _Service("xyz.ljones.Asusd", f"/xyz/ljones/asus_armoury/{name}", "xyz.ljones.AsusArmoury").set("CurrentValue", GLib.Variant("i", value))
+
+    def _asusd_curve(self, fan, points):
+        curves = _Service("xyz.ljones.Asusd", "/xyz/ljones", "xyz.ljones.FanCurves")
+        profile = self._daemon.get("PlatformProfile")
+        if not curves or profile is None:
+            return False
+        if points is None:  # the factory curves come back for every fan of this mode at once
+            return curves.call("SetCurvesToDefaults", GLib.Variant("(u)", (profile,))) is not None
+        data = (fan.upper(), bytes(round(p[1] * 255 / 100) for p in points), bytes(p[0] for p in points), True)
+        return curves.call("SetFanCurve", GLib.Variant("(u(sayayb))", (profile, data))) is not None and curves.call("SetFanCurvesEnabled", GLib.Variant("(ub)", (profile, True))) is not None
+
+    def _asusd_light(self, product, effect, color, speed):
+        """asusd keeps one object for each light, named after the product; the number at the end changes when it comes back."""
+        node = _Service("xyz.ljones.Asusd", "/xyz/ljones/aura", "org.freedesktop.DBus.Introspectable").call("org.freedesktop.DBus.Introspectable.Introspect")
+        name = next((one for one in re.findall(r'<node name="([^"]+)"', node[0] if node else "") if one.lower().startswith(product)), None)
+        aura = name and _Service("xyz.ljones.Asusd", f"/xyz/ljones/aura/{name}", "xyz.ljones.Aura")
+        rgb = tuple(bytes.fromhex(color))
+        speed = {"slow": "Low", "medium": "Med", "fast": "High"}[speed]
+        return bool(aura) and aura.set("LedModeData", GLib.Variant("(uu(yyy)(yyy)ss)", (asus.EFFECTS[effect], 0, rgb, (0, 0, 0), speed, "Right")))
+
+
+def find(files, changed, chosen=None):
     """The controls this computer has."""
-    return [one for one in (Profile(changed), ChargeLimit(changed), Keyboard(changed), Screen(files)) if one]
+    return [one for one in (Profile(changed), ChargeLimit(changed), Keyboard(changed), Screen(files), Asus(files, changed, chosen)) if one]

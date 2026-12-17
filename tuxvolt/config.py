@@ -4,7 +4,9 @@ import os
 
 from gi.repository import GLib
 
-DEFAULTS = {"palette": "auto", "form": "auto", "fahrenheit": False, "every": 1.0, "motion": True, "size": [1180, 760], "updates": True, "update_checked": 0, "version": ""}
+from .hardware import asus
+
+DEFAULTS = {"palette": "auto", "form": "auto", "fahrenheit": False, "every": 1.0, "motion": True, "size": [1180, 760], "updates": True, "asus_lights": {}, "update_checked": 0, "version": ""}
 
 PALETTES = ("auto", "ironbow", "arctic", "lava", "phosphor", "ultraviolet", "whitehot")
 FORMS = ("auto", "tablet", "laptop", "desktop", "tower", "mini", "allinone", "handheld")
@@ -31,6 +33,7 @@ class Config(dict):
         if self["form"] not in FORMS:
             self["form"] = "auto"
         self["every"] = min(10.0, max(.5, float(self["every"])))
+        self["asus_lights"] = {k: v for k, v in self["asus_lights"].items() if isinstance(v, list) and len(v) == 3 and all(isinstance(x, str) for x in v) and asus.check_light(*v)}
         if len(self["size"]) != 2 or not all(type(one) is int and 300 <= one <= 10000 for one in self["size"]):
             self["size"] = list(DEFAULTS["size"])
 

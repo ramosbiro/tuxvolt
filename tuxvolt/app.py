@@ -4,6 +4,7 @@ import json
 import mimetypes
 import os
 import subprocess
+import threading
 import sys
 
 import gi
@@ -44,7 +45,7 @@ class App(Gtk.Application):
         self.config = Config()
         self.sampler = Sampler(self._root, self.config["every"], self._nvidia)
         self.sampler.heard.append(self._heard)
-        self.controls = self._find(self.sampler.files, lambda: GLib.idle_add(self._changed))
+        self.controls = self._find(self.sampler.files, lambda: GLib.idle_add(self._changed), chosen=self.config["asus_lights"])
         self.updater = Updater(self.config, lambda: False, self._update_ready, self._restart)
         self.updater.watch = self._updating
         install = Gio.SimpleAction.new("update", None)
@@ -156,9 +157,16 @@ class App(Gtk.Application):
     def _do_control(self, what):
         one = next((one for one in self.controls if one.id == what.get("id")), None)
         value = what.get("value")
-        if one and (one.kind == "choice" and value in one.options or one.kind == "switch" and isinstance(value, bool) or one.kind == "range" and type(value) is int):
-            worked = bool(one.set(value))
-            self.tell(control={"id": one.id, "value": one.value, "worked": worked, "note": getattr(one, "note", "")})
+        if one and (one.kind == "choice" and value in one.options or one.kind == "switch" and isinstance(value, bool) or one.kind == "range" and type(value) is int or one.kind == "asus" and isinstance(value, dict)):
+            def done(worked):
+                if one.kind == "asus":
+                    self.config.change(asus_lights=self.config["asus_lights"])
+                self.tell(control={"id": one.id, "value": one.value, "worked": bool(worked), "note": getattr(one, "note", "")})
+                return False
+            if getattr(one, "slow", False):  # it may ask for the password: the window keeps living meanwhile
+                threading.Thread(target=lambda: GLib.idle_add(done, one.set(value)), daemon=True).start()
+            else:
+                done(one.set(value))
 
     def _changed(self):
         """Somebody changed it elsewhere: the desktop, a key, another program."""

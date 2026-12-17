@@ -26,4 +26,26 @@
     <defaults><allow_any>auth_admin</allow_any><allow_inactive>auth_admin</allow_inactive><allow_active>auth_admin</allow_active></defaults>
     <annotate key="org.freedesktop.policykit.exec.path">@datadir@/tuxvolt/install-update</annotate>
   </action>
+  <action id="io.github.ramosbiro.TuxVolt.asus">
+    <description>Change the settings of this ASUS computer</description>
+    <description xml:lang="pt">Mudar os ajustes deste computador ASUS</description>
+    <description xml:lang="es">Cambiar los ajustes de esta computadora ASUS</description>
+    <description xml:lang="fr">Modifier les réglages de cet ordinateur ASUS</description>
+    <description xml:lang="de">Die Einstellungen dieses ASUS-Computers ändern</description>
+    <description xml:lang="it">Modificare le impostazioni di questo computer ASUS</description>
+    <description xml:lang="ru">Изменить настройки этого компьютера ASUS</description>
+    <description xml:lang="ja">この ASUS コンピューターの設定を変更</description>
+    <description xml:lang="zh_CN">更改此 ASUS 电脑的设置</description>
+    <message>The system needs your password to change the fans, the lights or the screen of this ASUS computer</message>
+    <message xml:lang="pt">O sistema precisa da sua senha para mudar as ventoinhas, as luzes ou a tela deste computador ASUS</message>
+    <message xml:lang="es">El sistema necesita tu contraseña para cambiar los ventiladores, las luces o la pantalla de esta computadora ASUS</message>
+    <message xml:lang="fr">Le système a besoin de votre mot de passe pour modifier les ventilateurs, les lumières ou l’écran de cet ordinateur ASUS</message>
+    <message xml:lang="de">Das System braucht dein Passwort, um Lüfter, Beleuchtung oder Bildschirm dieses ASUS-Computers zu ändern</message>
+    <message xml:lang="it">Il sistema ha bisogno della tua password per modificare ventole, luci o schermo di questo computer ASUS</message>
+    <message xml:lang="ru">Чтобы изменить вентиляторы, подсветку или экран этого компьютера ASUS, системе нужен ваш пароль</message>
+    <message xml:lang="ja">この ASUS コンピューターのファン、ライト、画面を変更するにはパスワードが必要です</message>
+    <message xml:lang="zh_CN">更改此 ASUS 电脑的风扇、灯光或屏幕需要您的密码</message>
+    <defaults><allow_any>auth_admin</allow_any><allow_inactive>auth_admin</allow_inactive><allow_active>auth_admin_keep</allow_active></defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">@datadir@/tuxvolt/asus-helper</annotate>
+  </action>
 </policyconfig>

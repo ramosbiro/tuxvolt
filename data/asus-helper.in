@@ -1,0 +1,10 @@
+#!/usr/bin/python3 -I
+"""Writes the ASUS settings TuxVolt changes. Run as root by pkexec, after the password."""
+import sys
+
+sys.path.insert(0, "@datadir@/tuxvolt")
+from tuxvolt.asus_helper import main  # noqa: E402
+
+answer = main(sys.argv[1:])
+print(answer)
+sys.exit(answer != "ok")

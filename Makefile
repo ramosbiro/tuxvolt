@@ -27,6 +27,8 @@ install:
 ifndef NO_SYSTEM
 	sed 's|@datadir@|$(DATADIR)|' data/install-update.in > $(DESTDIR)$(DATADIR)/tuxvolt/install-update
 	chmod 755 $(DESTDIR)$(DATADIR)/tuxvolt/install-update
+	sed 's|@datadir@|$(DATADIR)|' data/asus-helper.in > $(DESTDIR)$(DATADIR)/tuxvolt/asus-helper
+	chmod 755 $(DESTDIR)$(DATADIR)/tuxvolt/asus-helper
 	install -d $(DESTDIR)$(DATADIR)/polkit-1/actions
 	sed 's|@datadir@|$(DATADIR)|' data/$(ID).policy.in > $(DESTDIR)$(DATADIR)/polkit-1/actions/$(ID).policy
 endif
