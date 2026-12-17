@@ -3,7 +3,7 @@ import unittest
 
 from tests.fake import Fake
 from tuxvolt import asus_helper
-from tuxvolt.hardware import Files, asus
+from tuxvolt.hardware import Files, asus, firmware
 
 SAFE_CURVE = [[40, 10], [50, 20], [60, 30], [70, 45], [80, 60], [90, 75], [100, 90], [105, 100]]
 
@@ -14,7 +14,13 @@ class AsusTest(unittest.TestCase):
         self.files = Files(self.fake.root)
 
     def ask(self, *words):
-        return asus_helper.main([str(w) for w in words], root=self.fake.root)
+        answer = asus_helper.main([str(w) for w in words], root=self.fake.root)
+        for name, every in (("charge_types", "Standard Long_Life Fast Adaptive Custom Bypass"), ("charge_behaviour", "auto inhibit-charge force-discharge")):
+            path = f"/sys/class/power_supply/BAT0/{name}"  # the kernel shows every choice again, the current one in brackets
+            chosen = self.files.text(path)
+            if "[" not in chosen:
+                self.fake.put(path, " ".join(f"[{w}]" if w == chosen else w for w in every.split()))
+        return answer
 
     def test_only_an_asus_is_one(self):
         self.assertIsNone(asus.found(Files(Fake("desktop").root)))
@@ -46,11 +52,24 @@ class AsusTest(unittest.TestCase):
         self.assertEqual(asus.check_curve(SAFE_CURVE[:7]), "curve_shape")
         self.assertEqual(self.ask("curve", "cpu", "40,50,60,70,80,90,100,105", "0,0,0,0,10,75,90,100"), "refused")
 
-    def test_charge_level(self):
+    def test_charge(self):
+        battery = "/sys/class/power_supply/BAT0/"
         self.assertEqual(self.ask("charge", 60), "ok")
-        self.assertEqual(self.files.number("/sys/class/power_supply/BAT0/charge_control_end_threshold"), 60)
-        self.assertEqual(self.ask("charge", 50), "refused")
+        self.assertEqual((self.files.number(battery + "charge_control_end_threshold"), self.files.number(battery + "charge_control_start_threshold")), (60, 50))
+        self.assertEqual(firmware.charge(self.files)["types"]["value"], "Custom")  # thresholds only count in Custom on some makers
+        self.assertEqual(self.ask("charge", 40), "refused")
+        self.assertEqual(self.ask("charge_start", 55), "ok")
+        self.assertEqual(self.ask("charge_start", 58), "refused")
+        self.assertEqual(self.ask("charge_type", "Long_Life"), "ok")
+        self.assertEqual(self.ask("charge_type", "Bypass"), "refused")
+        self.assertEqual(self.ask("charge_behaviour", "inhibit-charge"), "ok")
+        self.assertEqual(self.ask("charge_behaviour", "force-discharge"), "refused")
         self.assertEqual(asus_helper.main(["charge", "80"], root=Fake("desktop").root), "refused")
+
+    def test_firmware_settings(self):
+        found = firmware.attributes(self.files)
+        self.assertEqual([one["driver"] for one in found], ["asus-armoury"])
+        self.assertEqual({item["name"]: item["value"] for item in found[0]["items"]}, {"boot_sound": "0", "dgpu_disable": "0", "panel_overdrive": "1"})
 
     def test_lights(self):
         effect, keep, apply = asus.light_packets("breathe", "ff2200", "fast", "0000ff")

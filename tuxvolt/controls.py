@@ -8,7 +8,7 @@ import subprocess
 
 from gi.repository import Gio, GLib
 
-from .hardware import asus
+from .hardware import asus, firmware
 
 PROFILES = ("power-saver", "balanced", "performance")
 
@@ -106,34 +106,36 @@ class ChargeLimit:
         return self._service.call("EnableChargeThreshold", GLib.Variant("(b)", (value,))) is not None and self.value == value
 
 
-class ChargeLevel:
-    """Where the battery stops: 60, 80 or 100%. asusd when it runs, else the helper after the password."""
-    id, kind, slow, options = "charge_level", "level", True, [60, 80, 100]
+class ChargeCare:
+    """How the battery charges, the way the kernel offers it for every maker: thresholds, the charge type and whether
+    it charges at all on the charger. asusd for the end threshold when it runs; the helper, after the password, for the rest."""
+    id, kind, slow = "charge_care", "care", True
 
     def __init__(self, files, changed):
-        from .asus_helper import charge_places
-        self._files, self._places = files, charge_places(files)
-        self._daemon = _Service("xyz.ljones.Asusd", "/xyz/ljones", "xyz.ljones.Platform", changed) if self._places else None
+        self._files = files
+        self._daemon = _Service("xyz.ljones.Asusd", "/xyz/ljones", "xyz.ljones.Platform", changed) if firmware.charge(files) else None
         self._helper = os.path.exists(Asus.HELPER) and shutil.which("pkexec")
 
     def __bool__(self):
-        return bool(self._places) and bool(self._daemon or self._helper)
+        return bool(firmware.charge(self._files)) and bool(self._daemon or self._helper)
 
     @property
     def value(self):
-        return self._files.number(self._places[0])
+        return firmware.charge(self._files)
 
     def set(self, value):
-        if value not in self.options:
+        what, wanted = (value.get("what"), value.get("value")) if isinstance(value, dict) else (None, None)
+        if what not in ("charge", "charge_start", "charge_type", "charge_behaviour"):
             return False
-        if self._daemon:
-            self._daemon.set("ChargeControlEndThreshold", GLib.Variant("y", value))
+        if what == "charge" and self._daemon and type(wanted) is int and 50 <= wanted <= 100:
+            self._daemon.set("ChargeControlEndThreshold", GLib.Variant("y", wanted))
         else:
             try:
-                subprocess.run(["pkexec", Asus.HELPER, "charge", str(value)], capture_output=True, timeout=120, check=False)
+                subprocess.run(["pkexec", Asus.HELPER, what, str(wanted)], capture_output=True, timeout=120, check=False)
             except (OSError, subprocess.SubprocessError):
                 return False
-        return self.value == value
+        now = self.value or {}
+        return {"charge": now.get("end"), "charge_start": now.get("start"), "charge_type": (now.get("types") or {}).get("value"), "charge_behaviour": (now.get("behaviour") or {}).get("value")}[what] == wanted
 
 
 class Keyboard:
@@ -263,4 +265,4 @@ class Asus:
 
 def find(files, changed, chosen=None):
     """The controls this computer has."""
-    return [one for one in (Profile(changed), ChargeLimit(changed), ChargeLevel(files, changed), Keyboard(changed), Screen(files), Asus(files, changed, chosen)) if one]
+    return [one for one in (Profile(changed), ChargeLimit(changed), ChargeCare(files, changed), Keyboard(changed), Screen(files), Asus(files, changed, chosen)) if one]

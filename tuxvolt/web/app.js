@@ -242,7 +242,7 @@ function controls() {
     if (c.kind === 'asus') return asusBlocks(c);
     const set = value => send({ do: 'control', id: c.id, value }), said = el('p', { className: 'note', textContent: c.said || '' });
     if (c.kind === 'choice') return [block(_('profile'), null, choice(c.options, c.value, set, _), el('p', { textContent: _(c.value + '_note') }), said), automations(c.options)];
-    if (c.kind === 'level') return block(_('charge_level'), null, choice(c.options, c.value, v => { c.said = _('waiting'); set(v); }, v => `${v}%`), el('p', { textContent: _('charge_level_note') }), said);
+    if (c.kind === 'care') return careBlock(c, set, said);
     if (c.kind === 'switch') return block(_('charge_limit'), toggle(c.value, set), el('p', { textContent: c.limit ? _('charge_note', c.limit) : _('charge_note_plain') }), said);
     const out = el('output'), range = el('input', { type: 'range', min: 0, max: c.top, value: c.value, ariaLabel: _(c.id + '_light'), oninput: () => { show(); clearTimeout(range.wait); range.wait = setTimeout(() => set(+range.value), 110); } }), show = () => { out.textContent = `${num(100 * range.value / c.top)}%`; range.style.setProperty('--v', range.value / c.top); };
     show(); return block(_(c.id + '_light'), out, range, said);
@@ -252,9 +252,36 @@ function controls() {
   return {};
 }
 
+// ───── the battery, the way the kernel offers it for every maker (hardware/firmware.py) ─────
+function careBlock(c, set, said) {
+  const v = c.value, go = (what, value) => { c.said = _('waiting'); set({ what, value }); }, near = (list, now) => [...new Set([...list, now].filter(x => x != null))].sort((a, b) => a - b);
+  return block(_('battery_care'), null,
+    v.types && el('div', { className: 'rule' }, el('b', { textContent: _('charge_how') }), choice(v.types.options, v.types.value, x => go('charge_type', x), x => _('ct_' + x)), el('p', { className: 'note', textContent: _('ct_' + v.types.value + '_note') })),
+    v.end != null && el('div', { className: 'rule' }, el('b', { textContent: _('charge_level') }), choice(near([60, 70, 80, 90, 100], v.end), v.end, x => go('charge', x), x => `${x}%`)),
+    v.start != null && el('div', { className: 'rule' }, el('b', { textContent: _('charge_start') }), choice(near([40, 50, 60, 70, 75, 85, 95], v.start).filter(x => x <= v.end - 5), v.start, x => go('charge_start', x), x => `${x}%`)),
+    v.behaviour && el('div', { className: 'rule line' }, el('b', { textContent: _('charge_hold') }), toggle(v.behaviour.value === 'inhibit-charge', on => go('charge_behaviour', on ? 'inhibit-charge' : 'auto'))),
+    el('p', { textContent: _('charge_level_note') }), said);
+}
+// ───── the computer page: settings of the firmware and its updates ─────
+function firmwareBlocks() {
+  const out = [];
+  if (hello.firmware) {
+    const rows = hello.firmware.devices.map(d => [d.name, d.update ? _('fw_update', d.version, d.update) : d.version]);
+    out.push(block(_('fw_title'), hello.firmware.security && el('small', { className: 'tag', textContent: hello.firmware.security }), (d => (d.fill(rows), d))(facts()), el('p', { textContent: _('fw_note') })));
+  }
+  for (const f of hello.bios || []) {
+    const rows = f.items.map(i => [i.label, i.value == null ? _('bios_locked') : i.kind === 'enumeration' || i.options.length ? i.value : i.low != null ? `${i.value} (${i.low}–${i.high})` : i.value]);
+    out.push(block(_('bios_title', f.driver), f.reboot && el('small', { className: 'tag', textContent: _('bios_reboot') }), (d => (d.fill(rows), d))(facts()), el('p', { textContent: _('bios_note') })));
+  }
+  if (hello.peripherals?.length) out.push(block(_('devices_title'), null, (d => (d.fill(hello.peripherals.map(p => [`${_(p.kind)}`, `${p.name}  ${p.level != null ? p.level + '%' : ''}`])), d))(facts()), el('p', { textContent: _('devices_note') })));
+  const days = Object.entries(hello.battery_days || {});
+  if (days.length > 1) { const [first, last] = [days[0], days[days.length - 1]]; out.push(block(_('battery_history'), null, el('p', { textContent: _('battery_history_text', first[0].split('-').reverse().join('/'), num(first[1][0], 1), num(last[1][0], 1), days.length) }))); }
+  return out;
+}
+
 function computer() {
   const dl = facts(), copy = el('button', { className: 'key', textContent: _('copy'), onclick: () => { send({ do: 'copy', text: [hello.machine.name, ...hello.facts.map(f => f.join(': '))].join('\n') }); toast(_('copied')); } });
-  panel.replaceChildren(el('h2', { textContent: hello.machine.name || _('computer') }, el('div', { className: 'turn' })), dl, el('div', { className: 'tools', style: 'margin-top:24px' }, copy));
+  panel.replaceChildren(el('h2', { textContent: hello.machine.name || _('computer') }, el('div', { className: 'turn' })), dl, el('div', { className: 'tools', style: 'margin-top:24px' }, copy), ...firmwareBlocks());
   dl.style.gridTemplateColumns = 'repeat(auto-fill,minmax(230px,1fr))'; dl.fill(hello.facts); dl.querySelectorAll('dd').forEach(d => { d.style.whiteSpace = 'normal'; });
   return {};
 }
@@ -310,6 +337,7 @@ function receive(message) {
   }
   if (message.control) { const c = hello.controls.find(c => c.id === message.control.id); if (c) { const changed = c.value !== message.control.value; Object.assign(c, { value: message.control.value, said: c.kind === 'asus' && message.control.worked ? _('asus_done') : message.control.worked === false ? _('did_not_take') : message.control.note ? _('holding_back', message.control.note) : '' }); if (message.control.worked === false) toast(_('did_not_take')); modes(); if (view === 'controls' && (changed || c.said || c.kind === 'asus') && c.kind !== 'range') refresh = controls(); } }
   if (message.config) config = message.config;
+  if ('firmware' in message && hello) { hello.firmware = message.firmware; if (view === 'computer') refresh = computer(); }
   if (message.update && view === 'settings') refresh?.update?.(message.update);
   if (message.stopped) toast(_(message.stopped.worked ? 'asked_to_end' : 'could_not_end', message.stopped.name));
 }

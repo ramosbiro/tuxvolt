@@ -92,7 +92,7 @@ class Fake:
             put(f"/sys/class/net/{name}/" + ("wireless/status" if wifi else "speed"), 2500)
         if about["battery"]:
             base = "/sys/class/power_supply/BAT0/"
-            for key, value in {"type": "Battery", "present": 1, "status": "Discharging", "energy_full": 51870000, "energy_full_design": 56000000, "cycle_count": 214, "voltage_now": 15800000, "manufacturer": "ASUSTeK", "model_name": "GV301", "technology": "Li-ion", "charge_control_end_threshold": 80}.items():
+            for key, value in {"type": "Battery", "present": 1, "status": "Discharging", "energy_full": 51870000, "energy_full_design": 56000000, "cycle_count": 214, "voltage_now": 15800000, "manufacturer": "ASUSTeK", "model_name": "GV301", "technology": "Li-ion", "charge_control_end_threshold": 80, "charge_control_start_threshold": 70, "charge_types": "[Standard] Long_Life Fast Adaptive Custom Bypass", "charge_behaviour": "[auto] inhibit-charge force-discharge"}.items():
                 put(base + key, value)
             put("/sys/class/power_supply/AC0/type", "Mains")
             put("/sys/class/power_supply/AC0/online", 0)
@@ -208,7 +208,7 @@ def controls(kind, fake=None):
     found = [Control("profile", "choice", "balanced", options=["power-saver", "balanced", "performance"])]
     if kind == "desktop":
         return found
-    found += [Control("charge", "switch", True, limit=80), Control("charge_level", "level", 80, options=[60, 80, 100]), Control("keyboard", "range", 2, top=3), Control("screen", "range", 320, top=400)]
+    found += [Control("charge", "switch", True, limit=80),  Control("keyboard", "range", 2, top=3), Control("screen", "range", 320, top=400)]
     if fake:
         from tuxvolt import asus_helper, controls as real
         from tuxvolt.hardware import Files
@@ -221,6 +221,15 @@ def controls(kind, fake=None):
 
             def _helper(self, *arguments):
                 return asus_helper.main([str(x) for x in arguments], root=fake.root) == "ok"
+        class Care(real.ChargeCare):
+            """The real control, writing in the files of the fake computer."""
+            def __init__(self):
+                super().__init__(Files(fake.root), lambda: None)
+                self._daemon = None
+
+            def set(self, value):
+                return asus_helper.main([value["what"], str(value["value"])], root=fake.root) == "ok"
+        found.insert(2, Care())
         found.append(Asus())
     return found
 

@@ -30,7 +30,7 @@ class TextsTest(unittest.TestCase):
             known = json.load(file)
         with open(os.path.join(HERE, "tuxvolt/web/app.js"), encoding="utf-8") as file:
             used = set(re.findall(r"_\('([a-z_]+)'", file.read()))
-        self.assertEqual(used - set(known) - {"update_", "film_", "fan_", "light_", "asus_by_", "a_", "e_"}, set())
+        self.assertEqual(used - set(known) - {"update_", "film_", "fan_", "light_", "asus_by_", "a_", "e_", "ct_"}, set())
 
 
 class ConfigTest(unittest.TestCase):

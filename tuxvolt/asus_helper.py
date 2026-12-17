@@ -6,14 +6,15 @@ of hardware/asus.py, and only four things can be asked:
   curve cpu|gpu|mid T1,..,T8 S1,..,S8   a fan curve in °C and %, then it is turned on
   factory cpu|gpu|mid             back to the curve of the factory
   light hidrawN EFFECT RRGGBB SPEED  the light of the keyboard or of the back window
-  charge 60|80|100                where the battery stops charging (any laptop whose kernel offers it)
+  charge N, charge_start N        where the battery stops and starts charging (any laptop whose kernel offers it)
+  charge_type T, charge_behaviour B  Long_Life, Fast, Adaptive...; auto or inhibit-charge
 Answers ok, or a word that says what went wrong."""
 import os
 import re
 import sys
 
 from .hardware import Files
-from .hardware import asus
+from .hardware import asus, firmware
 
 
 def _write(files, path, value):
@@ -21,14 +22,29 @@ def _write(files, path, value):
         file.write(str(value))
 
 
-def charge_places(files):
-    """The threshold files of the batteries; with a bad name, nothing."""
-    found = []
-    for name in files.list("/sys/class/power_supply"):
-        place = f"/sys/class/power_supply/{name}/charge_control_end_threshold"
-        if re.fullmatch(r"BAT\w*", name) and files.text(f"/sys/class/power_supply/{name}/type") == "Battery" and files.exists(place):
-            found.append(place)
-    return found
+def _charge(files, what, value):
+    """The battery: end and start thresholds, the charge type, the behaviour on the charger. Thresholds go with the type
+    Custom when the firmware has it: Dell, and UPower too, ignore them in any other type."""
+    place, now = firmware.battery(files), firmware.charge(files)
+    if not place or not now:
+        return "refused"
+    if what in ("charge", "charge_start"):
+        number = int(value)
+        end, start = (number, now["start"]) if what == "charge" else (now["end"], number)
+        if what == "charge" and (now["end"] is None or not 50 <= number <= 100) or what == "charge_start" and (now["start"] is None or end is None or not 0 <= number <= end - 5):
+            return "refused"
+        if now["types"] and "Custom" in now["types"]["options"] and now["types"]["value"] != "Custom":
+            _write(files, f"{place}/charge_types", "Custom")
+        if what == "charge" and start is not None and start > number - 5:
+            start = max(0, number - 10)
+            _write(files, f"{place}/charge_control_start_threshold", start)
+        _write(files, f"{place}/charge_control_{'end' if what == 'charge' else 'start'}_threshold", number)
+        return "ok" if files.number(f"{place}/charge_control_{'end' if what == 'charge' else 'start'}_threshold") == number else "not_taken"
+    key, file = ("types", "charge_types") if what == "charge_type" else ("behaviour", "charge_behaviour")
+    if not now[key] or value not in now[key]["options"]:
+        return "refused"
+    _write(files, f"{place}/{file}", value)
+    return "ok" if firmware.choices(files.text(f"{place}/{file}"))[1] == value else "not_taken"
 
 
 def main(arguments, root="/"):
@@ -60,13 +76,8 @@ def main(arguments, root="/"):
                 _write(files, f"{place}/pwm{n}_auto_point{p}_pwm", round(s * 255 / 100))
             _write(files, f"{place}/pwm{n}_enable", 1)
             return "ok" if asus.fans(files)[rest[0]]["own"] else "not_taken"
-        if what == "charge" and len(rest) == 1 and rest[0] in ("60", "80", "100"):
-            places = charge_places(files)
-            if not places:
-                return "refused"
-            for place in places:
-                _write(files, place, int(rest[0]))
-            return "ok" if all(files.number(place) == int(rest[0]) for place in places) else "not_taken"
+        if what in ("charge", "charge_start", "charge_type", "charge_behaviour") and len(rest) == 1:
+            return _charge(files, what, rest[0])
         if what == "light" and len(rest) == 4:
             device, effect, color, speed = rest
             if not re.fullmatch(r"hidraw\d+", device) or not any(one["device"] == device for one in asus.lights(files)) or not asus.check_light(effect, color, speed):
