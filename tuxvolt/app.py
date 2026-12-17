@@ -21,7 +21,7 @@ for version in ("4.1", "4.0"):
         continue
 from gi.repository import WebKit2  # noqa: E402
 
-from . import APP_ID, __version__, controls as system_controls, display, fwupd, i18n, peripherals, rules  # noqa: E402
+from . import APP_ID, __version__, controls as system_controls, display, fwupd, health, i18n, peripherals, rules  # noqa: E402
 from .hardware import firmware  # noqa: E402
 from .history import History  # noqa: E402
 from .config import Config  # noqa: E402
@@ -153,7 +153,7 @@ class App(Gtk.Application):
         cpu, machine = self.sampler.cpu, self.sampler.machine
         self.tell(hello={"version": __version__, "language": i18n.language(), "texts": i18n.texts(), "config": self._page_config(), "controls": [self._control(one) for one in self.controls], "system": machine.system(), "facts": facts(self.sampler, self.window.get_display()),
                          "machine": {"name": machine.name, "maker": machine.maker, "kind": machine.kind, "virtual": machine.virtual}, "cpu": {"name": cpu.name, "full": cpu.full_name, "cores": cpu.cores, "threads": cpu.threads, "efficient": sorted(cpu.efficient), "top": cpu.top_clock},
-                         "bios": firmware.attributes(self.sampler.files), "firmware": self._firmware, "battery_days": self.history.days, "peripherals": peripherals.read(), "panel": (lambda p: p.rates if p else [])(display.Panel())})
+                         "bios": firmware.attributes(self.sampler.files), "firmware": self._firmware, "battery_days": self.history.days, "peripherals": peripherals.read(), "disk_health": health.disks(), "panel": (lambda p: p.rates if p else [])(display.Panel())})
         if self.sampler.now:
             self._heard(self.sampler.now)
 
