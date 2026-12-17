@@ -36,7 +36,8 @@ function glideAll(dt) {
 
 const tags = new Map(), lines = $('#lines'), NS = 'http://www.w3.org/2000/svg';
 function wanted() {
-  const left = ['cpu', 'memory', ...now.disks.slice(0, 1).map(d => 'disk.' + d.name)], right = [...now.graphics.slice(0, 1).map(g => 'gpu.' + g.card), now.fans.length && 'fans', now.battery ? 'battery' : now.network[0] && 'net.' + now.network[0].name].filter(Boolean);
+  const gpu = now.graphics[0] && 'gpu.' + now.graphics[0].card, disk = now.disks[0] && 'disk.' + now.disks[0].name, net = now.network[0] && 'net.' + now.network[0].name, fans = now.fans.length && 'fans', power = now.battery ? 'battery' : net;
+  const [left, right] = (hello.machine.kind === 'desktop' ? [['cpu', net, disk], ['memory', fans, gpu]] : [['cpu', 'memory', power], [gpu, fans, disk]]).map(side => side.filter(Boolean)); // on the side where the part is, so that the lines do not cross
   return { left, right };
 }
 function tell(id) {
@@ -128,12 +129,13 @@ function partPage(id) {
   const jump = by => { const all = order(); go('part', all[(all.indexOf(id) + by + all.length) % all.length]); };
   title.textContent = (kind === 'cpu' ? hello.cpu.full || hello.cpu.name : tell(id)?.title ?? '').replace(/\((R|TM)\)/g, '');
   const grid = kind === 'cpu' && el('div', { className: 'threads' }, ...now.cpu.threads.map((v, i) => el('i', {}, el('span', { textContent: hello.cpu.efficient.includes(i) ? `${i} E` : i }))));
-  panel.replaceChildren(turn, title, what, el('div', { className: 'big' }, n, side), line, grid, dl);
+  panel.replaceChildren(turn, title, what, el('div', { className: 'big' }, n, side), line, ...(grid ? [grid] : []), dl);
   keep = {}; what.textContent = _({ cpu: 'processor', gpu: 'graphics', disk: 'disk', net: 'network', fans: 'fans', battery: 'battery', memory: 'memory' }[kind]);
   const series = { cpu: ['cpu'], memory: ['memory'], battery: ['battery'], fans: now.fans.slice(0, 2).map((f, i) => 'fan.' + i) }[kind] || (kind === 'net' ? [`${id}.received`, `${id}.sent`] : [id]);
   const top = ['net', 'battery', 'fans'].includes(kind) ? null : 100, unit = { net: v => `${size(v)}/s`, battery: v => `${num(v)} W`, fans: v => `${num(v)} rpm` }[kind] || (v => `${num(v)}%`);
-  return { frame: () => chart(line, series, top, unit), now() {
+  return { frame: () => line.hidden || chart(line, series, top, unit), now() {
     const says = tell(id); if (!says) return go('machine');
+    line.hidden = !!says.words;
     says.words ? (gliding.delete(n), n.textContent = says.words, n.style.fontWeight = 350, n.style.fontSize = '54px') : glide(n, says.n, says.unit, says.share ?? says.n / 100, says.d);
     side.children[0].textContent = says.sub[0] || says.sub[1]; side.children[1].textContent = says.sub[0] ? says.sub[1] : ''; side.children[0].style.color = says.heat > 62 ? css(heatOf(says.heat)) : '';
     if (grid) [...grid.children].forEach((c, i) => { const v = now.cpu.threads[i] / 100; c.style.setProperty('--v', v); c.style.setProperty('--c', css(.3 + v * .6)); });
@@ -263,7 +265,7 @@ function frame(time) {
   requestAnimationFrame(frame);
   const dt = Math.min(.1, (time - last) / 1000);
   if (config.motion === false && dt < .2 && time - last < 200) return; // without movement, a few times a second are enough
-  if (now?.battery?.state === 'discharging' && scene.calm > 5 && (skip ^= 1)) return; // half as often, to save the battery
+  if (document.hidden || (!document.hasFocus() || now?.battery?.state === 'discharging' && scene.calm > 5) && !scene.fixed && (skip ^= 1)) return; // half as often on battery, or behind another window
   last = time; if (!now) return;
   slow += (dt - slow) * .05; if (!scene.fixed && slow > .045 && scene.quality > .5 && scene.revealed > 4) { scene.quality -= .25; slow = .02; scene.bloom.enabled = scene.quality > .5; scene.resize(); } // a modest card gets a lighter picture
   scene.frame(dt); glideAll(dt); connect(); if (view !== 'machine') refresh?.frame?.(); if (still < 60) { tint(); still++; }

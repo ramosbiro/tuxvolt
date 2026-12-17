@@ -1,0 +1,58 @@
+PREFIX  ?= /usr/local
+DESTDIR ?=
+DATADIR  = $(PREFIX)/share
+ID       = io.github.ramosbiro.TuxVolt
+VERSION := $(shell sed -n 's/^__version__ = "\(.*\)"/\1/p' tuxvolt/__init__.py)
+APP      = $(DESTDIR)$(DATADIR)/tuxvolt/tuxvolt
+PYTHON  ?= /usr/bin/python3
+
+.PHONY: site check install install-user uninstall-user deb rpm dist clean
+
+check:
+	$(PYTHON) -m unittest discover -s tests
+
+install:
+	install -d $(APP)/hardware $(APP)/i18n $(APP)/web/vendor $(DESTDIR)$(PREFIX)/bin
+	install -m644 tuxvolt/*.py $(APP)/
+	install -m644 tuxvolt/hardware/*.py $(APP)/hardware/
+	install -m644 tuxvolt/i18n/*.py tuxvolt/i18n/*.json $(APP)/i18n/
+	install -m644 tuxvolt/web/*.html tuxvolt/web/*.css tuxvolt/web/*.js tuxvolt/web/*.woff2 tuxvolt/web/*.txt $(APP)/web/
+	install -m644 tuxvolt/web/vendor/* $(APP)/web/vendor/
+	sed 's|@datadir@|$(DATADIR)|' data/tuxvolt.in > $(DESTDIR)$(PREFIX)/bin/tuxvolt
+	chmod 755 $(DESTDIR)$(PREFIX)/bin/tuxvolt
+	install -Dm644 data/$(ID).desktop $(DESTDIR)$(DATADIR)/applications/$(ID).desktop
+	install -Dm644 data/$(ID).svg $(DESTDIR)$(DATADIR)/icons/hicolor/scalable/apps/$(ID).svg
+	install -Dm644 data/$(ID).metainfo.xml $(DESTDIR)$(DATADIR)/metainfo/$(ID).metainfo.xml
+	install -Dm644 data/tuxvolt.1 $(DESTDIR)$(DATADIR)/man/man1/tuxvolt.1
+ifndef NO_SYSTEM
+	sed 's|@datadir@|$(DATADIR)|' data/install-update.in > $(DESTDIR)$(DATADIR)/tuxvolt/install-update
+	chmod 755 $(DESTDIR)$(DATADIR)/tuxvolt/install-update
+	install -d $(DESTDIR)$(DATADIR)/polkit-1/actions
+	sed 's|@datadir@|$(DATADIR)|' data/$(ID).policy.in > $(DESTDIR)$(DATADIR)/polkit-1/actions/$(ID).policy
+endif
+
+# Only your home folder, for read-only systems.
+install-user:
+	$(MAKE) install PREFIX=$(HOME)/.local NO_SYSTEM=1
+	sed -i 's|^Exec=tuxvolt|Exec=$(HOME)/.local/bin/tuxvolt|' $(HOME)/.local/share/applications/$(ID).desktop
+
+uninstall-user:
+	rm -rf $(HOME)/.local/share/tuxvolt
+	rm -f $(HOME)/.local/bin/tuxvolt $(HOME)/.local/share/applications/$(ID).desktop $(HOME)/.local/share/icons/hicolor/scalable/apps/$(ID).svg \
+	      $(HOME)/.local/share/metainfo/$(ID).metainfo.xml $(HOME)/.local/share/man/man1/tuxvolt.1
+
+dist:
+	mkdir -p dist
+	tar czf dist/tuxvolt-$(VERSION).tar.gz --exclude=__pycache__ --transform 's|^|tuxvolt-$(VERSION)/|' tuxvolt data tests packaging Makefile LICENSE README.md README.pt-BR.md CHANGELOG.md
+
+deb: ; packaging/deb.sh $(VERSION)
+rpm: dist ; packaging/rpm.sh $(VERSION)
+
+clean: ; rm -rf dist build
+
+# The website shows the program itself, with a made-up computer behind it.
+site:
+	rm -rf docs/app docs/i18n
+	mkdir -p docs/app docs/i18n
+	cp -r tuxvolt/web/* docs/app/
+	cp tuxvolt/i18n/*.json docs/i18n/

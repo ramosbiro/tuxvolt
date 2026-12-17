@@ -1,0 +1,40 @@
+name: CI
+on:
+  push: {branches: [main], tags: ["v*"]}
+  pull_request:
+permissions: {contents: read}
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix: {image: ["debian:12", "debian:13", "ubuntu:22.04", "ubuntu:24.04", "fedora:latest"]}
+    container: ${{ matrix.image }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Dependencies
+        run: |
+          if command -v apt-get; then  # the mirrors change while we read them: try again
+            for wait in 0 60 240 240; do
+              sleep $wait
+              apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y make python3-gi gir1.2-gtk-3.0 && break
+            done
+          else dnf install -y make python3-gobject gtk3; fi
+      - run: make check
+  packages:
+    needs: test
+    runs-on: ubuntu-24.04
+    permissions: {contents: write}
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y rpm
+      - run: make deb rpm && cd dist && sha256sum * > SHA256SUMS && cat SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with: {name: packages, path: dist}
+      - name: Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          awk -v v="## $version " 'index($0, v) == 1 {on = 1; next} /^## / {on = 0} on' CHANGELOG.md > notes.md
+          gh release create "$GITHUB_REF_NAME" dist/* --title "TuxVolt $version" --notes-file notes.md

@@ -1,98 +1,71 @@
 <!doctype html>
-<html lang="pt-BR">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>TuxVolt: central de controle de hardware para Linux</title>
-<meta name="description" content="Projeto de código aberto, em desenvolvimento: desempenho, ventoinhas, energia, bateria e iluminação num programa só, para Linux e para várias marcas.">
-<meta property="og:title" content="TuxVolt: central de controle de hardware para Linux">
-<meta property="og:description" content="Desempenho, ventoinhas, energia e iluminação num programa só. Código aberto, em desenvolvimento.">
-<meta property="og:image" content="https://ramosbiro.github.io/tuxvolt/capa.jpg">
-<meta property="og:type" content="website">
-<meta name="theme-color" content="#05262b">
-<link rel="icon" href="icone.svg" type="image/svg+xml">
-<link rel="preload" href="fontes/saira-300-800.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="estilo.css">
+<title>TuxVolt: see inside your Linux computer</title>
+<meta name="description" content="Your computer in 3D, with its real parts, temperatures, loads and fans. A hardware monitor and control center for Linux. Free and open source.">
+<link rel="canonical" href="https://ramosbiro.github.io/tuxvolt/">
+<meta property="og:title" content="TuxVolt: see inside your Linux computer">
+<meta property="og:description" content="Your computer in 3D, with its real parts, temperatures, loads and fans. Try it in the page.">
+<meta property="og:image" content="https://ramosbiro.github.io/tuxvolt/cover.jpg">
+<meta property="og:url" content="https://ramosbiro.github.io/tuxvolt/">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#0a0618">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preload" href="saira.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
-<svg id="trilhas" aria-hidden="true"><g class="base"></g><g class="viva"></g><circle class="ponta" r="7"/></svg>
 <header>
-  <a class="marca" href="#inicio"><img src="icone.svg" alt="" width="40" height="40"><span>TuxVolt</span></a>
-  <nav><button class="idioma" type="button">EN</button><a class="botao" href="https://github.com/ramosbiro/tuxvolt">GitHub</a></nav>
+  <a class="brand" href="#top"><img src="icon.svg" alt="" width="36" height="36">TuxVolt</a>
+  <nav><button class="lang" type="button">PT</button><a href="https://github.com/ramosbiro/tuxvolt">GitHub</a></nav>
 </header>
 <main>
-  <section id="inicio">
-    <h1 data-en="Your hardware, under control on Linux">O seu hardware, sob controle no Linux</h1>
-    <div class="ao-lado">
-      <p data-en="Performance, fans, power, battery and lighting in one program, for several brands. Free and open source.">Desempenho, ventoinhas, energia, bateria e iluminação num programa só, para várias marcas. Livre e de código aberto.</p>
-      <div class="acoes"><a class="botao" href="https://github.com/ramosbiro/tuxvolt" data-en="Follow on GitHub">Acompanhar no GitHub</a><a class="botao sutil" href="#pc" data-en="Read my PC now">Ler o meu PC agora</a></div>
-      <p class="estado"><i></i><span data-en="In development. There is no version to download yet.">Em desenvolvimento. Ainda não há versão para baixar.</span></p>
-    </div>
-  </section>
+<section id="top">
+  <div class="say">
+    <h1 data-pt="Veja o seu computador por dentro, ao vivo">See inside your computer, live</h1>
+    <p data-pt="O TuxVolt desenha a máquina em que está rodando: as peças que ela tem, no lugar delas, na cor da temperatura real. Para Linux, livre e de graça.">TuxVolt draws the machine it runs on: the parts it has, where they are, in the color of their real temperature. For Linux, free and open source.</p>
+    <p class="go"><a class="key" href="#install" data-pt="Instalar">Install</a><a class="plain" href="https://github.com/ramosbiro/tuxvolt/releases/latest" data-pt="Baixar">Download</a></p>
+  </div>
+  <figure id="live">
+    <div class="kinds" role="radiogroup" aria-label="Computer"><button role="radio" data-kind="tablet" aria-checked="true" data-pt="2 em 1">2-in-1</button><button role="radio" data-kind="laptop" aria-checked="false" data-pt="Notebook">Laptop</button><button role="radio" data-kind="desktop" aria-checked="false" data-pt="Computador de mesa">Desktop</button><button role="radio" data-kind="handheld" aria-checked="false" data-pt="Portátil de jogos">Handheld</button></div>
+    <iframe title="TuxVolt" allow="fullscreen"></iframe>
+    <figcaption data-pt="Este é o próprio programa, com um computador de mentira por trás. Arraste para girar, toque numa peça para entrar nela, mude o modo.">This is the program itself, with a made-up computer behind it. Drag to turn it, touch a part to dive in, change the mode.</figcaption>
+  </figure>
+</section>
 
-  <section class="ci" id="pc">
-    <div class="cabeca"><h2 data-en="This is the PC you are on">Este é o PC em que você está</h2>
-    <p data-en="A browser sees very little. TuxVolt will read it all straight from Linux: temperatures, fans, power draw, frequencies, disks. Nothing here leaves this page.">O navegador enxerga pouco. O TuxVolt vai ler tudo direto do Linux: temperaturas, ventoinhas, consumo, frequências, discos. Nada daqui sai desta página.</p></div>
-    <dl class="leituras"></dl>
-    <figure class="quadros"><canvas id="grafico" height="120" aria-hidden="true"></canvas><figcaption><b class="fps">0</b> <span data-en="frames per second on this screen, live">quadros por segundo nesta tela, ao vivo</span></figcaption></figure>
-  </section>
+<section class="pair">
+  <div><h2 data-pt="Cada núcleo é uma torre">Every core is a tower</h2>
+  <p data-pt="Toque no processador e a câmera mergulha até ele. As torres sobem com o uso de cada núcleo, as ventoinhas giram na rotação medida, e a energia corre da bateria até os chips tão rápido quanto o consumo.">Touch the processor and the camera dives to it. The towers rise with the load of each thread, the fans turn as fast as they were measured, and the energy runs from the battery to the chips as fast as it is spent.</p></div>
+  <img src="shots/cpu.webp" width="1280" height="800" loading="lazy" alt="">
+</section>
+<section class="pair flip">
+  <div><h2 data-pt="Os controles que o seu computador tem">The controls your computer has</h2>
+  <p data-pt="Perfil de energia, limite de carga da bateria, luz do teclado e brilho da tela, pelos serviços que o Linux já oferece. Cada mudança é lida de volta, para confirmar que funcionou.">Power profile, charge limit of the battery, keyboard light and screen brightness, through the services Linux already offers. Each change is read back, to be sure that it worked.</p>
+  <p data-pt="Curvas de ventoinha, modos e luzes dos aparelhos ASUS são o próximo passo, e só entram depois de testados em aparelhos de verdade.">Fan curves, modes and lights of ASUS machines are the next step, and only come in after being tried on real ones.</p></div>
+  <img src="shots/controls.webp" width="1280" height="800" loading="lazy" alt="">
+</section>
+<section class="pair">
+  <div><h2 data-pt="Leve, e educado">Light, and polite</h2>
+  <p data-pt="O pacote tem menos de meio megabyte. Uma placa de vídeo que está dormindo para poupar bateria continua dormindo: o TuxVolt não a acorda para perguntar como ela está. E mostra quanto ele próprio gasta.">The package is less than half a megabyte. A graphics card that sleeps to save battery is left asleep: TuxVolt does not wake it up to ask how it is. And it shows how much it uses itself.</p>
+  <p data-pt="Nunca roda como administrador e não envia nada a lugar nenhum. Só usa a internet para procurar versão nova.">It never runs as root and sends nothing anywhere. It only goes online to look for a new version.</p></div>
+  <img src="shots/colors.webp" width="1280" height="800" loading="lazy" alt="">
+</section>
 
-  <section class="ci" id="ventoinha">
-    <div class="cabeca"><h2 data-en="Draw the fan curve">Desenhe a curva da ventoinha</h2>
-    <p data-en="Pick a profile or drag the points, then raise the load. This is a simulation of how the control will work, not the program yet.">Escolha um perfil ou arraste os pontos, depois aumente a carga. É uma simulação de como o controle vai funcionar, ainda não é o programa.</p></div>
-    <div class="perfis" role="group" aria-label="Perfil"><button type="button" data-perfil="0" data-en="Quiet">Silencioso</button><button type="button" data-perfil="1" data-en="Balanced">Equilibrado</button><button type="button" data-perfil="2">Turbo</button></div>
-    <div class="bancada">
-      <svg id="curva" viewBox="-44 -14 560 330"><g class="grade"></g><path class="area"/><path class="linha"/><path class="agora"/><g class="pontos"></g></svg>
-      <div class="giro"><svg id="helice" viewBox="-100 -100 200 200" aria-hidden="true"><circle r="94"/><g></g><circle class="cubo" r="24"/></svg>
-        <p><b class="rpm">0</b> rpm</p><p><b class="temp">0</b> °C</p></div>
-    </div>
-    <label class="carga"><span data-en="Processor load">Carga do processador</span><input type="range" min="0" max="100" value="35"><output>35%</output></label>
-    <div class="teclas" aria-hidden="true"></div>
-  </section>
-
-  <section id="camadas">
-    <div class="fixo">
-      <div class="lista"><h2 data-en="It opens up to what your machine has">Ele se abre para o que a sua máquina tem</h2>
-        <ol><li data-en="Screen: refresh rate and GPU switching">Tela: taxa de atualização e troca de placa de vídeo</li><li data-en="Keyboard: lighting and shortcut keys">Teclado: iluminação e teclas de atalho</li><li data-en="Board: processor, graphics and power limits">Placa: processador, vídeo e limites de energia</li><li data-en="Fans: profiles and curves">Ventoinhas: perfis e curvas</li><li data-en="Battery: charge limit to make it last">Bateria: limite de carga para durar mais</li></ol>
-        <p data-en="The program detects the equipment and shows only what it accepts.">O programa detecta o equipamento e mostra só o que ele aceita.</p></div>
-      <div class="cena"><div class="maquina">
-        <div class="cam base"></div>
-        <div class="cam bateria"><i></i><i></i><i></i></div>
-        <div class="cam ventos"><i></i><i></i></div>
-        <div class="cam placa"><i class="cpu">CPU</i><i class="gpu">GPU</i><b></b></div>
-        <div class="cam teclado"></div>
-        <div class="cam tela"><svg viewBox="0 0 64 64"><path d="M35 14L20 34.500h9L27 50l16-20.500h-9z" fill="currentColor"/></svg></div>
-      </div></div>
-    </div>
-  </section>
-
-  <section class="ci" id="plano">
-    <div class="cabeca"><h2 data-en="One brand at a time, tested">Uma marca de cada vez, testada</h2>
-    <p data-en="A control is only released on models where it has been checked.">Um controle só é liberado nos modelos em que já foi conferido.</p></div>
-    <ol class="etapas">
-      <li><h3 data-en="Dashboard">Painel geral</h3><p data-en="Information and sensors for any PC">Informações e sensores de qualquer PC</p></li>
-      <li><h3>ASUS</h3><p data-en="Profiles, fan curves, power, battery, keyboard and lighting">Perfis, curvas de ventoinha, energia, bateria, teclado e iluminação</p></li>
-      <li><h3 data-en="Graphics cards">Placas de vídeo</h3><p data-en="NVIDIA, then AMD and Intel">NVIDIA, depois AMD e Intel</p></li>
-      <li><h3 data-en="Lighting">Iluminação</h3><p data-en="Several brands, working with OpenRGB">Várias marcas, em integração com o OpenRGB</p></li>
-      <li><h3 data-en="Other brands">Outras marcas</h3><p data-en="Lenovo, MSI, Gigabyte, Dell, HP and whatever the community can test">Lenovo, MSI, Gigabyte, Dell, HP e as que a comunidade puder testar</p></li>
-    </ol>
-    <p class="pacotes" data-en="Packages planned: .deb for Debian and Ubuntu, .rpm for Fedora, Flatpak for the interface later on.">Pacotes previstos: .deb para Debian e Ubuntu, .rpm para Fedora e, depois, Flatpak para a interface.</p>
-  </section>
-
-  <section class="ci claro" id="risco">
-    <div class="cabeca"><h2 data-en="Advanced settings are at your own risk">Ajuste avançado é por sua conta e risco</h2>
-    <p data-en="Overclocking, power limits and manual fan control can cause instability, data loss, wear or damage, and may affect the manufacturer's warranty. Whoever uses them decides and takes on that risk. This is what the program will do to help:">Overclock, limites de potência e ventoinha manual podem causar instabilidade, perda de dados, desgaste ou dano, e podem afetar a garantia do fabricante. Quem usa decide e assume esse risco. O que o programa vai fazer para ajudar:</p></div>
-    <ul><li data-en="Ask you to read and accept the notice before the first advanced setting">Pedir que você leia e aceite o aviso antes do primeiro ajuste avançado</li><li data-en="Stay within the limits the equipment itself reports">Ficar dentro dos limites que o próprio equipamento informa</li><li data-en="Undo a new setting if you do not confirm it in 15 seconds">Desfazer um ajuste novo se você não confirmar em 15 segundos</li><li data-en="Bring back the factory settings at any time">Voltar ao padrão de fábrica a qualquer momento</li></ul>
-  </section>
-
-  <section id="fim">
-    <h2 data-en="Have a machine to test on?">Tem uma máquina para testar?</h2>
-    <p data-en="Tell us the model and the distribution. It helps decide what comes first.">Conte o modelo e a distribuição. Isso ajuda a decidir o que vem primeiro.</p>
-    <div class="acoes"><a class="botao" href="https://github.com/ramosbiro/tuxvolt/issues/new" data-en="Tell my model">Contar o meu modelo</a><a class="botao sutil" href="https://github.com/ramosbiro/tuxvolt" data-en="See the project">Ver o projeto</a></div>
-  </section>
+<section id="install">
+  <h2 data-pt="Instale no seu sistema">Install it on your system</h2>
+  <p data-pt="Baixe o pacote na página de versões e rode, na pasta dele:">Download the package from the releases page and run, in its folder:</p>
+  <div class="tabs" role="tablist"></div>
+  <div class="cmd"><code></code><button type="button" class="plain" data-pt="Copiar">Copy</button></div>
+  <p class="small" data-pt="Depois disso ele se atualiza sozinho, com a sua permissão. Primeira versão: testada em máquina virtual com Fedora KDE 45 e com computadores simulados. Se rodar no seu, conte para nós.">After that it updates itself, with your permission. First version: tried in a virtual machine with Fedora KDE 45 and with simulated computers. If it runs on yours, tell us.</p>
+  <p class="go"><a class="key" href="https://github.com/ramosbiro/tuxvolt/releases/latest" data-pt="Ir para as versões">Go to the releases</a><a class="plain" href="https://github.com/ramosbiro/tuxvolt/issues/new/choose" data-pt="Contar como foi">Tell us how it went</a></p>
+</section>
 </main>
-<footer><p data-en="Independent project, with no link to, sponsorship or approval from any manufacturer. The brands mentioned belong to their owners and appear only to indicate compatibility.">Projeto independente, sem vínculo, patrocínio ou aprovação de nenhum fabricante. As marcas citadas pertencem aos seus donos e aparecem só para indicar compatibilidade.</p>
-<div><span>© 2026 Leandro Ramos · GPL-3.0</span><a href="https://ramosbiro.github.io/vrumbi/">Vrumbi</a><a href="https://ramosbiro.github.io/wakedrim/">Wakedrim</a></div></footer>
-<script src="placa.js"></script>
+<footer>
+  <p data-pt="Feito em Python, GTK, WebKit, WebGL e D-Bus, por Leandro Ramos. Licença GPL 3.0. Projeto independente, sem vínculo com nenhum fabricante; as marcas citadas são de seus donos.">Made in Python, GTK, WebKit, WebGL and D-Bus, by Leandro Ramos. GPL 3.0 license. Independent project, with no link to any maker; the brands named belong to their owners.</p>
+  <p><a href="https://ramosbiro.github.io/tuxkeys/">TuxKeys</a><a href="https://ramosbiro.github.io/tuxgrip/">TuxGrip</a><a href="https://ramosbiro.github.io/">ramosbiro.github.io</a></p>
+</footer>
+<script src="site.js"></script>
 </body>
 </html>

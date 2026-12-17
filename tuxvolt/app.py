@@ -1,4 +1,9 @@
-"""Puts the window, the readings and the settings together."""
+"""The window, and what goes between the page in it (web/) and the hardware. The page comes from the program itself, by an
+address that only exists in this window: nothing listens on the network, and nothing from outside can be opened in it."""
+import json
+import mimetypes
+import os
+import subprocess
 import sys
 
 import gi
@@ -7,32 +12,41 @@ gi.require_version("Gdk", "3.0")
 gi.require_version("Gtk", "3.0")
 from gi.repository import Gdk, Gio, GLib, Gtk  # noqa: E402
 
-from . import APP_ID, __version__, controls as system_controls, look  # noqa: E402
+for version in ("4.1", "4.0"):
+    try:
+        gi.require_version("WebKit2", version)
+        break
+    except ValueError:
+        continue
+from gi.repository import WebKit2  # noqa: E402
+
+from . import APP_ID, __version__, controls as system_controls, i18n  # noqa: E402
 from .config import Config  # noqa: E402
+from .facts import facts  # noqa: E402
 from .hardware.nvidia import Nvidia  # noqa: E402
 from .i18n import _  # noqa: E402
-from .pages import link  # noqa: E402
 from .sampler import Sampler  # noqa: E402
 from .update import Updater  # noqa: E402
-from .window import Window  # noqa: E402
+
+WEB = os.path.join(os.path.dirname(os.path.realpath(__file__)), "web")
+LINKS = {"website": "https://ramosbiro.github.io/tuxvolt/", "code": "https://github.com/ramosbiro/tuxvolt", "report": "https://github.com/ramosbiro/tuxvolt/issues/new/choose"}
+POLICY = "default-src tuxvolt:; style-src tuxvolt: 'unsafe-inline'; img-src tuxvolt: data: blob:; object-src 'none'; base-uri 'none'; form-action 'none'"
 
 
 class App(Gtk.Application):
     def __init__(self, root="/", nvidia=Nvidia, controls=system_controls.find):
         super().__init__(application_id=APP_ID)
-        self._root, self._nvidia, self._controls, self.window = root, nvidia, controls, None
-        self._again = False
+        GLib.set_prgname(APP_ID)  # by which Wayland finds the icon
+        self._root, self._nvidia, self._find, self.window, self._again, self._ready = root, nvidia, controls, None, False, False
 
     def do_startup(self):
         Gtk.Application.do_startup(self)
-        Gtk.Settings.get_default().set_property("gtk-theme-name", "Adwaita")
-        look.load_fonts()
         self.config = Config()
         self.sampler = Sampler(self._root, self.config["every"], self._nvidia)
-        self.look, self._style = look.Look(self.config, self.sampler.machine), Gtk.CssProvider()
-        Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), self._style, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
-        self._style.load_from_data(self.look.css().encode())
+        self.sampler.heard.append(self._heard)
+        self.controls = self._find(self.sampler.files, lambda: GLib.idle_add(self._changed))
         self.updater = Updater(self.config, lambda: False, self._update_ready, self._restart)
+        self.updater.watch = self._updating
         install = Gio.SimpleAction.new("update", None)
         install.connect("activate", lambda *_a: (self.withdraw_notification("update"), self.updater.install()))
         self.add_action(install)
@@ -42,33 +56,149 @@ class App(Gtk.Application):
 
     def do_activate(self):
         if not self.window:
-            self.window = Window(self, self._controls(self.sampler.files, self._changed))
-            self.sampler.start()
+            self._open()
         self.window.present()
 
-    def do_shutdown(self):
-        if self.window:
-            self.sampler.rest()
-        self.updater.finish()
-        Gtk.Application.do_shutdown(self)
-        if self._again:
-            GLib.spawn_async([sys.executable, *sys.orig_argv[1:]], flags=GLib.SpawnFlags.SEARCH_PATH)
+    def _open(self):
+        context = WebKit2.WebContext.new_ephemeral()  # it keeps nothing: no cookies, no history
+        context.register_uri_scheme("tuxvolt", self._serve)
+        for allow in ("register_uri_scheme_as_secure", "register_uri_scheme_as_cors_enabled"):
+            getattr(context.get_security_manager(), allow)("tuxvolt")
+        view = self.view = WebKit2.WebView.new_with_context(context)
+        manager = view.get_user_content_manager()
+        manager.register_script_message_handler("tuxvolt")
+        manager.connect("script-message-received::tuxvolt", self._asked)
+        settings = view.get_settings()
+        settings.set_property("enable-webgl", True)
+        settings.set_property("enable-developer-extras", bool(os.environ.get("TUXVOLT_INSPECT")))
+        settings.set_property("enable-write-console-messages-to-stdout", bool(os.environ.get("TUXVOLT_INSPECT")))
+        view.set_background_color(Gdk.RGBA(.02, .015, .05, 1))
+        view.connect("decide-policy", self._decide)
+        view.connect("context-menu", lambda *_a: not os.environ.get("TUXVOLT_INSPECT"))
+        view.connect("web-process-terminated", lambda *_a: self._reload())
+        view.load_uri("tuxvolt:///index.html")
+        self.window = Gtk.ApplicationWindow(application=self, title="TuxVolt", icon_name=APP_ID)
+        self.window.set_default_size(*self.config["size"])
+        self.window.set_size_request(360, 420)
+        self.window.add(view)
+        self.window.connect("delete-event", lambda *_a: self.config.change(size=list(self.window.get_size())))
+        self.window.connect("window-state-event", lambda _w, event: self.sampler.rest() if event.new_window_state & Gdk.WindowState.ICONIFIED else self.sampler.start())
+        self.window.show_all()
+        self.sampler.start()
+
+    def _reload(self):
+        """The page stopped, as when a graphics driver fails: it comes back once, lighter."""
+        self._ready = False
+        self.view.reload()
+
+    # ---- the page --------------------------------------------------------
+
+    def _serve(self, request):
+        name = os.path.normpath(request.get_path().lstrip("/"))
+        path = os.path.join(WEB, name)
+        try:
+            if name.startswith("..") or os.path.isabs(name):
+                raise OSError(name)
+            with open(path, "rb") as file:
+                content = file.read()
+        except OSError:
+            request.finish_error(GLib.Error.new_literal(GLib.quark_from_string("tuxvolt"), name, 404))
+            return
+        kind = {".js": "text/javascript", ".woff2": "font/woff2"}.get(os.path.splitext(name)[1]) or mimetypes.guess_type(name)[0] or "application/octet-stream"
+        if name == "index.html":
+            content = content.replace(b"<head>", f'<head><meta http-equiv="Content-Security-Policy" content="{POLICY}">'.encode())
+        request.finish(Gio.MemoryInputStream.new_from_bytes(GLib.Bytes.new(content)), len(content), kind)
+
+    @staticmethod
+    def _decide(_view, decision, kind):
+        if kind == WebKit2.PolicyDecisionType.RESPONSE or kind == WebKit2.PolicyDecisionType.NAVIGATION_ACTION and decision.get_navigation_action().get_request().get_uri().startswith("tuxvolt:///"):
+            return False
+        decision.ignore()
+        return True
+
+    def tell(self, **what):
+        if self._ready:
+            words = f"tuxvolt.receive({json.dumps(what)})"
+            if hasattr(self.view, "evaluate_javascript"):
+                self.view.evaluate_javascript(words, -1, None, None, None, None, None)
+            else:
+                self.view.run_javascript(words, None, None, None)
+
+    def _asked(self, _manager, message):
+        try:
+            what = json.loads(message.get_js_value().to_string())
+            action = getattr(self, "_do_" + str(what.get("do")), None)
+        except (ValueError, AttributeError):
+            return
+        if action:
+            action(what)
+
+    def _heard(self, now):
+        self.tell(now={**now, "governor": self.sampler.cpu.governor(), "cost": self.sampler.cost})
+
+    # ---- what it may ask for ---------------------------------------------
+
+    def _do_hello(self, _what):
+        self._ready = True
+        cpu, machine = self.sampler.cpu, self.sampler.machine
+        self.tell(hello={"version": __version__, "language": i18n.language(), "texts": i18n.texts(), "config": self._page_config(), "controls": [self._control(one) for one in self.controls], "system": machine.system(), "facts": facts(self.sampler, self.window.get_display()),
+                         "machine": {"name": machine.name, "maker": machine.maker, "kind": machine.kind, "virtual": machine.virtual}, "cpu": {"name": cpu.name, "full": cpu.full_name, "cores": cpu.cores, "threads": cpu.threads, "efficient": sorted(cpu.efficient), "top": cpu.top_clock}})
+        if self.sampler.now:
+            self._heard(self.sampler.now)
+
+    def _page_config(self):
+        return {name: self.config[name] for name in ("palette", "fahrenheit", "every", "motion", "updates")}
+
+    @staticmethod
+    def _control(one):
+        return {"id": one.id, "kind": one.kind, "value": one.value, "note": getattr(one, "note", ""), **{name: getattr(one, name) for name in ("options", "top", "limit") if hasattr(one, name)}}
+
+    def _do_control(self, what):
+        one = next((one for one in self.controls if one.id == what.get("id")), None)
+        value = what.get("value")
+        if one and (one.kind == "choice" and value in one.options or one.kind == "switch" and isinstance(value, bool) or one.kind == "range" and type(value) is int):
+            worked = bool(one.set(value))
+            self.tell(control={"id": one.id, "value": one.value, "worked": worked, "note": getattr(one, "note", "")})
 
     def _changed(self):
-        if self.window and self.window.page == "controls":
-            GLib.idle_add(lambda: self.window.pages["controls"].refresh() and False)
+        """Somebody changed it elsewhere: the desktop, a key, another program."""
+        for one in self.controls:
+            self.tell(control={"id": one.id, "value": one.value, "note": getattr(one, "note", "")})
+        return False
 
-    def restyle(self, **values):
-        self.config.change(**values)
-        self.look.refresh()
-        self._style.load_from_data(self.look.css().encode())
-        self.window.restyle()
+    def _do_config(self, what):
+        wanted = what.get("values")
+        if isinstance(wanted, dict):
+            self.config.accept({name: value for name, value in wanted.items() if name in self._page_config()})
+            if "every" in wanted:
+                self.sampler.pace(self.config["every"])
+            self.tell(config=self._page_config())
 
-    def pace(self, every):
-        self.config.change(every=every)
-        self.sampler.rest()
-        self.sampler.every = every
-        GLib.timeout_add(150, lambda: self.sampler.start() and False)
+    def _do_want(self, what):
+        self.sampler.wanted = what.get("processes") is True
+
+    def _do_stop(self, what):
+        one = next((one for one in self.sampler.now.get("processes", ()) if one["pid"] == what.get("pid") and one["born"] == what.get("born") and one["mine"]), None)
+        self.tell(stopped={"name": str(what.get("name", "")), "worked": bool(one) and self.sampler.processes.stop(one, what.get("force") is True)})
+
+    def _do_copy(self, what):
+        Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD).set_text(str(what.get("text", ""))[:20000], -1)
+
+    def _do_open(self, what):
+        if what.get("link") in LINKS:
+            subprocess.Popen(["xdg-open", LINKS[what["link"]]], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+
+    def _do_page(self, what):
+        if what.get("page") == "settings":
+            self._updating()
+
+    def _do_update(self, _what):
+        self.updater.install() if self.updater.state == "ready" else self.updater.look(asked=True)
+
+    # ---- updates ---------------------------------------------------------
+
+    def _updating(self):
+        self.tell(update={"state": self.updater.state, "progress": self.updater.progress, "version": self.updater.version or __version__})
 
     def _update_ready(self, version):
         note = Gio.Notification.new(f"TuxVolt {version}")
@@ -80,6 +210,10 @@ class App(Gtk.Application):
         self._again = True
         self.quit()
 
-    @staticmethod
-    def open_link(address):
-        link(address)
+    def do_shutdown(self):
+        if hasattr(self, "sampler"):
+            self.sampler.rest()
+            self.updater.finish()
+        Gtk.Application.do_shutdown(self)
+        if self._again:
+            os.execv(sys.executable, [sys.executable, *sys.orig_argv[1:]])

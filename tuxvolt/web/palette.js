@@ -1,6 +1,6 @@
 // Colors are temperatures, as in a thermal camera: each palette goes from cold to hot.
 export const PALETTES = {
-  ironbow: ['#150a3c', '#4a1fb8', '#b01fa0', '#f2485a', '#ffa02e', '#fff2b8'],
+  ironbow: ['#0f0a3a', '#2c25c0', '#a01ea6', '#f2485a', '#ffa02e', '#fff2b8'],
   arctic: ['#071433', '#0e4aa8', '#1a9be6', '#66e3f0', '#ffd27a', '#fff7de'],
   lava: ['#22060a', '#6d0d16', '#cf1a28', '#ff5226', '#ffae2b', '#fff0c4'],
   phosphor: ['#04170f', '#08562f', '#12a557', '#62e884', '#dcf771', '#ffffff'],

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.ramosbiro.TuxVolt</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later AND MIT AND OFL-1.1</project_license>
+  <name>TuxVolt</name>
+  <summary>Your computer in 3D, with its real temperatures, loads and fans</summary>
+  <summary xml:lang="pt">O seu computador em 3D, com temperaturas, uso e ventoinhas de verdade</summary>
+  <summary xml:lang="es">Tu equipo en 3D, con sus temperaturas, uso y ventiladores reales</summary>
+  <description>
+    <p>TuxVolt draws the computer it runs on as a hologram: its real parts, where they are in a machine of its kind, lit by their real temperature. Touch one and the camera dives into it.</p>
+    <ul>
+      <li>Processor with every thread, graphics, memory, disks, fans, battery, network and all the sensors.</li>
+      <li>Processes, with search, and the way to end them.</li>
+      <li>Power profile, charge limit, keyboard light and screen brightness, when the computer has them.</li>
+      <li>A graphics card that sleeps to save battery is left asleep.</li>
+      <li>Never runs as root, and sends nothing anywhere.</li>
+    </ul>
+  </description>
+  <launchable type="desktop-id">io.github.ramosbiro.TuxVolt.desktop</launchable>
+  <url type="homepage">https://ramosbiro.github.io/tuxvolt/</url>
+  <url type="bugtracker">https://github.com/ramosbiro/tuxvolt/issues</url>
+  <url type="vcs-browser">https://github.com/ramosbiro/tuxvolt</url>
+  <developer id="io.github.ramosbiro"><name>Leandro Ramos</name></developer>
+  <content_rating type="oars-1.1"/>
+  <screenshots><screenshot type="default"><image>https://ramosbiro.github.io/tuxvolt/shots/machine.webp</image></screenshot></screenshots>
+  <releases><release version="0.1.0" date="2026-12-16"><description><p>First version.</p></description></release></releases>
+</component>

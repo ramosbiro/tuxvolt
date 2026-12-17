@@ -24,16 +24,16 @@ def language():
 
 
 @functools.lru_cache(maxsize=1)
-def _texts():
-    texts = {}
+def texts():
+    found = {}
     for name in ("en", language()):
         with open(os.path.join(_FOLDER, name + ".json"), encoding="utf-8") as file:
-            texts.update(json.load(file))
-    return texts
+            found.update(json.load(file))
+    return found
 
 
 def _(key):
-    return _texts().get(key, key)
+    return texts().get(key, key)
 
 
 def number(value, digits=0):

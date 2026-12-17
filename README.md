@@ -1,53 +1,51 @@
-![TuxVolt](imagens/capa.svg)
-
 # TuxVolt
 
-**Central de controle de hardware para Linux, em código aberto.** · **[Site](https://ramosbiro.github.io/tuxvolt/)** · [English](README.en.md)
+**See inside your Linux computer, live.** [Website, with the program running in the page](https://ramosbiro.github.io/tuxvolt/) · [Download](https://github.com/ramosbiro/tuxvolt/releases/latest) · [Português](README.pt-BR.md)
 
-> 🚧 **Em desenvolvimento, fase inicial (dezembro de 2026).** Ainda não há versão para baixar. Esta página mostra o objetivo, o escopo e o andamento.
+![A 2-in-1 drawn in layers, with its processor, fans, memory and battery in place](docs/shots/machine.webp)
 
-## Por que existe
+TuxVolt draws the machine it runs on as a hologram: the parts it really has, where they are in a computer of its kind, in the color of their real temperature. Drag to turn it, touch a part and the camera dives into it.
 
-No Windows, cada fabricante tem o seu programa para controlar desempenho, ventoinhas, energia e iluminação. No Linux, quase nenhum deles existe, e é preciso juntar várias ferramentas. O TuxVolt quer reunir tudo em um só lugar, com interface gráfica completa e em português.
+- **Every core is a tower** that rises with its load. Fans turn as fast as they were measured, and energy runs from the battery to the chips as fast as it is spent.
+- **2-in-1, laptop, desktop and handheld**: it finds out which one yours is, its maker, and picks the colors. Six palettes, named after those of thermal cameras.
+- **Everything measured**: processor with all its threads, graphics (NVIDIA, AMD, Intel), memory, disks, fans, battery, network, processes and every sensor the kernel publishes.
+- **Controls your computer has**: power profile, charge limit, keyboard light and screen brightness. Each change is read back, to be sure that it worked.
+- **Light and polite**: less than half a megabyte to download. A graphics card that sleeps to save battery is left asleep. On battery it draws half as often, and it shows how much it uses itself.
+- **Never as root.** It only uses what Linux already offers to the person in front of the computer, and sends nothing anywhere.
 
-## Como funciona
+In English, Portuguese and Spanish for now.
 
-- **Painel geral, para qualquer PC:** processador, memória, placa de vídeo, discos, temperaturas, ventoinhas, consumo e bateria em tempo real, conforme o que o equipamento informa ao Linux.
-- **Arsenais, um módulo por marca:** cada um traz os controles daquele fabricante. O programa detecta o equipamento e mostra só o que ele aceita.
+## Install
 
-O painel mostra o hardware de qualquer PC; o controle vale para os modelos compatíveis, que serão listados aqui conforme forem testados.
+Download the package from the [latest release](https://github.com/ramosbiro/tuxvolt/releases/latest).
 
-## Plano
+| System | Command |
+|---|---|
+| Debian, Ubuntu, Mint, Pop!_OS | `sudo apt install ./tuxvolt_*_all.deb` |
+| Fedora, Nobara | `sudo dnf install ./tuxvolt-*.noarch.rpm` |
+| Bazzite, Silverblue, Kinoite | `sudo rpm-ostree install ./tuxvolt-*.noarch.rpm`, then restart |
+| openSUSE | `sudo zypper install --allow-unsigned-rpm ./tuxvolt-*.noarch.rpm` |
+| Arch, CachyOS | `makepkg -si` with [this PKGBUILD](packaging/PKGBUILD) |
+| Without touching the system | `make install-user` in the source folder |
 
-| Etapa | Arsenal | Escopo | Situação |
-|---|---|---|---|
-| 1 | Painel geral | Informações e sensores de qualquer PC | Planejado |
-| 2 | ASUS | Perfis de desempenho, curvas de ventoinha, energia, bateria, teclado e iluminação | Planejado |
-| 3 | Placas de vídeo | NVIDIA, depois AMD e Intel | Planejado |
-| 4 | Iluminação | Várias marcas, em integração com o OpenRGB | Planejado |
-| 5 | Outras marcas | Lenovo, MSI, Gigabyte, Dell, HP e as que a comunidade puder testar | Planejado |
+It looks for new versions by itself and installs them with your permission.
 
-Primeiro equipamento de testes: ASUS ROG Flow Z13 (2022, i9-12900H e RTX 3050 Ti).
+## Where it is going
 
-## Como será feito
+| Step | What | State |
+|---|---|---|
+| 1 | Readings and the controls Linux offers, on any PC | **0.1.0** |
+| 2 | ASUS: performance modes, fan curves, keyboard and Aura lights | Next. Each one only comes in after being tried on a real machine |
+| 3 | Automatic modes: by power source, by game | Planned |
+| 4 | Graphics cards: switching and limits | Planned |
+| 5 | Lenovo, MSI, Gigabyte, Dell, HP | Planned, with the help of whoever has them |
 
-- **Serviço do sistema** com o mínimo de permissões, que conversa com o kernel Linux pelas interfaces públicas dele. Só ele mexe no hardware, e só dentro dos limites que o próprio equipamento informa.
-- **Interface gráfica** separada, sem acesso de administrador.
-- **Nenhum controle sem teste:** um módulo só libera comandos nos modelos em que já foram conferidos.
-- **Pacotes** `.deb` (Debian, Ubuntu e derivados) e `.rpm` (Fedora). Flatpak para a interface em uma etapa seguinte.
+[What has been tried, and where](docs/TESTED.md). This is a first version: if it runs on your computer, or does not, please [tell us](https://github.com/ramosbiro/tuxvolt/issues/new/choose).
 
-## Projetos relacionados
+## How it is made
 
-[asusctl](https://github.com/OpenGamingCollective/asusctl), [g-helper-linux](https://github.com/utajum/g-helper-linux) e [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB) já cobrem partes importantes desse caminho. O foco aqui é reunir tudo em uma interface só, para várias marcas, aproveitando o que já funciona.
+Python 3 with GTK and WebKit for the window; WebGL with [three.js](https://threejs.org) for the hologram; `/proc`, `/sys`, hwmon and NVML for the readings; D-Bus (power-profiles-daemon or tuned, UPower, logind) for the controls. No build step. `python3 -m tests.fake desktop` opens it with a simulated computer.
 
-## Ajustes avançados: por sua conta e risco
+Related projects: [asusctl](https://github.com/OpenGamingCollective/asusctl), [g-helper-linux](https://github.com/utajum/g-helper-linux), [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB).
 
-Overclock, limites de potência e controle manual de ventoinhas podem causar instabilidade, perda de dados, desgaste ou dano ao equipamento, e podem afetar a garantia do fabricante. Quem usa decide e assume esse risco. O programa vai pedir que você leia e aceite este aviso antes do primeiro ajuste avançado, vai manter o texto nas configurações e vai oferecer a volta ao padrão de fábrica a qualquer momento. O software é fornecido sem garantia, nos termos da GPL-3.0.
-
-## Aviso
-
-Projeto independente, sem vínculo, patrocínio ou aprovação de nenhum fabricante. As marcas citadas pertencem aos seus donos e aparecem aqui só para indicar compatibilidade.
-
-## Licença
-
-[GPL-3.0](LICENSE) · Desenvolvido por [Leandro Ramos](https://github.com/ramosbiro)
+Independent project, with no link to any maker. Brands belong to their owners and are named only to tell which computer is which. Provided with no warranty, under the [GPL 3.0](LICENSE). By [Leandro Ramos](https://github.com/ramosbiro).

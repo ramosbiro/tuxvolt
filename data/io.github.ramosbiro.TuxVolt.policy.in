@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN" "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<policyconfig>
+  <vendor>TuxVolt</vendor>
+  <vendor_url>https://ramosbiro.github.io/tuxvolt/</vendor_url>
+  <icon_name>io.github.ramosbiro.TuxVolt</icon_name>
+  <action id="io.github.ramosbiro.TuxVolt.update">
+    <description>Install the new version of TuxVolt</description>
+    <description xml:lang="pt">Instalar a nova versão do TuxVolt</description>
+    <description xml:lang="es">Instalar la nueva versión de TuxVolt</description>
+    <description xml:lang="fr">Installer la nouvelle version de TuxVolt</description>
+    <description xml:lang="de">Die neue Version von TuxVolt installieren</description>
+    <description xml:lang="it">Installare la nuova versione di TuxVolt</description>
+    <description xml:lang="ru">Установить новую версию TuxVolt</description>
+    <description xml:lang="ja">TuxVolt の新しいバージョンをインストール</description>
+    <description xml:lang="zh_CN">安装 TuxVolt 新版本</description>
+    <message>The system needs your password to install the new version of TuxVolt</message>
+    <message xml:lang="pt">O sistema precisa da sua senha para instalar a nova versão do TuxVolt</message>
+    <message xml:lang="es">El sistema necesita tu contraseña para instalar la nueva versión de TuxVolt</message>
+    <message xml:lang="fr">Le système a besoin de votre mot de passe pour installer la nouvelle version de TuxVolt</message>
+    <message xml:lang="de">Das System braucht dein Passwort, um die neue Version von TuxVolt zu installieren</message>
+    <message xml:lang="it">Il sistema ha bisogno della tua password per installare la nuova versione di TuxVolt</message>
+    <message xml:lang="ru">Чтобы установить новую версию TuxVolt, системе нужен ваш пароль</message>
+    <message xml:lang="ja">TuxVolt の新しいバージョンをインストールするには、パスワードが必要です</message>
+    <message xml:lang="zh_CN">安装 TuxVolt 新版本需要您的密码</message>
+    <defaults><allow_any>auth_admin</allow_any><allow_inactive>auth_admin</allow_inactive><allow_active>auth_admin</allow_active></defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">@datadir@/tuxvolt/install-update</annotate>
+  </action>
+</policyconfig>

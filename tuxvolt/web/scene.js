@@ -231,7 +231,7 @@ export class Scene {
     if (K.battery && info.battery) {
       const b = K.battery, g = new T.Group(), n = 6;
       g.add(solid(plate(b[2], .07, b[3], .05), shell(.45, .8), line));
-      const charge = new Towers(n, n, b[2] * .95, b[3] * .82, .05, .92, () => 1, .2, .46); charge.mesh.position.y = -.03; g.add(charge.mesh);
+      const charge = new Towers(n, n, b[2] * .95, b[3] * .82, .05, .92, () => 1, .16, .3); charge.mesh.position.y = -.03; g.add(charge.mesh);
       Object.assign(put('battery', g, b[0], b[1]), { charge });
     }
     // network
@@ -242,7 +242,7 @@ export class Scene {
       const fan = new Fan(r); board.add(at(fan.group, x, .02, z)); this.fans.push(fan); turning.push(fan.group);
       const air = new Stream(this.world, 110, 34, .16); air.from = fan.group; air.fan = n; this.air.push(air); this.links.push({ stream: air });
     });
-    if (turning.length) { const anchor = new T.Object3D(); anchor.position.y = .1; turning[0].add(anchor); this.parts.fans = { group: turning[0], touch: turning, anchor, heat: .5 }; }
+    if (turning.length) { const anchor = new T.Object3D(); anchor.position.y = .1; turning[Math.min(1, turning.length - 1)].add(anchor); this.parts.fans = { group: turning[0], touch: turning, anchor, heat: .5 }; }
     // what runs between the parts
     const link = (a, b, size, count, arc) => { if (this.parts[a] && this.parts[b]) { const stream = new Stream(this.world, count, size); this.links.push({ a, b, arc, stream }); } };
     const gpu = info.graphics[0] && 'gpu.' + info.graphics[0];
@@ -340,7 +340,7 @@ export class Scene {
     this.aim = p ? name : null; this.hand.turn = this.hand.tilt = this.hand.vt = this.hand.vl = 0; this.zoom = 1;
     if (p) { this.openGoal = 1; this.goal = { turn: stand ? -.3 : -.7, tilt: stand ? .12 : .5, far: (name === 'battery' || name === 'fans' ? 3.8 : 2.7) * narrow, shift: wide < 1 ? 0 : .2, rise: wide < 1 ? .2 : 0 }; }
     else if (view) { this.openGoal = view === 'computer' ? 1 : .35; this.goal = { turn: view === 'processes' ? .6 : .5, tilt: stand ? .18 : view === 'sensors' ? 1.2 : .7, far: (view === 'computer' ? 10 : 9) * narrow, shift: wide < 1 ? 0 : .24, rise: wide < 1 ? .26 : 0 }; }
-    else { this.openGoal = .55; this.goal = { turn: stand ? -.5 : -.5, tilt: stand ? .2 : .56, far: (stand ? 8.6 : this.kind === 'tablet' ? 9.4 : 8.8) * narrow, shift: 0, rise: .085 }; }
+    else { this.openGoal = .55; this.goal = { turn: this.kind === 'laptop' ? -.42 : -.5, tilt: stand ? .16 : .56, far: (stand ? 9.6 : this.kind === 'laptop' ? 10.2 : this.kind === 'tablet' ? 9.4 : 8.8) * narrow, shift: 0, rise: .085 }; }
   }
   /** Energy goes through the whole machine: a change of mode. */
   pulse(name = 'cpu') { const p = this.parts[name] || this.parts.cpu; p.anchor.getWorldPosition(shared.uPulseFrom.value); shared.uPulse.value = 0; }
@@ -357,7 +357,7 @@ export class Scene {
   frame(dt) {
     const t = shared.uTime.value += this.motion ? dt : 0, soft = k => 1 - Math.exp(-dt * k);
     melt(soft(3)); const stops = all(); shared.uPalette.value.forEach((v, n) => v.set(...stops.slice(n * 3, n * 3 + 3).map(c => c * c))); // to linear light
-    const back = color(.02); this.ground.setRGB(back[0] * .012, back[1] * .012, back[2] * .016); this.gl.setClearColor(this.ground, 1);
+    const back = color(.02); this.ground.setRGB(back[0] * .006, back[1] * .006, back[2] * .010); this.gl.setClearColor(this.ground, 1);
     this.revealed += dt; shared.uReveal.value = this.motion ? -3.2 + Math.min(1, this.revealed / 2.4) ** 1.3 * 9 : 9;
     if (shared.uPulse.value < 20) shared.uPulse.value += dt * 5.5;
     CASE.value += ((this.aim ? .16 : 1) - CASE.value) * soft(3);
@@ -392,7 +392,7 @@ export class Scene {
     this.hand.tilt = Math.min(1.45 - g.tilt, Math.max(-.2 - g.tilt, this.hand.tilt));
     const drift = this.motion && this.calm > 4 ? Math.sin(t * .16) * .16 : 0;
     e.turn += (g.turn + this.hand.turn + drift - e.turn) * k * 1.4; e.tilt += (g.tilt + this.hand.tilt - e.tilt) * k * 1.4; e.far += (g.far * (this.zoom || 1) - e.far) * k; this.shift += (g.shift - this.shift) * k; this.rise += (g.rise - this.rise) * k;
-    if (this.aim && this.parts[this.aim]) this.parts[this.aim].anchor.getWorldPosition(a); else a.set(0, .08, this.kind === 'tablet' ? .4 : 0);
+    if (this.aim && this.parts[this.aim]) this.parts[this.aim].anchor.getWorldPosition(a); else a.set(0, this.kind === 'laptop' ? .62 : .08, this.kind === 'tablet' ? .4 : 0);
     this.look.lerp(a, k);
     this.camera.position.set(this.look.x + Math.sin(e.turn) * Math.cos(e.tilt) * e.far, this.look.y + Math.sin(e.tilt) * e.far, this.look.z + Math.cos(e.turn) * Math.cos(e.tilt) * e.far);
     this.camera.lookAt(this.look);

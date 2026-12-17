@@ -30,6 +30,8 @@ class Machine:
         self.bios = " ".join(one for one in (dmi["bios_version"], f"({dmi['bios_date']})" if dmi["bios_date"] else "") if one)
         self.virtual = bool(re.search(r"qemu|kvm|virtualbox|vmware|virtual machine|bochs", f"{vendor} {product}", re.I)) or "microsoft" in files.text("/proc/sys/kernel/osrelease").lower()
         chassis = int(dmi["chassis_type"]) if dmi["chassis_type"].isdigit() else 0
+        if self.virtual and self.maker == "QEMU":
+            self.model, self.series = "", ""  # it would be the name of a chipset of 1996
         words = f"{product} {family} {version}".lower()
         if re.search(r"steam deck|jupiter|galileo|rog ally|rc7\dx?l|legion go|83e1|83l3|83n6|83q2|claw|ayaneo|onexplayer|win (mini|max|4)", words) or chassis in HANDHELD:
             self.kind = "handheld"

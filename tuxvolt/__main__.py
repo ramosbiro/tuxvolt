@@ -13,7 +13,7 @@ def report():
     from .hardware.machine import Machine
     from .hardware.memory import Memory
     from .hardware.sensors import Sensors
-    from .look import disk_size, size
+    from .facts import disk_size, size
     files = Files()
     machine, cpu, battery = Machine(files), Cpu(files), Battery(files).read()
     system = machine.system()

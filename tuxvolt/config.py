@@ -4,7 +4,9 @@ import os
 
 from gi.repository import GLib
 
-DEFAULTS = {"mask": "auto", "light": "", "fahrenheit": False, "every": 1.0, "motion": True, "page": "board", "size": [1180, 760], "updates": True, "update_checked": 0, "version": ""}
+DEFAULTS = {"palette": "auto", "fahrenheit": False, "every": 1.0, "motion": True, "size": [1180, 760], "updates": True, "update_checked": 0, "version": ""}
+
+PALETTES = ("auto", "ironbow", "arctic", "lava", "phosphor", "ultraviolet", "whitehot")
 
 
 class Config(dict):
@@ -16,12 +18,23 @@ class Config(dict):
                 saved = json.load(file)
         except (OSError, ValueError):
             saved = {}
-        for key, value in saved.items() if isinstance(saved, dict) else ():
-            if key in DEFAULTS and (type(value) is type(DEFAULTS[key]) or isinstance(DEFAULTS[key], float) and type(value) is int):  # somebody may have edited it by hand
+        self._take(saved if isinstance(saved, dict) else {})
+
+    def _take(self, saved):
+        """The file may have been edited by hand: only values of the right kind get in."""
+        for key, value in saved.items():
+            if key in DEFAULTS and (type(value) is type(DEFAULTS[key]) or isinstance(DEFAULTS[key], float) and type(value) is int):
                 self[key] = value
+        if self["palette"] not in PALETTES:
+            self["palette"] = "auto"
         self["every"] = min(10.0, max(.5, float(self["every"])))
         if len(self["size"]) != 2 or not all(type(one) is int and 300 <= one <= 10000 for one in self["size"]):
             self["size"] = list(DEFAULTS["size"])
+
+    def accept(self, values):
+        """From the page."""
+        self._take(values)
+        self.change()
 
     def change(self, **values):
         self.update(values)

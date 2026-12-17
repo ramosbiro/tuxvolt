@@ -1,0 +1,19 @@
+.TH TUXVOLT 1 "December 2026" "TuxVolt 0.1.0" "User Commands"
+.SH NAME
+tuxvolt \- hardware monitor and control center with a live 3D view
+.SH SYNOPSIS
+.B tuxvolt
+[\fBreport\fR | \fB\-\-version\fR]
+.SH DESCRIPTION
+Opens the window, where the computer is drawn with its real parts, temperatures, loads and fans.
+.TP
+.B report
+Writes the computer and all its readings in the terminal. Useful in a bug report. It has no serial numbers.
+.SH FILES
+.I ~/.config/tuxvolt/config.json
+.SH ENVIRONMENT
+.TP
+.B TUXVOLT_INSPECT
+Set to anything, opens the inspector of the page with the right button.
+.SH SEE ALSO
+https://github.com/ramosbiro/tuxvolt

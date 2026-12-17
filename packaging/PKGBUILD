@@ -1,0 +1,22 @@
+# Maintainer: Leandro Ramos
+pkgname=tuxvolt
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="Hardware monitor and control center with a live 3D view"
+arch=(any)
+url="https://ramosbiro.github.io/tuxvolt/"
+license=(GPL-3.0-or-later)
+depends=(python python-gobject gtk3 webkit2gtk-4.1)
+optdepends=('power-profiles-daemon: power profiles' 'upower: charge limit and keyboard light' 'hwdata: names of the graphics cards')
+source=("$pkgname-$pkgver.tar.gz::https://github.com/ramosbiro/tuxvolt/archive/v$pkgver.tar.gz")
+sha256sums=(SKIP)
+
+check() {
+  cd "$pkgname-$pkgver"
+  make check PYTHON=python
+}
+
+package() {
+  cd "$pkgname-$pkgver"
+  make install DESTDIR="$pkgdir" PREFIX=/usr
+}

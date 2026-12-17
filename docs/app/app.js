@@ -1,0 +1,282 @@
+// What floats over the hologram, and what goes between it and the program.
+import { Scene } from './scene.js';
+import { PALETTES, color, css, forMaker, heatOf, pick } from './palette.js';
+
+const $ = (q, from = document) => from.querySelector(q), body = document.body;
+const el = (tag, set = {}, ...children) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(set)) k.startsWith('on') ? e.addEventListener(k.slice(2), v) : k in e && k !== 'style' ? e[k] = v : e.setAttribute(k, v); e.append(...children.filter(c => c != null && c !== false)); return e; };
+let send = () => {}, hello, config = {}, now, texts = {}, view = 'machine', part = null, refresh = null, keep = {}, digits;
+const _ = (key, ...fill) => fill.reduce((t, f) => t.replace('{}', f), texts[key] ?? key);
+const num = (v, d = 0) => (digits[d] ??= new Intl.NumberFormat(hello.language.replace('_', '-'), { minimumFractionDigits: d, maximumFractionDigits: d })).format(v);
+const size = (b, d) => { const u = ['B', 'KB', 'MB', 'GB', 'TB']; let i = 0; while (Math.abs(b) >= 1000 && i < 4) { b /= 1024; i++; } return `${num(b, d ?? (b >= 100 || i < 2 ? 0 : 1))} ${u[i]}`; };
+const disk = b => b >= 1e12 ? `${num(b / 1e12, Math.round(b / 1e11) % 10 ? 1 : 0)} TB` : `${num(b / 1e9)} GB`;
+const warm = t => t == null ? '' : config.fahrenheit ? `${num(t * 9 / 5 + 32)} °F` : `${num(t)} °C`;
+
+const scene = new Scene($('#scene'));
+
+// ---- numbers that glide, and get wider as they grow ------------------------
+
+const gliding = new Map();
+function glide(node, value, unit, share = value / 100, d = 0) {
+  if (!gliding.has(node)) { const t = document.createTextNode(''), u = el('small'); node.replaceChildren(t, u); gliding.set(node, { t, u, v: 0, s: 0, goal: 0, share: 0 }); }
+  Object.assign(gliding.get(node), { goal: value, share: Math.min(1, Math.max(0, share)), d }); const g = gliding.get(node); if (g.u.textContent !== unit) g.u.textContent = unit;
+}
+function glideAll(dt) {
+  const k = config.motion === false ? 1 : 1 - Math.exp(-dt * 4.5);
+  for (const [node, g] of gliding) {
+    if (!node.isConnected) { gliding.delete(node); continue; }
+    g.v += (g.goal - g.v) * k; g.s += (g.share - g.s) * k;
+    const words = num(Math.abs(g.goal - g.v) < .05 ? g.goal : g.v, g.d);
+    if (g.t.data !== words) g.t.data = words;
+    const w = Math.round(320 + 480 * g.s), s = Math.round(70 + 52 * g.s);
+    if (g.w !== w || g.x !== s) { g.w = w; g.x = s; node.style.fontWeight = w; node.style.fontStretch = s + '%'; }
+  }
+}
+
+// ---- the labels around the machine -----------------------------------------
+
+const tags = new Map(), lines = $('#lines'), NS = 'http://www.w3.org/2000/svg';
+function wanted() {
+  const gpu = now.graphics[0] && 'gpu.' + now.graphics[0].card, disk = now.disks[0] && 'disk.' + now.disks[0].name, net = now.network[0] && 'net.' + now.network[0].name, fans = now.fans.length && 'fans', power = now.battery ? 'battery' : net;
+  const [left, right] = (hello.machine.kind === 'desktop' ? [['cpu', net, disk], ['memory', fans, gpu]] : [['cpu', 'memory', power], [gpu, fans, disk]]).map(side => side.filter(Boolean)); // on the side where the part is, so that the lines do not cross
+  return { left, right };
+}
+function tell(id) {
+  const [kind, ...rest] = id.split('.'), name = rest.join('.');
+  if (kind === 'cpu') return { title: hello.cpu.name || _('processor'), n: now.cpu.load, unit: '%', sub: [warm(now.cpu.temperature), now.cpu.clock && `${num(now.cpu.clock, 2)} GHz`], heat: now.cpu.temperature };
+  if (kind === 'memory') return { title: _('memory'), n: now.memory.load, unit: '%', sub: ['', `${size(now.memory.used)} / ${size(now.memory.total, 0)}`] };
+  if (kind === 'gpu') { const g = now.graphics.find(g => g.card === name); if (!g) return null; return g.load == null ? { title: g.name, words: _(g.state === 'awake' ? 'no_reading' : g.state), share: 0, sub: ['', ''] } : { title: g.name, n: g.load, unit: '%', sub: [warm(g.temperature), g.watts && `${num(g.watts)} W`], heat: g.temperature }; }
+  if (kind === 'disk') { const d = now.disks.find(d => d.name === name); if (!d) return null; return { title: d.model, n: d.load, unit: '%', sub: [warm(d.temperature), `${size(d.read + d.write)}/s`], heat: d.temperature }; }
+  if (kind === 'fans') { const top = Math.max(...now.fans.map(f => f[1])); return { title: _('fans'), n: top, unit: 'rpm', share: top / 6000, sub: ['', now.fans.length > 1 ? now.fans.slice(0, 3).map(f => num(f[1])).join('  ') : ''] }; }
+  if (kind === 'battery') { const b = now.battery; if (!b) return null; return { title: _('battery'), n: b.level, unit: '%', sub: ['', [b.watts > .5 && `${num(b.watts, 1)} W`, _({ discharging: 'on_battery', charging: 'charging', full: 'full' }[b.state] || 'plugged')].filter(Boolean).join('  ')] }; }
+  const n = now.network.find(n => n.name === name); if (!n) return null;
+  const amount = size(n.received).split(' '); return { title: `${_(n.kind)}  ${n.name}`, n: parseFloat((n.received / 1024 ** ['B', 'KB', 'MB', 'GB'].indexOf(amount[1])).toFixed(1)), d: 1, unit: amount[1] + '/s', share: Math.min(1, Math.log10(1 + n.received / 1e4) / 4), sub: ['', `↑ ${size(n.sent)}/s`] };
+}
+function place() {
+  const { left, right } = wanted(), ids = [...left, ...right];
+  for (const [id, t] of tags) if (!ids.includes(id)) { t.node.remove(); t.line.remove(); t.dot.remove(); tags.delete(id); }
+  const tall = innerHeight, narrow = innerWidth <= 760 || innerWidth / tall <= 1, edge = Math.max(18, Math.min(44, innerWidth * .03));
+  [left, right].forEach((side, r) => side.forEach((id, n) => {
+    let t = tags.get(id);
+    if (!t) {
+      const node = el('button', { className: 'tag', onclick: () => go('part', id), onpointerenter: () => node.classList.add('lit'), onpointerleave: () => node.classList.remove('lit') }, el('b'), el('span', { className: 'n' }), el('span', { className: 's' }, el('em'), ' ', el('span')), el('u'));
+      const line = document.createElementNS(NS, 'path'), dot = document.createElementNS(NS, 'circle'); dot.setAttribute('r', 2.6); lines.append(line, dot); $('#tags').append(node);
+      tags.set(id, t = { node, line, dot, on: 0 }); setTimeout(() => node.classList.add('in'), config.motion === false ? 0 : 900 + (r * 3 + n) * 190);
+    }
+    t.right = !!r; t.node.classList.toggle('right', !!r);
+    const s = t.node.style;
+    if (narrow) { s.left = `${edge + n * (innerWidth - 2 * edge) / 3}px`; s.right = 'auto'; s.top = r ? 'auto' : '96px'; s.bottom = r ? '172px' : 'auto'; }
+    else { const top = tall * .17 + 24, room = tall - top - 178; s.top = `${top + (side.length > 1 ? n * room / (side.length - 1) * .86 : 0)}px`; s.bottom = 'auto'; s[r ? 'right' : 'left'] = `${edge}px`; s[r ? 'left' : 'right'] = 'auto'; }
+  }));
+}
+function tagAll() {
+  place();
+  for (const [id, t] of tags) {
+    const says = tell(id); if (!says) continue;
+    const [title, n, sub, bar] = t.node.children, share = says.share ?? says.n / 100;
+    if (title.textContent !== says.title) title.textContent = says.title;
+    if (says.words) { gliding.delete(n); n.textContent = says.words; n.style.fontWeight = 350; n.style.fontStretch = '80%'; } else glide(n, says.n, says.unit, share, says.d);
+    sub.children[0].textContent = says.sub[0] || ''; sub.children[1].textContent = says.sub[1] || ''; sub.children[0].style.color = says.heat > 62 ? css(heatOf(says.heat)) : '';
+    bar.style.setProperty('--v', Math.max(.02, share)); t.node.setAttribute('aria-label', `${says.title}: ${says.words || num(says.n) + says.unit}`);
+  }
+}
+/** A line from each label to the place of its part in the machine, at every frame. */
+function connect() {
+  if (view !== 'machine') return;
+  for (const [id, t] of tags) {
+    const p = scene.where(id); if (!p || !t.node.classList.contains('in')) { t.line.setAttribute('d', ''); continue; }
+    t.on = Math.min(1, t.on + .035);
+    const r = t.node.getBoundingClientRect(), y = r.top + 11, x = t.right ? r.left + r.width - t.node.children[0].offsetWidth - 10 : r.left + t.node.children[0].offsetWidth + 10;
+    const way = t.right ? -1 : 1, drop = Math.abs(p[1] - y), bend = p[0] - way * Math.min(drop, Math.max(0, Math.abs(p[0] - x) - 16)), far = Math.abs(bend - x) + Math.hypot(p[0] - bend, p[1] - y);
+    if ((p[0] - x) * way < 20) { t.line.setAttribute('d', ''); t.dot.setAttribute('cx', -9); continue; }
+    t.line.setAttribute('d', `M${x} ${y}H${bend}L${p[0]} ${p[1]}`); t.line.style.strokeDasharray = `${far * t.on} ${far}`; t.line.style.opacity = t.node.classList.contains('lit') ? 1 : ''; t.dot.setAttribute('cx', t.on < 1 ? -9 : p[0]); t.dot.setAttribute('cy', p[1]);
+  }
+}
+
+// ---- charts ----------------------------------------------------------------
+
+const history = {}, KEEP = 240;
+const remember = (key, value) => { if (value != null) { const h = history[key] ??= []; h.push(value); if (h.length > KEEP) h.shift(); } };
+let beat = performance.now();
+/** It flows instead of jumping: between two readings the whole line slides. Its color is how high it goes. */
+function chart(node, keys, top, unit) {
+  const ratio = Math.min(devicePixelRatio || 1, 2), w = node.clientWidth, h = node.clientHeight; if (!w) return;
+  if (node.width !== Math.round(w * ratio)) { node.width = w * ratio; node.height = h * ratio; }
+  const g = node.getContext('2d'), shown = 120, pass = config.motion === false ? 1 : Math.min(1, (performance.now() - beat) / (config.every * 1000)), step = w / (shown - 2);
+  g.setTransform(ratio, 0, 0, ratio, 0, 0); g.clearRect(0, 0, w, h);
+  const rows = keys.map(k => (history[k] || []).slice(-shown)), high = top || Math.max(1, ...rows.flat()) * 1.2; keep.top = keep.top ? keep.top + (high - keep.top) * .08 : high;
+  g.lineWidth = 1; g.strokeStyle = 'rgb(255 255 255 / .07)'; g.beginPath(); for (const y of [.25, .5, .75]) { g.moveTo(0, Math.round(h * y) + .5); g.lineTo(w, Math.round(h * y) + .5); } g.stroke();
+  rows.forEach((row, n) => {
+    if (row.length < 2) return;
+    const pts = row.map((v, i) => [w - (row.length - 1 - i) * step + step * (1 - pass), h - 3 - (h - 12) * Math.min(1, v / keep.top)]);
+    const line = new Path2D(); line.moveTo(...pts[0]); for (let i = 1; i < pts.length; i++) { const [a, b] = [pts[i - 1], pts[i]], m = (a[0] + b[0]) / 2; line.bezierCurveTo(m, a[1], m, b[1], ...b); }
+    const tint = g.createLinearGradient(0, h, 0, 0); for (let i = 0; i <= 5; i++) tint.addColorStop(i / 5, n ? `rgb(241 238 251 / ${.5})` : css(.34 + i * .125));
+    const area = new Path2D(line); area.lineTo(pts.at(-1)[0], h); area.lineTo(pts[0][0], h); area.closePath();
+    g.globalAlpha = n ? .05 : .22; g.fillStyle = tint; g.fill(area); g.globalAlpha = 1; g.strokeStyle = tint; g.lineJoin = 'round';
+    if (!n) { g.lineWidth = 7; g.globalAlpha = .16; g.stroke(line); g.globalAlpha = 1; } g.lineWidth = n ? 1.4 : 2.4; g.stroke(line);
+    const last = pts.at(-1), x = Math.min(w - 5, last[0]); if (!n) { g.fillStyle = '#fff'; g.beginPath(); g.arc(x, last[1], 3.4, 0, 7); g.fill(); }
+  });
+  g.fillStyle = 'rgb(167 159 196)'; g.font = '500 12px Saira'; g.fillText(unit(keep.top), 0, 12); g.fillText(_('minutes', num(shown * config.every / 60)), 0, h - 6);
+}
+
+// ---- pages -----------------------------------------------------------------
+
+const panel = $('#panel');
+const facts = list => { const dl = el('dl', { className: 'facts' }); return Object.assign(dl, { fill(rows) { const have = rows.filter(r => r[1]); if (dl.childElementCount !== have.length) dl.replaceChildren(...have.map(() => el('div', {}, el('dt'), el('dd')))); have.forEach(([k, v], n) => { const [a, b] = dl.children[n].children; if (a.textContent !== k) a.textContent = k; if (b.textContent !== v) { b.textContent = v; b.title = v; } }); } }); };
+const order = () => [...tags.keys(), ...now.network.slice(0, 2).map(n => 'net.' + n.name), ...now.disks.slice(1, 4).map(d => 'disk.' + d.name), ...now.graphics.slice(1).map(g => 'gpu.' + g.card)].filter((v, n, a) => a.indexOf(v) === n);
+
+function partPage(id) {
+  const [kind, ...rest] = id.split('.'), name = rest.join('.'), n = el('span', { className: 'n' }), side = el('div', {}, el('b'), el('span')), line = el('canvas', { className: 'chart' }), dl = facts(), title = el('h2'), what = el('p'), turn = el('div', { className: 'turn' }, el('button', { textContent: '‹', ariaLabel: _('previous'), onclick: () => jump(-1) }), el('button', { textContent: '›', ariaLabel: _('next'), onclick: () => jump(1) }));
+  const jump = by => { const all = order(); go('part', all[(all.indexOf(id) + by + all.length) % all.length]); };
+  title.textContent = (kind === 'cpu' ? hello.cpu.full || hello.cpu.name : tell(id)?.title ?? '').replace(/\((R|TM)\)/g, '');
+  const grid = kind === 'cpu' && el('div', { className: 'threads' }, ...now.cpu.threads.map((v, i) => el('i', {}, el('span', { textContent: hello.cpu.efficient.includes(i) ? `${i} E` : i }))));
+  panel.replaceChildren(turn, title, what, el('div', { className: 'big' }, n, side), line, ...(grid ? [grid] : []), dl);
+  keep = {}; what.textContent = _({ cpu: 'processor', gpu: 'graphics', disk: 'disk', net: 'network', fans: 'fans', battery: 'battery', memory: 'memory' }[kind]);
+  const series = { cpu: ['cpu'], memory: ['memory'], battery: ['battery'], fans: now.fans.slice(0, 2).map((f, i) => 'fan.' + i) }[kind] || (kind === 'net' ? [`${id}.received`, `${id}.sent`] : [id]);
+  const top = ['net', 'battery', 'fans'].includes(kind) ? null : 100, unit = { net: v => `${size(v)}/s`, battery: v => `${num(v)} W`, fans: v => `${num(v)} rpm` }[kind] || (v => `${num(v)}%`);
+  return { frame: () => line.hidden || chart(line, series, top, unit), now() {
+    const says = tell(id); if (!says) return go('machine');
+    line.hidden = !!says.words;
+    says.words ? (gliding.delete(n), n.textContent = says.words, n.style.fontWeight = 350, n.style.fontSize = '54px') : glide(n, says.n, says.unit, says.share ?? says.n / 100, says.d);
+    side.children[0].textContent = says.sub[0] || says.sub[1]; side.children[1].textContent = says.sub[0] ? says.sub[1] : ''; side.children[0].style.color = says.heat > 62 ? css(heatOf(says.heat)) : '';
+    if (grid) [...grid.children].forEach((c, i) => { const v = now.cpu.threads[i] / 100; c.style.setProperty('--v', v); c.style.setProperty('--c', css(.3 + v * .6)); });
+    const c = now.cpu, m = now.memory, b = now.battery, g = now.graphics.find(g => g.card === name), d = now.disks.find(d => d.name === name), w = now.network.find(w => w.name === name), hours = b?.hours && b.hours < 48 ? `${Math.floor(b.hours)} h ${String(Math.floor(b.hours % 1 * 60)).padStart(2, '0')} min` : '';
+    dl.fill(kind === 'cpu' ? [[_('top_clock'), hello.cpu.top && `${num(hello.cpu.top, 2)} GHz`], [_('cores'), `${hello.cpu.cores} / ${hello.cpu.threads}`], [_('average'), c.average.map(v => num(+v, 2)).join('  ')], [_('governor'), now.governor?.governor], [_('preference'), now.governor?.preference?.replaceAll('_', ' ')], [_('driver'), now.governor?.driver]]
+      : kind === 'memory' ? [[_('used'), size(m.used)], [_('free'), size(m.total - m.used)], [_('total'), size(m.total)], [_('cached'), size(m.cached)], [_('swap'), m.swap && `${size(m.swap_used)} / ${size(m.swap, 0)}`]]
+      : kind === 'battery' ? [[_('power'), b.watts != null && `${num(b.watts, 1)} W`], [_(b.state === 'discharging' ? 'time_to_empty' : 'time_to_full'), hours], [_('health'), b.health && `${num(b.health)}%`], [_('cycles'), b.cycles && num(b.cycles)], [_('capacity'), b.capacity && `${num(b.capacity, 1)} Wh`], [_('when_new'), b.design && `${num(b.design, 1)} Wh`], [_('charge_limit'), b.limit && b.limit < 100 && `${b.limit}%`]]
+      : kind === 'gpu' ? [[_('video_memory'), g.memory && g.memory_used != null && `${size(g.memory_used)} / ${size(g.memory, 0)}`], [_('clock'), g.clock && `${num(g.clock, 2)} GHz`], [_('power'), g.watts && `${num(g.watts)} W${g.limit ? ` / ${num(g.limit)} W` : ''}`], [_('driver'), g.driver], [_('state'), _(g.state)], ['', '']]
+      : kind === 'disk' ? [[_('reading'), `${size(d.read)}/s`], [_('writing'), `${size(d.write)}/s`], [_('used'), d.room && `${size(d.used)} / ${size(d.room)}`], [_('capacity'), disk(d.size)], [_('kind'), { nvme: 'NVMe', hdd: 'HDD', ssd: 'SSD', usb: 'USB', flash: 'Flash' }[d.kind]]]
+      : kind === 'fans' ? now.fans.map((f, i) => [fanName(f[0], i), `${num(f[1])} rpm`])
+      : [[_('received'), `${size(w.received)}/s`], [_('sent'), `${size(w.sent)}/s`], [_('total_received'), size(w.total_down)], [_('total_sent'), size(w.total_up)], [_('link'), w.speed && `${num(w.speed)} Mb/s`]]);
+  } };
+}
+const fanName = (label, n) => /cpu/i.test(label) ? _('processor') : /gpu/i.test(label) ? _('graphics') : `${_('fan')} ${label.replaceAll('_', ' ') || n + 1}`;
+
+function processes() {
+  let sort = 'load', up = false, chosen = null, mine = false;
+  const find = el('input', { type: 'search', placeholder: _('search'), oninput: () => api.now() }), only = el('button', { className: 'key', textContent: _('only_mine'), ariaPressed: 'false', onclick: () => { mine = !mine; only.ariaPressed = mine; api.now(); } }), count = el('span');
+  const heads = [['name', 'name'], ['load', 'processor'], ['memory', 'memory'], ['user', 'user'], ['pid', 'PID']].map(([key, words]) => { const th = el('th', { textContent: texts[words] || words, onclick: () => { up = sort === key ? !up : key === 'name' || key === 'user'; sort = key; api.now(); } }); th.key = key; return th; });
+  const rows = el('tbody');
+  panel.replaceChildren(el('h2', { textContent: _('processes') }, count), el('div', { className: 'tools' }, find, only), el('table', {}, el('thead', {}, el('tr', {}, ...heads)), rows));
+  send({ do: 'want', processes: true });
+  const api = { leave: () => send({ do: 'want', processes: false }), now() {
+    if (!now.processes) return;
+    const words = find.value.toLowerCase(), list = now.processes.filter(p => (!mine || p.mine) && (!words || p.name.toLowerCase().includes(words) || p.command.toLowerCase().includes(words) || String(p.pid) === words)).sort((a, b) => (a[sort] > b[sort] ? 1 : a[sort] < b[sort] ? -1 : 0) * (up ? 1 : -1)).slice(0, 120);
+    count.textContent = _('running', num(now.processes.length)); heads.forEach(h => h.key === sort ? h.setAttribute('aria-sort', up ? 'ascending' : 'descending') : h.removeAttribute('aria-sort'));
+    while (rows.childElementCount > list.length) rows.lastChild.remove();
+    while (rows.childElementCount < list.length) { const tr = el('tr', { onclick: e => { if (e.target.closest('.key')) return; chosen = chosen === tr.pid ? null : tr.pid; api.now(); } }, el('td'), el('td'), el('td'), el('td', {}, el('span'), el('span', { className: 'end' }, el('button', { className: 'key', textContent: _('end'), onclick: () => stop(tr.pid, false) }), el('button', { className: 'key', textContent: _('force'), onclick: () => stop(tr.pid, true) }))), el('td')); rows.append(tr); }
+    list.forEach((p, n) => { const tr = rows.children[n], [a, b, c, d, e] = tr.children, on = p.pid === chosen && p.mine; tr.pid = p.pid; tr.classList.toggle('on', on); tr.style.setProperty('--v', Math.min(1, p.load / 40)); a.textContent = p.name; a.title = p.command; b.textContent = p.load >= .05 ? `${num(p.load, 1)}%` : ''; c.textContent = size(p.memory); d.children[0].textContent = on ? '' : p.user; e.textContent = p.pid; });
+  } };
+  const stop = (pid, force) => { const p = now.processes.find(p => p.pid === pid); if (p) send({ do: 'stop', pid, born: p.born, name: p.name, force }); chosen = null; };
+  return api;
+}
+
+function sensors() {
+  const list = el('div'); let shape = '';
+  panel.replaceChildren(el('h2', { textContent: _('sensors') }), el('p', { textContent: now.sensors.length ? _('since_open') : _('no_sensors') }), list);
+  return { now() {
+    const same = now.sensors.map(c => c.chip + c.sensors.length).join();
+    if (same !== shape) { shape = same; list.replaceChildren(...now.sensors.flatMap(c => [el('h3', {}, _({ cpu: 'processor', gpu: 'graphics', disk: 'disk', board: 'motherboard', wifi: 'wifi', battery: 'battery' }[c.part] || 'other'), el('small', { textContent: `  ${c.chip}`, style: 'color:var(--faint);font-weight:400' })), ...c.sensors.map((s, n) => el('div', { className: 'sense' }, el('b', { textContent: s.kind === 'fan' ? fanName(s.label, n) : s.label || `${_(s.kind)} ${s.number}` }), el('s'), el('em')))])); }
+    const rows = [...list.querySelectorAll('.sense')];
+    now.sensors.flatMap(c => c.sensors).forEach((s, n) => { const [low, high] = s.kind === 'temperature' ? [20, Math.max(100, s.high)] : [0, Math.max(s.high * 1.15, .001)], at = v => Math.min(1, Math.max(0, (v - low) / (high - low))), bar = rows[n].children[1].style; bar.setProperty('--v', at(s.value)); bar.setProperty('--a', at(s.low)); bar.setProperty('--b', at(s.high)); bar.setProperty('--c', css(s.kind === 'temperature' ? Math.max(.4, heatOf(s.value)) : .62)); rows[n].children[2].textContent = { temperature: () => warm(s.value), fan: () => `${num(s.value)} rpm`, power: () => `${num(s.value, 1)} W`, voltage: () => `${num(s.value, 2)} V`, current: () => `${num(s.value, 2)} A` }[s.kind](); });
+  } };
+}
+
+const toggle = (on, act) => { const b = el('button', { className: 'sw', role: 'switch', ariaChecked: String(!!on), onclick: () => { b.ariaChecked = String(b.ariaChecked !== 'true'); act(b.ariaChecked === 'true'); } }); return b; };
+const choice = (options, value, act, words = v => v) => { const row = el('div', { className: 'keys', role: 'radiogroup' }, ...options.map(o => el('button', { className: 'key', role: 'radio', ariaChecked: String(o === value), textContent: words(o), onclick: e => { [...row.children].forEach(c => c.ariaChecked = String(c === e.currentTarget)); act(o); } }))); return row; };
+const block = (title, aside, ...more) => el('section', { className: 'ctl' }, el('header', {}, el('h3', { textContent: title }), aside), ...more);
+
+function controls() {
+  const made = hello.controls.map(c => {
+    const set = value => send({ do: 'control', id: c.id, value }), said = el('p', { className: 'note', textContent: c.said || '' });
+    if (c.kind === 'choice') return block(_('profile'), null, choice(c.options, c.value, set, _), el('p', { textContent: _(c.value + '_note') }), said);
+    if (c.kind === 'switch') return block(_('charge_limit'), toggle(c.value, set), el('p', { textContent: c.limit ? _('charge_note', c.limit) : _('charge_note_plain') }), said);
+    const out = el('output'), range = el('input', { type: 'range', min: 0, max: c.top, value: c.value, ariaLabel: _(c.id + '_light'), oninput: () => { show(); clearTimeout(range.wait); range.wait = setTimeout(() => set(+range.value), 110); } }), show = () => { out.textContent = `${num(100 * range.value / c.top)}%`; range.style.setProperty('--v', range.value / c.top); };
+    show(); return block(_(c.id + '_light'), out, range, said);
+  });
+  const more = [!made.length && _('controls_none'), hello.machine.maker === 'ASUS' ? _('controls_asus') : hello.machine.virtual && _('controls_virtual'), _('controls_next')].filter(Boolean);
+  panel.replaceChildren(el('h2', { textContent: _('controls') }), ...made, block(_('controls_more'), null, ...more.map(t => el('p', { textContent: t, style: 'margin-bottom:8px' }))));
+  return {};
+}
+
+function computer() {
+  const dl = facts(), copy = el('button', { className: 'key', textContent: _('copy'), onclick: () => { send({ do: 'copy', text: [hello.machine.name, ...hello.facts.map(f => f.join(': '))].join('\n') }); toast(_('copied')); } });
+  panel.replaceChildren(el('h2', { textContent: hello.machine.name || _('computer') }, el('div', { className: 'turn' })), dl, el('div', { className: 'tools', style: 'margin-top:24px' }, copy));
+  dl.style.gridTemplateColumns = 'repeat(auto-fill,minmax(230px,1fr))'; dl.fill(hello.facts); dl.querySelectorAll('dd').forEach(d => { d.style.whiteSpace = 'normal'; });
+  return {};
+}
+
+function settings() {
+  const set = values => { config = { ...config, ...values }; send({ do: 'config', values }); dress(); }, cost = el('p'), news = el('p', { className: 'note' }), bar = el('div', { className: 'bar', hidden: true }, el('i')), look = el('button', { className: 'key', textContent: _('look_now'), onclick: () => send({ do: 'update' }) });
+  const film = el('div', { className: 'film', role: 'radiogroup' }, ...['auto', ...Object.keys(PALETTES)].map(name => el('button', { role: 'radio', ariaChecked: String(config.palette === name), onclick: e => { [...film.children].forEach(c => c.ariaChecked = String(c === e.currentTarget)); set({ palette: name }); scene.pulse(); } }, el('i', { style: `background:linear-gradient(90deg,${(PALETTES[name] || PALETTES[forMaker(hello.machine.maker)]).join()})` }), name === 'auto' ? _('auto_color') : _('film_' + name))));
+  panel.replaceChildren(el('h2', { textContent: _('settings') }), block(_('film'), null, el('p', { textContent: _('film_note') }), film), block(_('every'), choice([.5, 1, 2, 5], config.every, v => set({ every: v }), v => `${num(v, v < 1 ? 1 : 0)} s`), cost), block(_('fahrenheit'), toggle(config.fahrenheit, v => set({ fahrenheit: v }))), block(_('motion'), toggle(config.motion, v => set({ motion: v }))),
+    block(_('updates'), toggle(config.updates, v => set({ updates: v })), el('p', { textContent: _('updates_on') }), el('div', { className: 'tools' }, look, news), bar), block(`TuxVolt ${hello.version}`, null, el('p', { textContent: _('about') }), el('p', { textContent: _('independent'), style: 'margin:8px 0' }), el('p', { textContent: _('no_warranty') }), el('div', { className: 'tools' }, ...['website', 'code', 'report'].map(l => el('button', { className: 'key', textContent: _(l), onclick: () => send({ do: 'open', link: l }) })))));
+  return { now: () => { if (now.cost) cost.textContent = _('own_cost', `${num(now.cost, 1)}%`); }, update(u) { const busy = ['looking', 'downloading', 'installing'].includes(u.state); look.textContent = _(u.state === 'ready' ? 'install' : 'look_now'); look.disabled = busy; look.classList.toggle('main', u.state === 'ready'); news.textContent = !u.state ? '' : (u.state === 'other' ? _('updates_other') : _('update_' + u.state, u.version)) + (busy && u.progress != null ? ` ${num(100 * u.progress)}%` : ''); bar.hidden = !busy; bar.classList.toggle('busy', u.progress == null); bar.style.setProperty('--v', u.progress ?? 0); } };
+}
+
+// ---- moving between them ---------------------------------------------------
+
+const PAGES = { machine: null, processes, sensors, controls, computer, settings };
+const ICONS = { machine: '<rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/>', processes: '<path d="M3 6h.01M3 12h.01M3 18h.01M8 6h13M8 12h13M8 18h13"/>', sensors: '<path d="M14 14.800V5a2 2 0 0 0-4 0v9.800a4 4 0 1 0 4 0z"/>', controls: '<path d="M5 3v8M5 15v6M12 3v3M12 10v11M19 3v11M19 18v3"/><circle cx="5" cy="13" r="2"/><circle cx="12" cy="8" r="2"/><circle cx="19" cy="16" r="2"/>', computer: '<rect x="4" y="4" width="16" height="11" rx="1.500"/><path d="M2 20h20"/>', settings: '<circle cx="12" cy="12" r="3.200"/><path d="M12 3v2.500M12 18.500V21M3 12h2.500M18.500 12H21M5.600 5.600l1.800 1.800M16.600 16.600l1.800 1.800M18.400 5.600l-1.800 1.800M7.400 16.600l-1.800 1.800"/>' };
+function go(where, id = null) {
+  if (where === view && id === part) { if (where === 'machine') scene.focus(null); return; }
+  refresh?.leave?.(); refresh = null; view = where; part = id; body.dataset.view = where; panel.scrollTop = 0;
+  if (where === 'part') { scene.focus(id); refresh = partPage(id); } else if (where === 'machine') { scene.focus(null); } else { scene.focus(null, where); refresh = PAGES[where](); }
+  refresh?.now?.(); light(); if (where !== 'machine') { panel.focus({ preventScroll: true }); send({ do: 'page', page: where }); }
+}
+function light() { const b = $(`#dock button[data-page=${view === 'part' ? 'machine' : view}]`), i = $('#dock>i'); if (!b) return; document.querySelectorAll('#dock button').forEach(o => o.toggleAttribute('aria-current', o === b)); requestAnimationFrame(() => { i.style.width = b.offsetWidth + 'px'; i.style.transform = `translateX(${b.offsetLeft}px)`; }); }
+let gone; const toast = words => { const t = $('#toast'); t.textContent = words; t.classList.add('on'); clearTimeout(gone); gone = setTimeout(() => t.classList.remove('on'), 2600); };
+
+function modes() {
+  const c = hello.controls.find(c => c.id === 'profile'), row = $('#modes');
+  row.replaceChildren(...(c ? c.options.map(o => el('button', { role: 'radio', ariaChecked: String(c.value === o), textContent: _(o), onclick: () => { if (c.value !== o) { scene.pulse(); send({ do: 'control', id: 'profile', value: o }); } } })) : []));
+}
+/** The colors of the letters come from the same palette as the machine. */
+function dress() {
+  pick(config.palette === 'auto' ? forMaker(hello.machine.maker) : config.palette); scene.motion = config.motion !== false; body.classList.toggle('still', !scene.motion); still = -1;
+}
+let still = 0;
+function tint() { const s = document.documentElement.style, light = color(.8); s.setProperty('--light', css(.8)); s.setProperty('--warm', css(.6)); s.setProperty('--cold', css(.26)); const b = color(.02); s.setProperty('--back', `rgb(${b.map(v => Math.round(v * 46)).join(' ')})`); s.setProperty('--on', light[0] * .3 + light[1] * .6 + light[2] * .1 > .45 ? '#140b06' : '#fff'); }
+
+// ---- what the program says -------------------------------------------------
+
+let built = '';
+function receive(message) {
+  if (message.hello) {
+    hello = message.hello; config = hello.config; texts = hello.texts; digits = {}; document.documentElement.lang = hello.language.replace('_', '-'); document.documentElement.dir = /^(ar|fa|he|ur)/.test(hello.language) ? 'rtl' : 'ltr';
+    $('#who h1').textContent = hello.machine.name || hello.system.host || _('computer'); $('#who p').textContent = [hello.system.system, hello.system.kernel].filter(Boolean).join('   ');
+    $('#dock').append(...Object.keys(PAGES).map(p => { const b = el('button', { onclick: () => go(p), ariaLabel: _(p) }); b.dataset.page = p; b.innerHTML = `<svg viewBox="0 0 24 24">${ICONS[p]}</svg>`; b.append(el('span', { textContent: _(p) })); return b; }));
+    dress(); modes(); light();
+  }
+  if (message.now) {
+    now = message.now; beat = performance.now();
+    remember('cpu', now.cpu.load); remember('memory', now.memory.load); remember('battery', now.battery?.watts); now.fans.forEach((f, n) => remember('fan.' + n, f[1])); now.graphics.forEach(g => remember('gpu.' + g.card, g.load ?? 0)); now.disks.forEach(d => remember('disk.' + d.name, d.load)); now.network.forEach(n => { remember(`net.${n.name}.received`, n.received); remember(`net.${n.name}.sent`, n.sent); });
+    const info = { threads: hello.cpu.threads, efficient: hello.cpu.efficient, graphics: now.graphics.map(g => g.card), disks: now.disks.map(d => d.name), battery: !!now.battery, net: now.network[0]?.name, fans: now.fans.length }, same = JSON.stringify(info);
+    if (same !== built) { built = same; scene.build(hello.machine.kind, info); scene.resize(); }
+    scene.feed(now); scene.history(history.cpu); tagAll(); refresh?.now?.();
+  }
+  if (message.control) { const c = hello.controls.find(c => c.id === message.control.id); if (c) { const changed = c.value !== message.control.value; Object.assign(c, { value: message.control.value, said: message.control.worked === false ? _('did_not_take') : message.control.note ? _('holding_back', message.control.note) : '' }); if (message.control.worked === false) toast(_('did_not_take')); modes(); if (view === 'controls' && (changed || c.said) && c.kind !== 'range') refresh = controls(); } }
+  if (message.config) config = message.config;
+  if (message.update && view === 'settings') refresh?.update?.(message.update);
+  if (message.stopped) toast(_(message.stopped.worked ? 'asked_to_end' : 'could_not_end', message.stopped.name));
+}
+
+let last = performance.now(), slow = 0, skip = 0;
+function frame(time) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(.1, (time - last) / 1000);
+  if (config.motion === false && dt < .2 && time - last < 200) return; // without movement, a few times a second are enough
+  if (document.hidden || (!document.hasFocus() || now?.battery?.state === 'discharging' && scene.calm > 5) && !scene.fixed && (skip ^= 1)) return; // half as often on battery, or behind another window
+  last = time; if (!now) return;
+  slow += (dt - slow) * .05; if (!scene.fixed && slow > .045 && scene.quality > .5 && scene.revealed > 4) { scene.quality -= .25; slow = .02; scene.bloom.enabled = scene.quality > .5; scene.resize(); } // a modest card gets a lighter picture
+  scene.frame(dt); glideAll(dt); connect(); if (view !== 'machine') refresh?.frame?.(); if (still < 60) { tint(); still++; }
+}
+addEventListener('resize', () => { scene.resize(); if (now) { tagAll(); light(); scene.focus(part, ['part', 'machine'].includes(view) ? null : view); } });
+addEventListener('keydown', e => { if (e.key === 'Escape') go('machine'); if (e.ctrlKey && e.key >= '1' && e.key <= '6') { e.preventDefault(); go(Object.keys(PAGES)[e.key - 1]); } if (view === 'part' && /^Arrow(Left|Right)$/.test(e.key)) { const all = order(); go('part', all[(all.indexOf(part) + (e.key === 'ArrowRight' ? 1 : -1) + all.length) % all.length]); } });
+scene.touched = id => id ? go('part', id) : view !== 'machine' && go('machine');
+scene.over = id => { $('#scene').classList.toggle('over', !!id); for (const [k, t] of tags) t.node.classList.toggle('lit', k === id); };
+
+window.tuxvolt = { receive, go, scene };
+scene.fixed = /fixed/.test(location.search);
+const bridge = window.webkit?.messageHandlers?.tuxvolt;
+if (bridge) { send = what => bridge.postMessage(JSON.stringify(what)); send({ do: 'hello' }); } else send = await (await import('./demo.js')).demo(receive);
+requestAnimationFrame(frame);

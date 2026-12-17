@@ -1,0 +1,19 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: TuxVolt
+Source: https://github.com/ramosbiro/tuxvolt
+
+Files: *
+Copyright: 2026 Leandro Ramos
+License: GPL-3+
+ On Debian systems the full text of the GNU General Public License version 3
+ is in /usr/share/common-licenses/GPL-3.
+
+Files: tuxvolt/web/vendor/*
+Copyright: 2010-2026 three.js authors
+License: Expat
+ The full text is in tuxvolt/web/vendor/LICENSE.
+
+Files: tuxvolt/web/saira.woff2
+Copyright: 2020 The Saira Project Authors
+License: OFL-1.1
+ The full text is in tuxvolt/web/saira-OFL.txt.

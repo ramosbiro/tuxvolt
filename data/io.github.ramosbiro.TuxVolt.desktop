@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Name=TuxVolt
+GenericName=Hardware Monitor and Control
+GenericName[pt]=Monitor e controle do hardware
+GenericName[es]=Monitor y control del hardware
+Comment=Your computer in 3D, with its real temperatures, loads and fans
+Comment[pt]=O seu computador em 3D, com temperaturas, uso e ventoinhas de verdade
+Comment[es]=Tu equipo en 3D, con sus temperaturas, uso y ventiladores reales
+Exec=tuxvolt
+Icon=io.github.ramosbiro.TuxVolt
+Terminal=false
+Categories=System;Monitor;HardwareSettings;Settings;
+Keywords=hardware;temperature;fan;cpu;gpu;battery;performance;processes;ventoinha;temperatura;bateria;desempenho;
+StartupNotify=true
