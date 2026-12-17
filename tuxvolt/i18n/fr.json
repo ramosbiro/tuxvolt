@@ -44,6 +44,7 @@
  "auto_games_note": "Jeux détectés : Steam, Lutris, Heroic et umu. Quand le jeu se ferme, le profil revient à ce qu'il était.",
  "auto_none": "Ne pas changer",
  "auto_notify": "Avis à l'écran quand le profil change",
+ "auto_refresh": "Écran à {} Hz sur batterie et {} Hz sur secteur",
  "automations": "Automatisations",
  "automations_note": "Le profil change tout seul quand le chargeur est branché ou débranché et quand un jeu s'ouvre. Entre-temps, votre propre choix est conservé.",
  "average": "Charge moyenne",

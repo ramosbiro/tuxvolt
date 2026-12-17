@@ -44,6 +44,7 @@
  "auto_games_note": "検出するゲーム: Steam、Lutris、Heroic、umu。ゲームを閉じると、プロファイルは元に戻ります。",
  "auto_none": "変更しない",
  "auto_notify": "プロファイルが変わったら画面に通知",
+ "auto_refresh": "バッテリーでは画面を {} Hz、電源接続時は {} Hz に",
  "automations": "自動化",
  "automations_note": "充電器の接続・取り外し時やゲームを開いたときに、プロファイルが自動で切り替わります。それ以外のときは、選んだ設定がそのまま保たれます。",
  "average": "平均負荷",

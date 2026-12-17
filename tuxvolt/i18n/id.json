@@ -44,6 +44,7 @@
  "auto_games_note": "Game yang dikenali: Steam, Lutris, Heroic, dan umu. Saat game ditutup, profil kembali seperti semula.",
  "auto_none": "Jangan ubah",
  "auto_notify": "Pemberitahuan di layar saat profil berubah",
+ "auto_refresh": "Layar {} Hz saat baterai dan {} Hz saat mengisi daya",
  "automations": "Otomatisasi",
  "automations_note": "Profil berubah dengan sendirinya saat pengisi daya dicolokkan atau dicabut dan saat game dibuka. Di antaranya, pilihan Anda sendiri tetap berlaku.",
  "average": "Beban rata-rata",

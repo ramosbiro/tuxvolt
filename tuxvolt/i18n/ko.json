@@ -44,6 +44,7 @@
  "auto_games_note": "찾는 게임: Steam, Lutris, Heroic, umu. 게임이 닫히면 프로필이 원래대로 돌아갑니다.",
  "auto_none": "변경 안 함",
  "auto_notify": "프로필이 바뀌면 화면에 알림",
+ "auto_refresh": "배터리에서는 화면 {}Hz, 충전 중에는 {}Hz",
  "automations": "자동화",
  "automations_note": "충전기를 연결하거나 뽑을 때, 그리고 게임이 열릴 때 프로필이 저절로 바뀝니다. 그 사이에는 직접 고른 설정이 유지됩니다.",
  "average": "평균 부하",

@@ -44,6 +44,7 @@
  "auto_games_note": "Game được nhận diện: Steam, Lutris, Heroic và umu. Khi game đóng, hồ sơ trở lại như trước.",
  "auto_none": "Không thay đổi",
  "auto_notify": "Thông báo trên màn hình khi hồ sơ thay đổi",
+ "auto_refresh": "Màn hình {} Hz khi dùng pin và {} Hz khi cắm sạc",
  "automations": "Tự động hóa",
  "automations_note": "Hồ sơ tự thay đổi khi cắm hoặc rút sạc và khi mở game. Ở giữa các lúc đó, lựa chọn của bạn được giữ nguyên.",
  "average": "Tải trung bình",

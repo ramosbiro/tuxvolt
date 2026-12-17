@@ -44,6 +44,7 @@
  "auto_games_note": "Gefundene Spiele: Steam, Lutris, Heroic und umu. Wenn das Spiel geschlossen wird, kehrt das Profil zum vorherigen zurück.",
  "auto_none": "Nicht ändern",
  "auto_notify": "Hinweis auf dem Bildschirm, wenn sich das Profil ändert",
+ "auto_refresh": "Bildschirm mit {} Hz im Akkubetrieb und {} Hz am Netzteil",
  "automations": "Automatisierungen",
  "automations_note": "Das Profil ändert sich von selbst, wenn das Ladegerät angeschlossen oder getrennt wird und wenn ein Spiel startet. Dazwischen bleibt deine eigene Wahl bestehen.",
  "average": "Durchschnittliche Last",

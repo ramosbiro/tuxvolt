@@ -21,7 +21,7 @@ for version in ("4.1", "4.0"):
         continue
 from gi.repository import WebKit2  # noqa: E402
 
-from . import APP_ID, __version__, controls as system_controls, fwupd, i18n, peripherals, rules  # noqa: E402
+from . import APP_ID, __version__, controls as system_controls, display, fwupd, i18n, peripherals, rules  # noqa: E402
 from .hardware import firmware  # noqa: E402
 from .history import History  # noqa: E402
 from .config import Config  # noqa: E402
@@ -153,7 +153,7 @@ class App(Gtk.Application):
         cpu, machine = self.sampler.cpu, self.sampler.machine
         self.tell(hello={"version": __version__, "language": i18n.language(), "texts": i18n.texts(), "config": self._page_config(), "controls": [self._control(one) for one in self.controls], "system": machine.system(), "facts": facts(self.sampler, self.window.get_display()),
                          "machine": {"name": machine.name, "maker": machine.maker, "kind": machine.kind, "virtual": machine.virtual}, "cpu": {"name": cpu.name, "full": cpu.full_name, "cores": cpu.cores, "threads": cpu.threads, "efficient": sorted(cpu.efficient), "top": cpu.top_clock},
-                         "bios": firmware.attributes(self.sampler.files), "firmware": self._firmware, "battery_days": self.history.days, "peripherals": peripherals.read()})
+                         "bios": firmware.attributes(self.sampler.files), "firmware": self._firmware, "battery_days": self.history.days, "peripherals": peripherals.read(), "panel": (lambda p: p.rates if p else [])(display.Panel())})
         if self.sampler.now:
             self._heard(self.sampler.now)
 
@@ -164,7 +164,7 @@ class App(Gtk.Application):
         return False
 
     def _page_config(self):
-        return {name: self.config[name] for name in ("palette", "form", "fahrenheit", "every", "motion", "updates", "auto_ac", "auto_battery", "auto_game", "auto_notify", "auto_background")}
+        return {name: self.config[name] for name in ("palette", "form", "fahrenheit", "every", "motion", "updates", "auto_ac", "auto_battery", "auto_game", "auto_notify", "auto_background", "auto_refresh")}
 
     @staticmethod
     def _control(one):

@@ -1,4 +1,5 @@
 """The automations on a fake laptop: charger, battery and a Steam game."""
+import json
 import os
 import unittest
 
@@ -47,3 +48,34 @@ class RulesTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ScreenTest(unittest.TestCase):
+    def test_kde_and_sway(self):
+        from tuxvolt import display
+        kde = {"outputs": [{"name": "HDMI-A-1", "enabled": True, "currentModeId": "1", "modes": [{"id": "1", "size": {"width": 1920, "height": 1080}, "refreshRate": 60.0}]},
+                           {"name": "eDP-1", "enabled": True, "currentModeId": "3", "modes": [{"id": "2", "size": {"width": 1920, "height": 1200}, "refreshRate": 60.0}, {"id": "3", "size": {"width": 1920, "height": 1200}, "refreshRate": 120.0}, {"id": "4", "size": {"width": 1280, "height": 800}, "refreshRate": 120.0}]}]}
+        said = []
+
+        def run(*command):
+            said.append(command)
+            if command[:2] == ("kscreen-doctor", "-j"):
+                return json.dumps(kde)
+            if command[0] == "kscreen-doctor":
+                kde["outputs"][1]["currentModeId"] = command[1].rsplit(".", 1)[1]
+            return ""
+        display._run, panel = run, display.Panel.__new__(display.Panel)
+        panel.way, panel.rates = "kde", []
+        panel.read()
+        self.assertEqual((panel.name, panel.rates, panel.current), ("eDP-1", [60, 120], 120))
+        self.assertTrue(panel.set(60))
+        self.assertIn(("kscreen-doctor", "output.eDP-1.mode.2"), said)
+        config = {"auto_ac": "", "auto_battery": "", "auto_game": "", "auto_notify": False, "auto_refresh": True}
+        fake = Fake("laptop")
+        automation = rules.Rules(Files(fake.root), config, None, panel)
+        panel.set(120)
+        automation.tick()  # on battery: 60 Hz
+        self.assertEqual(panel.current, 60)
+        fake.put("/sys/class/power_supply/AC0/online", 1)
+        automation.tick()
+        self.assertEqual(panel.current, 120)

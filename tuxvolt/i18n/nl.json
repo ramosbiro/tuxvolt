@@ -44,6 +44,7 @@
  "auto_games_note": "Gevonden games: Steam, Lutris, Heroic en umu. Als de game sluit, gaat het profiel terug naar wat het was.",
  "auto_none": "Niet wijzigen",
  "auto_notify": "Melding op het scherm als het profiel verandert",
+ "auto_refresh": "Scherm op {} Hz op de accu en {} Hz aan de lader",
  "automations": "Automatiseringen",
  "automations_note": "Het profiel verandert vanzelf wanneer de lader wordt aangesloten of losgekoppeld en wanneer een game opent. Daartussen blijft je eigen keuze staan.",
  "average": "Gemiddelde belasting",

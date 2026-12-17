@@ -44,6 +44,7 @@
  "auto_games_note": "可识别的游戏：Steam、Lutris、Heroic 和 umu。游戏关闭后，配置文件会恢复原样。",
  "auto_none": "不更改",
  "auto_notify": "配置文件更改时在屏幕上提示",
+ "auto_refresh": "使用电池时屏幕 {} Hz，接通电源时 {} Hz",
  "automations": "自动化",
  "automations_note": "插上或拔下充电器以及打开游戏时，配置文件会自动切换。其余时间保持你自己的选择。",
  "average": "平均负载",

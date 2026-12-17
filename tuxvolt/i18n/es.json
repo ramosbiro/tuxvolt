@@ -44,6 +44,7 @@
  "auto_games_note": "Juegos reconocidos: Steam, Lutris, Heroic y umu. Cuando el juego se cierra, el perfil vuelve a lo que era.",
  "auto_none": "No cambiar",
  "auto_notify": "Aviso en pantalla cuando cambia el perfil",
+ "auto_refresh": "Pantalla a {} Hz con batería y {} Hz con cargador",
  "automations": "Automatizaciones",
  "automations_note": "El perfil cambia solo cuando el cargador entra o sale y cuando se abre un juego. Mientras tanto, se mantiene tu elección.",
  "average": "Carga media",

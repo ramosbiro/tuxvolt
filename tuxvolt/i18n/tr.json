@@ -44,6 +44,7 @@
  "auto_games_note": "Bulunan oyunlar: Steam, Lutris, Heroic ve umu. Oyun kapandığında profil önceki haline döner.",
  "auto_none": "Değiştirme",
  "auto_notify": "Profil değiştiğinde ekranda bildirim",
+ "auto_refresh": "Pilde ekran {} Hz, şarjda {} Hz",
  "automations": "Otomasyonlar",
  "automations_note": "Şarj cihazı takıldığında veya çıkarıldığında ve bir oyun açıldığında profil kendiliğinden değişir. Arada kendi seçiminiz korunur.",
  "average": "Ortalama yük",

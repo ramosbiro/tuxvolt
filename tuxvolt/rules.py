@@ -61,11 +61,25 @@ def wanted(config, on_charger, playing):
 
 
 class Rules:
-    def __init__(self, files, config, profile):
-        self._files, self._config, self._profile = files, config, profile
-        self._asked, self._before, self._seen, self._game = None, None, None, None
+    def __init__(self, files, config, profile, panel=None):
+        self._files, self._config, self._profile, self._panel = files, config, profile, panel
+        self._asked, self._before, self._seen, self._game, self._plugged = None, None, None, None, None
+
+    def _screen(self, on_charger):
+        """The screen of the laptop: fastest on the charger, 60 Hz (or the slowest it has) on battery. Only when that changes."""
+        if on_charger is None or on_charger == self._plugged or not self._config.get("auto_refresh"):
+            self._plugged = on_charger
+            return
+        self._plugged = on_charger
+        if self._panel is None:
+            from .display import Panel
+            self._panel = Panel()
+        if self._panel.read():
+            rates = self._panel.rates
+            self._panel.set(max(rates) if on_charger else min((r for r in rates if r >= 60), default=min(rates)))
 
     def tick(self):
+        self._screen(plugged(self._files))
         if not self._profile:
             return True
         playing = game(self._files) if self._config["auto_game"] else None

@@ -44,6 +44,7 @@
  "auto_games_note": "Wykrywane gry: Steam, Lutris, Heroic i umu. Po zamknięciu gry profil wraca do poprzedniego.",
  "auto_none": "Nie zmieniaj",
  "auto_notify": "Powiadomienie na ekranie przy zmianie profilu",
+ "auto_refresh": "Ekran {} Hz na baterii i {} Hz na zasilaczu",
  "automations": "Automatyzacje",
  "automations_note": "Profil zmienia się sam, gdy ładowarka zostanie podłączona lub odłączona i gdy otworzy się gra. W międzyczasie zostaje twój własny wybór.",
  "average": "Średnie obciążenie",

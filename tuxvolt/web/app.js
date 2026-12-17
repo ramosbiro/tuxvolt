@@ -234,6 +234,7 @@ function automations(options) {
   const row = (key, title) => el('div', { className: 'rule' }, el('b', { textContent: _(title) }), pick(key));
   return block(_('automations'), null, el('p', { textContent: _('automations_note') }), row('auto_ac', 'auto_ac'), row('auto_battery', 'auto_battery'), row('auto_game', 'auto_game'),
     el('div', { className: 'rule line' }, el('b', { textContent: _('auto_notify') }), toggle(config.auto_notify, on => keep({ auto_notify: on }))),
+    hello.panel?.length > 1 && el('div', { className: 'rule line' }, el('b', { textContent: _('auto_refresh', Math.min(...hello.panel.filter(r => r >= 60)), Math.max(...hello.panel)) }), toggle(config.auto_refresh, on => keep({ auto_refresh: on }))),
     el('div', { className: 'rule line' }, el('b', { textContent: _('auto_background') }), toggle(config.auto_background, on => keep({ auto_background: on }))), el('p', { className: 'note', textContent: _('auto_games_note') }));
 }
 

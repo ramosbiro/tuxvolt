@@ -44,6 +44,7 @@
  "auto_games_note": "Games found: Steam, Lutris, Heroic and umu. When the game closes, the profile goes back to what it was.",
  "auto_none": "Do not change",
  "auto_notify": "Notice on screen when the profile changes",
+ "auto_refresh": "Screen at {} Hz on battery and {} Hz on the charger",
  "automations": "Automations",
  "automations_note": "The profile changes by itself when the charger is plugged or pulled and when a game opens. In between, your own choice stays.",
  "average": "Average load",
