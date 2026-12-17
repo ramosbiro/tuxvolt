@@ -228,11 +228,20 @@ function asusBlocks(c) {
   return out;
 }
 
+// ───── automations: the profile follows the charger and the games (rules.py) ─────
+function automations(options) {
+  const keep = values => { config = { ...config, ...values }; send({ do: 'config', values }); }, pick = key => choice(['', ...options], config[key] || '', v => keep({ [key]: v }), v => v ? _(v) : _('auto_none'));
+  const row = (key, title) => el('div', { className: 'rule' }, el('b', { textContent: _(title) }), pick(key));
+  return block(_('automations'), null, el('p', { textContent: _('automations_note') }), row('auto_ac', 'auto_ac'), row('auto_battery', 'auto_battery'), row('auto_game', 'auto_game'),
+    el('div', { className: 'rule line' }, el('b', { textContent: _('auto_notify') }), toggle(config.auto_notify, on => keep({ auto_notify: on }))),
+    el('div', { className: 'rule line' }, el('b', { textContent: _('auto_background') }), toggle(config.auto_background, on => keep({ auto_background: on }))), el('p', { className: 'note', textContent: _('auto_games_note') }));
+}
+
 function controls() {
   const made = hello.controls.flatMap(c => {
     if (c.kind === 'asus') return asusBlocks(c);
     const set = value => send({ do: 'control', id: c.id, value }), said = el('p', { className: 'note', textContent: c.said || '' });
-    if (c.kind === 'choice') return block(_('profile'), null, choice(c.options, c.value, set, _), el('p', { textContent: _(c.value + '_note') }), said);
+    if (c.kind === 'choice') return [block(_('profile'), null, choice(c.options, c.value, set, _), el('p', { textContent: _(c.value + '_note') }), said), automations(c.options)];
     if (c.kind === 'switch') return block(_('charge_limit'), toggle(c.value, set), el('p', { textContent: c.limit ? _('charge_note', c.limit) : _('charge_note_plain') }), said);
     const out = el('output'), range = el('input', { type: 'range', min: 0, max: c.top, value: c.value, ariaLabel: _(c.id + '_light'), oninput: () => { show(); clearTimeout(range.wait); range.wait = setTimeout(() => set(+range.value), 110); } }), show = () => { out.textContent = `${num(100 * range.value / c.top)}%`; range.style.setProperty('--v', range.value / c.top); };
     show(); return block(_(c.id + '_light'), out, range, said);

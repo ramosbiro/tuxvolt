@@ -21,7 +21,7 @@ for version in ("4.1", "4.0"):
         continue
 from gi.repository import WebKit2  # noqa: E402
 
-from . import APP_ID, __version__, controls as system_controls, i18n  # noqa: E402
+from . import APP_ID, __version__, controls as system_controls, i18n, rules  # noqa: E402
 from .config import Config  # noqa: E402
 from .facts import facts  # noqa: E402
 from .hardware.nvidia import Nvidia  # noqa: E402
@@ -52,6 +52,9 @@ class App(Gtk.Application):
         install.connect("activate", lambda *_a: (self.withdraw_notification("update"), self.updater.install()))
         self.add_action(install)
         self.updater.start()
+        profile = next((one for one in self.controls if one.id == "profile"), None)
+        self._rules = rules.Rules(self.sampler.files, self.config, profile)
+        GLib.timeout_add_seconds(rules.EVERY, lambda: rules.agent_running() or self._rules.tick())  # the background one, when on, does it
         self.config.change(version=__version__)
         GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, 15, self.quit)
 
@@ -148,7 +151,7 @@ class App(Gtk.Application):
             self._heard(self.sampler.now)
 
     def _page_config(self):
-        return {name: self.config[name] for name in ("palette", "form", "fahrenheit", "every", "motion", "updates")}
+        return {name: self.config[name] for name in ("palette", "form", "fahrenheit", "every", "motion", "updates", "auto_ac", "auto_battery", "auto_game", "auto_notify", "auto_background")}
 
     @staticmethod
     def _control(one):
@@ -178,6 +181,8 @@ class App(Gtk.Application):
         wanted = what.get("values")
         if isinstance(wanted, dict):
             self.config.accept({name: value for name, value in wanted.items() if name in self._page_config()})
+            if "auto_background" in wanted:
+                rules.autostart(self.config["auto_background"])
             if "every" in wanted:
                 self.sampler.pace(self.config["every"])
             self.tell(config=self._page_config())

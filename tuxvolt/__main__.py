@@ -36,10 +36,13 @@ def main():
     elif words[:1] == ["install"] and len(words) == 2:  # only data/install-update says this, as root
         from .update import install
         sys.exit(install(words[1]))
+    elif words[:1] == ["--background"]:
+        from .rules import background
+        sys.exit(background())
     elif words[:1] == ["report"]:
         report()
     elif words and words[0] in ("--help", "-h"):
-        print("tuxvolt            opens the window\ntuxvolt report     the computer in text\ntuxvolt --version")
+        print("tuxvolt            opens the window\ntuxvolt report     the computer in text\ntuxvolt --background  the automations, without the window\ntuxvolt --version")
     else:
         from .app import App
         sys.exit(App().run(sys.argv))
