@@ -263,6 +263,56 @@ class Asus:
         return bool(aura) and aura.set("LedModeData", GLib.Variant("(uu(yyy)(yyy)ss)", (asus.EFFECTS[effect], 0, rgb, (0, 0, 0), speed, "Right")))
 
 
+class Handheld:
+    """What Handheld Daemon offers on this machine (power limits, modes, fans), changed through it (hhd.py)."""
+    id, kind, slow = "hhd", "hhd", True
+
+    def __init__(self):
+        from . import hhd
+        self._hhd, self._found = hhd, hhd.read()
+
+    def __bool__(self):
+        return bool(self._found)
+
+    @property
+    def value(self):
+        self._found = self._hhd.read() or self._found
+        return self._found
+
+    def set(self, value):
+        path, wanted = (value.get("path"), value.get("value")) if isinstance(value, dict) else (None, None)
+        if not isinstance(path, str) or not path.startswith(tuple(f"{one}." for one in self._hhd.SECTIONS)) or not self._hhd.check(self._hhd.find(self._found["tree"], path), wanted):
+            return False
+        state = self._hhd.change(path, wanted)
+        if state is None:
+            return False
+        self._found["state"] = state
+        node = state
+        for word in path.split("."):
+            node = node.get(word) if isinstance(node, dict) else None
+        return node == wanted or self._hhd.find(self._found["tree"], path).get("type") == "action"
+
+
+class Performance:
+    """The power limit of a handheld through PowerStation (powerstation.py)."""
+    id, kind, slow = "powerstation", "powerstation", True
+
+    def __init__(self):
+        from . import powerstation
+        self._ps, self._found = powerstation, powerstation.read()
+
+    def __bool__(self):
+        return bool(self._found)
+
+    @property
+    def value(self):
+        self._found = self._ps.read() or self._found
+        return self._found
+
+    def set(self, value):
+        return isinstance(value, dict) and self._ps.change(self._found, value.get("what"), value.get("value"))
+
+
 def find(files, changed, chosen=None):
     """The controls this computer has."""
-    return [one for one in (Profile(changed), ChargeLimit(changed), ChargeCare(files, changed), Keyboard(changed), Screen(files), Asus(files, changed, chosen)) if one]
+    return [one for one in (Performance(), Handheld(), Profile(changed), ChargeLimit(changed), ChargeCare(files, changed), Keyboard(changed), Screen(files), Asus(files, changed, chosen)) if one]

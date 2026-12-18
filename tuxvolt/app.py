@@ -182,7 +182,7 @@ class App(Gtk.Application):
     def _do_control(self, what):
         one = next((one for one in self.controls if one.id == what.get("id")), None)
         value = what.get("value")
-        if one and (one.kind == "choice" and value in one.options or one.kind == "switch" and isinstance(value, bool) or one.kind == "range" and type(value) is int or one.kind == "asus" and isinstance(value, dict) or one.kind == "care" and isinstance(value, dict)):
+        if one and (one.kind == "choice" and value in one.options or one.kind == "switch" and isinstance(value, bool) or one.kind == "range" and type(value) is int or one.kind == "asus" and isinstance(value, dict) or one.kind in ("care", "hhd", "powerstation") and isinstance(value, dict)):
             def done(worked):
                 if one.kind == "asus":
                     self.config.change(asus_lights=self.config["asus_lights"])

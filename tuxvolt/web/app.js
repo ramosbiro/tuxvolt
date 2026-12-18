@@ -238,9 +238,57 @@ function automations(options) {
     el('div', { className: 'rule line' }, el('b', { textContent: _('auto_background') }), toggle(config.auto_background, on => keep({ auto_background: on }))), el('p', { className: 'note', textContent: _('auto_games_note') }));
 }
 
+// ───── Handheld Daemon: its own description of the settings, drawn as it comes (hhd.py) ─────
+function hhdBlocks(c) {
+  const set = (path, value) => { c.said = _('waiting'); send({ do: 'control', id: c.id, value: { path, value } }); }, out = [];
+  const at = (state, path) => path.split('.').reduce((n, k) => n?.[k], state);
+  const slider = (node, path, now) => {
+    const step = node.step || (node.type === 'int' ? 1 : .1), out = el('output'), range = el('input', { type: 'range', min: node.min ?? 0, max: node.max ?? 100, step, value: now ?? node.default ?? node.min ?? 0, ariaLabel: node.title,
+      oninput: () => { show(); clearTimeout(range.wait); range.wait = setTimeout(() => set(path, node.type === 'int' ? Math.round(+range.value) : +range.value), 450); } });
+    const show = () => { out.textContent = `${num(+range.value, node.type === 'int' ? 0 : 1)}${node.unit ? ' ' + node.unit : ''}`; range.style.setProperty('--v', (range.value - range.min) / ((range.max - range.min) || 1)); };
+    show(); return [out, range];
+  };
+  const draw = (node, path, state, depth) => {
+    if (!node || (node.tags || []).includes('hidden')) return [];
+    const now = at(state, path), hint = node.hint && el('p', { className: 'note', textContent: node.hint });
+    switch (node.type) {
+      case 'container': return [depth && node.title ? el('h4', { className: 'hhd', textContent: node.title }) : null, ...Object.entries(node.children || {}).flatMap(([k, v]) => draw(v, `${path}.${k}`, state, depth + 1))];
+      case 'mode': { const chosen = now?.mode ?? node.default, inner = node.modes?.[chosen];
+        return [el('div', { className: 'rule' }, el('b', { textContent: node.title }), choice(Object.keys(node.modes || {}), chosen, v => set(`${path}.mode`, v), v => node.modes[v]?.title || v), hint), ...(inner ? Object.entries(inner.children || {}).flatMap(([k, v]) => draw(v, `${path}.${chosen}.${k}`, state, depth + 1)) : [])]; }
+      case 'bool': return [el('div', { className: 'rule line' }, el('b', { textContent: node.title }), toggle(!!now, v => set(path, v))), hint];
+      case 'multiple': return [el('div', { className: 'rule' }, el('b', { textContent: node.title }), choice(Object.keys(node.options || {}), now, v => set(path, v), v => node.options[v]), hint)];
+      case 'discrete': return [el('div', { className: 'rule' }, el('b', { textContent: node.title }), choice(node.options || [], now, v => set(path, v), v => `${v}${node.unit ? ' ' + node.unit : ''}`), hint)];
+      case 'int': case 'float': { const [o, r] = slider(node, path, now); return [el('div', { className: 'rule' }, el('header', { className: 'row' }, el('b', { textContent: node.title }), o), r, hint)]; }
+      case 'action': return [el('div', { className: 'keys' }, el('button', { className: 'key', textContent: node.title, onclick: () => set(path, true) })), hint];
+      default: return [];
+    }
+  };
+  for (const [name, tree] of Object.entries(c.value.tree)) out.push(block(_('hhd_title'), el('small', { className: 'tag', textContent: 'Handheld Daemon' }), el('p', { textContent: _('hhd_note') }), el('p', { className: 'note', textContent: c.said || '' }), ...draw(tree, name, c.value.state, 0)));
+  return out;
+}
+
+// ───── PowerStation: power limit of handhelds (powerstation.py) ─────
+function powerBlocks(c) {
+  const v = c.value, set = (what, value) => { c.said = _('waiting'); send({ do: 'control', id: c.id, value: { what, value } }); };
+  const slider = (what, title, now, low, high, unit) => { const out = el('output'), r = el('input', { type: 'range', min: low, max: high, step: 1, value: now, ariaLabel: title,
+    oninput: () => { show(); clearTimeout(r.wait); r.wait = setTimeout(() => set(what, +r.value), 450); } }), show = () => { out.textContent = `${num(+r.value)} ${unit}`; r.style.setProperty('--v', (r.value - low) / ((high - low) || 1)); };
+    show(); return el('div', { className: 'rule' }, el('header', { className: 'row' }, el('b', { textContent: title }), out), r); };
+  return [block(_('hhd_title'), el('small', { className: 'tag', textContent: 'PowerStation' }), el('p', { textContent: _('ps_note') }), el('p', { className: 'note', textContent: c.said || '' }),
+    v.tdp != null && slider('tdp', _('tdp'), Math.round(v.tdp), Math.round(v.min || 3), Math.round(v.max || 30), 'W'),
+    v.max_boost > 0 && slider('boost', _('tdp_boost'), Math.round(v.boost || 0), 0, Math.round(v.max_boost), 'W'),
+    v.profile && el('div', { className: 'rule' }, el('b', { textContent: _('ps_profile') }), choice(v.profiles || [], v.profile, x => set('profile', x), x => _({ 'low-power': 'power-saver', 'power-saving': 'power-saver', 'max-performance': 'performance', custom: 'ps_custom' }[x] || x))),
+    v.throttle != null && slider('throttle', _('ps_throttle'), Math.round(v.throttle), 60, 100, '°C'),
+    v.cpu_boost != null && el('div', { className: 'rule line' }, el('b', { textContent: _('cpu_boost') }), toggle(v.cpu_boost, on => set('cpu_boost', on))),
+    v.smt != null && el('div', { className: 'rule line' }, el('b', { textContent: _('smt') }), toggle(v.smt, on => set('smt', on))),
+    v.manual_clock != null && el('div', { className: 'rule line' }, el('b', { textContent: _('gpu_clock_manual') }), toggle(v.manual_clock, on => set('manual_clock', on))),
+    v.manual_clock && v.clock_high > v.clock_low && slider('clock', _('gpu_clock'), Math.round(v.clock), Math.round(v.clock_low), Math.round(v.clock_high), 'MHz'))];
+}
+
 function controls() {
   const made = hello.controls.flatMap(c => {
     if (c.kind === 'asus') return asusBlocks(c);
+    if (c.kind === 'hhd') return hhdBlocks(c);
+    if (c.kind === 'powerstation') return powerBlocks(c);
     const set = value => send({ do: 'control', id: c.id, value }), said = el('p', { className: 'note', textContent: c.said || '' });
     if (c.kind === 'choice') return [block(_('profile'), null, choice(c.options, c.value, set, _), el('p', { textContent: _(c.value + '_note') }), said), automations(c.options)];
     if (c.kind === 'care') return careBlock(c, set, said);
@@ -344,7 +392,7 @@ function receive(message) {
     if (same !== built) { built = same; scene.build(form(), info); resized = true; }
     scene.feed(now); scene.history(history.cpu); tagAll(); refresh?.now?.();
   }
-  if (message.control) { const c = hello.controls.find(c => c.id === message.control.id); if (c) { const changed = c.value !== message.control.value; Object.assign(c, { value: message.control.value, said: c.kind === 'asus' && message.control.worked ? _('asus_done') : message.control.worked === false ? _('did_not_take') : message.control.note ? _('holding_back', message.control.note) : '' }); if (message.control.worked === false) toast(_('did_not_take')); modes(); if (view === 'controls' && (changed || c.said || c.kind === 'asus') && c.kind !== 'range') refresh = controls(); } }
+  if (message.control) { const c = hello.controls.find(c => c.id === message.control.id); if (c) { const changed = c.value !== message.control.value; Object.assign(c, { value: message.control.value, said: ['asus', 'hhd', 'powerstation'].includes(c.kind) && message.control.worked ? _('asus_done') : message.control.worked === false ? _('did_not_take') : message.control.note ? _('holding_back', message.control.note) : '' }); if (message.control.worked === false) toast(_('did_not_take')); modes(); if (view === 'controls' && (changed || c.said || ['asus', 'hhd', 'powerstation'].includes(c.kind)) && c.kind !== 'range') refresh = controls(); } }
   if (message.config) config = message.config;
   if ('firmware' in message && hello) { hello.firmware = message.firmware; if (view === 'computer') refresh = computer(); }
   if (message.update && view === 'settings') refresh?.update?.(message.update);

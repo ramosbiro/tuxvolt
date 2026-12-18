@@ -1,0 +1,73 @@
+"""PowerStation (ShadowBlip), the performance daemon of Bazzite and ChimeraOS handhelds: power limit (TDP) and boost of
+the chip, its power profile and thermal limit, turbo and SMT of the processor. Any user of the session may ask it, as
+the Steam menu does through steamos-manager. TuxVolt asks the same daemon, so the two never fight."""
+from gi.repository import Gio, GLib
+
+NAME, CPU, GPU = "org.shadowblip.PowerStation", "/org/shadowblip/Performance/CPU", "/org/shadowblip/Performance/GPU"
+TDP, CARD = "org.shadowblip.GPU.Card.TDP", "org.shadowblip.GPU.Card"
+
+
+def _bus():
+    return Gio.bus_get_sync(Gio.BusType.SYSTEM, None)
+
+
+def _all(path, interface):
+    return _bus().call_sync(NAME, path, "org.freedesktop.DBus.Properties", "GetAll", GLib.Variant("(s)", (interface,)), None, 0, 3000, None).unpack()[0]
+
+
+def read():
+    """{card, name, tdp, min, max, boost, max_boost, profile, throttle, cpu_boost, smt, cores, count} or None."""
+    try:
+        cards = _bus().call_sync(NAME, GPU, "org.shadowblip.GPU", "EnumerateCards", None, None, 0, 3000, None).unpack()[0]
+        found = None
+        for card in cards:
+            try:
+                tdp = _all(card, TDP)
+            except GLib.Error:
+                continue  # a card without power control (a second, dedicated one)
+            info = _all(card, CARD)
+            pick = lambda *names: next((tdp[n] for n in names if n in tdp), None)  # noqa: E731 -- MinTDP in the docs, MinTdp on a Legion Go
+            profiles = list(pick("PowerProfilesAvailable") or PROFILES)
+            found = {"card": card, "name": info.get("Device") or info.get("Name", ""), "tdp": pick("TDP"), "min": pick("MinTdp", "MinTDP"), "max": pick("MaxTdp", "MaxTDP"), "boost": pick("Boost"),
+                     "max_boost": max(pick("MaxBoost") or 0, pick("Boost") or 0), "profile": pick("PowerProfile"), "profiles": profiles + (["custom"] if pick("PowerProfile") == "custom" and "custom" not in profiles else []),
+                     "throttle": pick("ThermalThrottleLimitC"), "manual_clock": info.get("ManualClock"), "clock": info.get("ClockValueMhzMax"), "clock_low": info.get("ClockLimitMhzMin"), "clock_high": info.get("ClockLimitMhzMax")}
+            break
+        if not found:
+            return None
+        try:
+            cpu = _all(CPU, "org.shadowblip.CPU")
+            found.update(cpu_boost=cpu.get("BoostEnabled"), smt=cpu.get("SmtEnabled"), cores=cpu.get("CoresEnabled"), count=cpu.get("CoresCount"))
+        except GLib.Error:
+            pass
+        return found
+    except GLib.Error:
+        return None
+
+
+WHAT = {"tdp": (TDP, "TDP", "d"), "boost": (TDP, "Boost", "d"), "profile": (TDP, "PowerProfile", "s"), "throttle": (TDP, "ThermalThrottleLimitC", "d"),
+        "cpu_boost": ("org.shadowblip.CPU", "BoostEnabled", "b"), "smt": ("org.shadowblip.CPU", "SmtEnabled", "b"),
+        "manual_clock": (CARD, "ManualClock", "b"), "clock": (CARD, "ClockValueMhzMax", "d")}
+PROFILES = ("power-saving", "max-performance")  # older PowerStation; newer ones list PowerProfilesAvailable
+
+
+def change(now, what, value):
+    """Checks the value against what PowerStation says it takes, then asks. Answers whether it took."""
+    if what not in WHAT or not now:
+        return False
+    interface, prop, kind = WHAT[what]
+    if kind == "d":
+        if not isinstance(value, (int, float)) or isinstance(value, bool):
+            return False
+        low, high = {"tdp": (now.get("min") or 3, now.get("max") or 30), "boost": (0, now.get("max_boost") or 0), "throttle": (60, 100), "clock": (now.get("clock_low") or 0, now.get("clock_high") or 0)}[what]
+        if not low <= value <= high:
+            return False
+        value = float(value)
+    elif kind == "s" and value not in now.get("profiles", PROFILES) or kind == "b" and not isinstance(value, bool):
+        return False
+    path = now["card"] if interface in (TDP, CARD) else CPU
+    try:
+        _bus().call_sync(NAME, path, "org.freedesktop.DBus.Properties", "Set", GLib.Variant("(ssv)", (interface, prop, GLib.Variant(kind, value))), None, 0, 10000, None)
+        got = _all(path, interface).get(prop)
+    except GLib.Error:
+        return False
+    return abs(got - value) < .6 if kind == "d" else got == value
