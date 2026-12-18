@@ -7,7 +7,15 @@ from . import __version__
 def _commit():
     """ (main abc1234) when it runs from a copy of the code, so that a report says exactly what was tested."""
     import os
-    git = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), ".git")
+    here = os.path.dirname(os.path.abspath(__file__))
+    try:  # written by make install
+        with open(os.path.join(here, "commit"), encoding="utf-8") as file:
+            text = file.read().strip()
+        if text:
+            return f" ({text})"
+    except OSError:
+        pass
+    git = os.path.join(os.path.dirname(here), ".git")
     try:
         with open(os.path.join(git, "HEAD"), encoding="utf-8") as file:
             head = file.read().strip()

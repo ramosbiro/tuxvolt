@@ -260,7 +260,7 @@ function careBlock(c, set, said) {
     v.types && el('div', { className: 'rule' }, el('b', { textContent: _('charge_how') }), choice(v.types.options, v.types.value, x => go('charge_type', x), x => _('ct_' + x)), el('p', { className: 'note', textContent: _('ct_' + v.types.value + '_note') })),
     v.end != null && el('div', { className: 'rule' }, el('b', { textContent: _('charge_level') }), choice(near([60, 70, 80, 90, 100], v.end), v.end, x => go('charge', x), x => `${x}%`)),
     v.start != null && el('div', { className: 'rule' }, el('b', { textContent: _('charge_start') }), choice(near([40, 50, 60, 70, 75, 85, 95], v.start).filter(x => x <= v.end - 5), v.start, x => go('charge_start', x), x => `${x}%`)),
-    v.behaviour && el('div', { className: 'rule line' }, el('b', { textContent: _('charge_hold') }), toggle(v.behaviour.value === 'inhibit-charge', on => go('charge_behaviour', on ? 'inhibit-charge' : 'auto'))),
+    v.behaviour && el('div', { className: 'rule line' }, el('b', { textContent: _('charge_hold') }), toggle(v.behaviour.value !== 'auto', on => go('charge_behaviour', on ? (v.behaviour.options.includes('inhibit-charge') ? 'inhibit-charge' : 'inhibit-charge-awake') : 'auto'))),
     el('p', { textContent: _('charge_level_note') }), said);
 }
 // ───── the computer page: settings of the firmware and its updates ─────

@@ -14,6 +14,7 @@ check:
 install:
 	install -d $(APP)/hardware $(APP)/i18n $(APP)/web/vendor $(DESTDIR)$(PREFIX)/bin
 	install -m644 tuxvolt/*.py $(APP)/
+	-git describe --always --dirty 2>/dev/null > $(APP)/commit
 	install -m644 tuxvolt/hardware/*.py $(APP)/hardware/
 	install -m644 tuxvolt/i18n/*.py tuxvolt/i18n/*.json $(APP)/i18n/
 	install -m644 tuxvolt/web/*.html tuxvolt/web/*.css tuxvolt/web/*.js tuxvolt/web/*.woff2 tuxvolt/web/*.txt $(APP)/web/

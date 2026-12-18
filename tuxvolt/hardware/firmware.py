@@ -6,7 +6,7 @@ import re
 POWER = "/sys/class/power_supply"
 ATTRIBUTES = "/sys/class/firmware-attributes"
 TYPES = ("Standard", "Long_Life", "Fast", "Adaptive", "Custom", "Trickle")  # the ones TuxVolt offers; Bypass and others stay out
-BEHAVIOURS = ("auto", "inhibit-charge")  # force-discharge stays out: it empties the battery on the charger
+BEHAVIOURS = ("auto", "inhibit-charge", "inhibit-charge-awake")  # force-discharge stays out: it empties the battery on the charger
 
 
 def choices(text):
