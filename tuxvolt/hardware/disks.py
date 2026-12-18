@@ -16,11 +16,13 @@ class Disks:
             size = (files.number(base + "size") or 0) * SECTOR
             if _SKIP.match(name) or not size:
                 continue
-            model = re.sub(r"\s+", " ", files.text(base + "device/model")) or name
+            model = re.sub(r"\s+", " ", files.text(base + "device/model") or files.text(base + "device/name")) or name  # memory cards say "name"
             kind = "nvme" if name.startswith("nvme") else "hdd" if files.number(base + "queue/rotational") else "flash" if name.startswith("mmcblk") else "ssd"
             if files.number(base + "removable"):
                 kind = "usb"
             self.disks.append({"name": name, "model": model, "size": size, "kind": kind, "heat": self._find_temperature(base)})
+        # the main one first: an NVMe before a memory card (Legion Go, Steam Deck) or a USB stick
+        self.disks.sort(key=lambda one: ("nvme", "ssd", "hdd", "flash", "usb").index(one["kind"]))
 
     def _find_temperature(self, base):
         for place in (base + "device/hwmon", base + "device/device/hwmon", base + "device"):

@@ -4,6 +4,21 @@ import sys
 from . import __version__
 
 
+def _commit():
+    """ (main abc1234) when it runs from a copy of the code, so that a report says exactly what was tested."""
+    import os
+    git = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), ".git")
+    try:
+        with open(os.path.join(git, "HEAD"), encoding="utf-8") as file:
+            head = file.read().strip()
+        branch = head.removeprefix("ref: refs/heads/")
+        with open(os.path.join(git, head[5:]) if head.startswith("ref: ") else os.devnull, encoding="utf-8") as file:
+            commit = file.read().strip()[:7] or head[:7]
+        return f" ({branch} {commit})"
+    except OSError:
+        return ""
+
+
 def report():
     from .hardware import Files
     from .hardware.battery import Battery
@@ -17,17 +32,20 @@ def report():
     files = Files()
     machine, cpu, battery = Machine(files), Cpu(files), Battery(files).read()
     system = machine.system()
-    print(f"TuxVolt {__version__}\n{machine.name or machine.kind} ({machine.kind}{', virtual' if machine.virtual else ''})\nBIOS {machine.bios}\n{system['system']}, {system['kernel']}, {system['desktop']} {system['session']}")
+    print(f"TuxVolt {__version__}{_commit()}\n{machine.name or machine.kind} ({machine.kind}{', virtual' if machine.virtual else ''})\nBIOS {machine.bios}\n{system['system']}, {system['kernel']}, {system['desktop']} {system['session']}")
     print(f"{cpu.full_name}, {cpu.cores} cores, {cpu.threads} threads, {cpu.governor()}\n{size(Memory(files).read()['total'])} of memory")
     for one in Graphics(files).read():
         print(f"{one['name']}: {one['driver']}, {one['state']}, {one['load']}%, {one['temperature']} °C")
     for one in Disks(files).read():
-        print(f"{one['model']}: {disk_size(one['size'])}, {one['kind']}, {one['temperature']} °C")
+        print(f"{one['model']}: {disk_size(one['size'])}, {one['kind']}" + (f", {one['temperature']:.0f} °C" if one["temperature"] is not None else ""))
     if battery:
-        print(f"Battery: {battery['level']}%, {battery['state']}, health {battery['health']}, limit {battery['limit']}")
+        print(f"Battery: {battery['level']}%, {battery['state']}" + (f", health {battery['health']:.0f}%" if battery["health"] else "") + (f", charging stops at {battery['limit']}%" if battery["limit"] else "") + (f", {battery['cycles']} cycles" if battery["cycles"] else ""))
     for chip in Sensors(files).read():
         print(f"{chip['chip']}: " + ", ".join(f"{one['label'] or one['kind']} {one['value']:g}" for one in chip["sensors"]))
-    from .hardware import asus
+    from .hardware import asus, firmware
+    care = firmware.charge(files)
+    print("Battery care: " + (", ".join(f"{k} {v}" for k, v in care.items() if v is not None) if care else "nothing the kernel offers"))
+    print("Firmware settings: " + (", ".join(f"{one['driver']} ({len(one['items'])})" for one in firmware.attributes(files)) or "none") + "; folders: " + (" ".join(files.list(firmware.ATTRIBUTES)) or "none"))
     found = asus.found(files)
     if found:  # what a model not yet known offers: enough for us to add it
         print("ASUS settings: " + (", ".join(f"{name}={one['value']}" + ("" if one["changes"] else " (shown)") for name, one in sorted(found["settings"].items())) or "none"))
