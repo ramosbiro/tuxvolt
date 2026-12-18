@@ -33,7 +33,7 @@ class Panel:
     def read(self):
         try:
             getattr(self, "_read_" + self.way)() if self.way else None
-        except (ValueError, KeyError, TypeError, GLib.Error):
+        except (ValueError, KeyError, TypeError, IndexError, StopIteration, GLib.Error):  # no screen of a laptop: nothing to do
             self.rates = []
         return self
 
@@ -43,7 +43,7 @@ class Panel:
             return False
         try:
             getattr(self, "_set_" + self.way)(rate)
-        except (ValueError, KeyError, TypeError, GLib.Error):
+        except (ValueError, KeyError, TypeError, IndexError, StopIteration, GLib.Error):
             return False
         return self.read().current == rate
 

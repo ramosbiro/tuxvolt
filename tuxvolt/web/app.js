@@ -302,9 +302,17 @@ const ICONS = { machine: '<rect x="6" y="6" width="12" height="12" rx="2"/><path
 function go(where, id = null) {
   if (where === view && id === part) { if (where === 'machine') scene.focus(null); return; }
   refresh?.leave?.(); refresh = null; view = where; part = id; body.dataset.view = where; panel.scrollTop = 0;
+  back.hidden = where === 'machine'; back.lastChild.textContent = _('overview');
   if (where === 'part') { scene.focus(id); refresh = partPage(id); } else if (where === 'machine') { scene.focus(null); } else { scene.focus(null, where); refresh = PAGES[where](); }
   refresh?.now?.(); light(); if (where !== 'machine') { panel.focus({ preventScroll: true }); send({ do: 'page', page: where }); }
 }
+// back to the whole machine: the button, Esc, the back button of a mouse, Alt+Left, and a pinch that closes past the end
+const back = $('#back');
+back.addEventListener('click', () => go('machine'));
+scene.back = () => go('machine');
+addEventListener('mouseup', e => { if (e.button === 3) go('machine'); });
+for (const kind of ['touchmove', 'gesturestart', 'gesturechange']) addEventListener(kind, e => { if (kind !== 'touchmove' || e.touches.length > 1) e.preventDefault(); }, { passive: false });  // a pinch never zooms the page: only the 3D
+addEventListener('wheel', e => { if (e.ctrlKey) e.preventDefault(); }, { passive: false });
 function light() { const b = $(`#dock button[data-page=${view === 'part' ? 'machine' : view}]`), i = $('#dock>i'); if (!b) return; document.querySelectorAll('#dock button').forEach(o => o.toggleAttribute('aria-current', o === b)); requestAnimationFrame(() => { i.style.width = b.offsetWidth + 'px'; i.style.transform = `translateX(${b.offsetLeft}px)`; }); }
 let gone; const toast = words => { const t = $('#toast'); t.textContent = words; t.classList.add('on'); clearTimeout(gone); gone = setTimeout(() => t.classList.remove('on'), 2600); };
 
@@ -360,7 +368,7 @@ function frame(time) {
   scene.frame(dt); glideAll(dt); connect(); if (view !== 'machine') refresh?.frame?.(); if (still < 60) { tint(); still++; }
 }
 addEventListener('resize', () => { resized = true; });
-addEventListener('keydown', e => { if (e.key === 'Escape') go('machine'); if (e.ctrlKey && e.key >= '1' && e.key <= '6') { e.preventDefault(); go(Object.keys(PAGES)[e.key - 1]); } if (view === 'part' && /^Arrow(Left|Right)$/.test(e.key)) { const all = order(); go('part', all[(all.indexOf(part) + (e.key === 'ArrowRight' ? 1 : -1) + all.length) % all.length]); } });
+addEventListener('keydown', e => { if (e.key === 'Escape' || e.altKey && e.key === 'ArrowLeft') go('machine'); if (e.ctrlKey && e.key >= '1' && e.key <= '6') { e.preventDefault(); go(Object.keys(PAGES)[e.key - 1]); } if (view === 'part' && /^Arrow(Left|Right)$/.test(e.key)) { const all = order(); go('part', all[(all.indexOf(part) + (e.key === 'ArrowRight' ? 1 : -1) + all.length) % all.length]); } });
 scene.touched = id => id ? go('part', id) : view !== 'machine' && go('machine');
 scene.over = id => { $('#scene').classList.toggle('over', !!id); for (const [k, t] of tags) t.node.classList.toggle('lit', k === id); };
 

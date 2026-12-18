@@ -36,6 +36,14 @@ LINKS = {"website": "https://ramosbiro.github.io/tuxvolt/", "code": "https://git
 POLICY = "default-src tuxvolt:; style-src tuxvolt: 'unsafe-inline'; img-src tuxvolt: data: blob:; object-src 'none'; base-uri 'none'; form-action 'none'"
 
 
+def _safe(read, empty):
+    """An extra reading never keeps the window from opening: when it fails, it is just not shown."""
+    try:
+        return read()
+    except Exception:  # noqa: BLE001 -- any failure of an optional reading
+        return empty
+
+
 class App(Gtk.Application):
     def __init__(self, root="/", nvidia=Nvidia, controls=system_controls.find):
         super().__init__(application_id=APP_ID)
@@ -74,6 +82,7 @@ class App(Gtk.Application):
         for allow in ("register_uri_scheme_as_secure", "register_uri_scheme_as_cors_enabled"):
             getattr(context.get_security_manager(), allow)("tuxvolt")
         view = self.view = WebKit2.WebView.new_with_context(context)
+        view.connect("notify::zoom-level", lambda v, _p: v.get_zoom_level() != 1 and v.set_zoom_level(1))  # pinching moves the 3D, never the text
         manager = view.get_user_content_manager()
         manager.register_script_message_handler("tuxvolt")
         manager.connect("script-message-received::tuxvolt", self._asked)
@@ -153,7 +162,7 @@ class App(Gtk.Application):
         cpu, machine = self.sampler.cpu, self.sampler.machine
         self.tell(hello={"version": __version__, "language": i18n.language(), "texts": i18n.texts(), "config": self._page_config(), "controls": [self._control(one) for one in self.controls], "system": machine.system(), "facts": facts(self.sampler, self.window.get_display()),
                          "machine": {"name": machine.name, "maker": machine.maker, "kind": machine.kind, "virtual": machine.virtual}, "cpu": {"name": cpu.name, "full": cpu.full_name, "cores": cpu.cores, "threads": cpu.threads, "efficient": sorted(cpu.efficient), "top": cpu.top_clock},
-                         "bios": firmware.attributes(self.sampler.files), "firmware": self._firmware, "battery_days": self.history.days, "peripherals": peripherals.read(), "disk_health": health.disks(), "panel": (lambda p: p.rates if p else [])(display.Panel())})
+                         "bios": _safe(lambda: firmware.attributes(self.sampler.files), []), "firmware": self._firmware, "battery_days": self.history.days, "peripherals": _safe(peripherals.read, []), "disk_health": _safe(health.disks, {}), "panel": _safe(lambda: display.Panel().rates, [])})
         if self.sampler.now:
             self._heard(self.sampler.now)
 

@@ -196,6 +196,7 @@
  "on_battery": "使用电池",
  "only_mine": "仅我的",
  "other": "其他",
+ "overview": "概览",
  "own_cost": "TuxVolt 自身占用了 {} 的处理器。",
  "pen": "触控笔",
  "performance": "性能",

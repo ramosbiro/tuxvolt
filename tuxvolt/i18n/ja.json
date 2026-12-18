@@ -196,6 +196,7 @@
  "on_battery": "バッテリー駆動",
  "only_mine": "自分のものだけ",
  "other": "その他",
+ "overview": "概要",
  "own_cost": "TuxVolt 自体はプロセッサーの {} を使用しています。",
  "pen": "ペン",
  "performance": "パフォーマンス",

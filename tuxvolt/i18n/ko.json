@@ -196,6 +196,7 @@
  "on_battery": "배터리 사용 중",
  "only_mine": "내 것만",
  "other": "기타",
+ "overview": "개요",
  "own_cost": "TuxVolt 자체가 프로세서의 {}을(를) 사용하고 있습니다.",
  "pen": "펜",
  "performance": "성능",

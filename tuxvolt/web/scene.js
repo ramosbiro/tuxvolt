@@ -161,17 +161,21 @@ export class Scene {
   }
 
   _hand() {
-    let from = null, moved = 0;
-    const c = this.canvas;
-    c.addEventListener('pointerdown', e => { from = [e.clientX, e.clientY]; moved = 0; c.setPointerCapture(e.pointerId); });
+    let from = null, moved = 0, pinch = null;
+    const c = this.canvas, fingers = new Map(), apart = () => { const [a, b] = [...fingers.values()]; return Math.hypot(a[0] - b[0], a[1] - b[1]); };
+    const near = k => { this.zoom = Math.min(1.6, Math.max(.55, (this.zoom || 1) * k)); };
+    c.addEventListener('pointerdown', e => { fingers.set(e.pointerId, [e.clientX, e.clientY]); if (fingers.size === 2) { pinch = { d: apart(), zoom: this.zoom || 1 }; from = null; moved = 99; return; } from = [e.clientX, e.clientY]; moved = 0; c.setPointerCapture(e.pointerId); });
     c.addEventListener('pointermove', e => {
-      if (!from) { this.over?.(this.hit(e.clientX, e.clientY)); return; }
+      if (fingers.has(e.pointerId)) fingers.set(e.pointerId, [e.clientX, e.clientY]);
+      if (pinch && fingers.size === 2) { const d = apart(); this.zoom = Math.min(1.6, Math.max(.55, pinch.zoom * pinch.d / Math.max(1, d))); if (this.zoom >= 1.6 && d < pinch.d * .55 && this.aim) { pinch = null; this.back?.(); } return; }
+      if (!from) { if (!fingers.size) this.over?.(this.hit(e.clientX, e.clientY)); return; }
       const dx = e.clientX - from[0], dy = e.clientY - from[1]; from = [e.clientX, e.clientY]; moved += Math.abs(dx) + Math.abs(dy);
       this.hand.vt = -dx * .006; this.hand.vl = dy * .004; this.hand.turn += this.hand.vt; this.hand.tilt += this.hand.vl; this.calm = 0;
     });
     const end = e => { if (from && moved < 8) this.touched?.(this.hit(e.clientX, e.clientY)); from = null; };
-    c.addEventListener('pointerup', end); c.addEventListener('pointercancel', () => { from = null; });
-    c.addEventListener('wheel', e => { e.preventDefault(); this.zoom = Math.min(1.6, Math.max(.55, (this.zoom || 1) * Math.exp(e.deltaY * .0012))); }, { passive: false });
+    const lift = e => { fingers.delete(e.pointerId); if (fingers.size < 2) pinch = null; };
+    c.addEventListener('pointerup', e => { lift(e); end(e); }); c.addEventListener('pointercancel', e => { lift(e); from = null; });
+    c.addEventListener('wheel', e => { e.preventDefault(); near(Math.exp(e.deltaY * (e.ctrlKey ? .01 : .0012))); }, { passive: false });  // ctrl: the pinch of a touchpad
     c.addEventListener('dblclick', () => { this.zoom = 1; this.hand.turn = this.hand.tilt = 0; });
   }
 

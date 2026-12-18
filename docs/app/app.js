@@ -145,7 +145,7 @@ function partPage(id) {
       : kind === 'memory' ? [[_('used'), size(m.used)], [_('free'), size(m.total - m.used)], [_('total'), size(m.total)], [_('cached'), size(m.cached)], [_('swap'), m.swap && `${size(m.swap_used)} / ${size(m.swap, 0)}`]]
       : kind === 'battery' ? [[_('power'), b.watts != null && `${num(b.watts, 1)} W`], [_(b.state === 'discharging' ? 'time_to_empty' : 'time_to_full'), hours], [_('health'), b.health && `${num(b.health)}%`], [_('cycles'), b.cycles && num(b.cycles)], [_('capacity'), b.capacity && `${num(b.capacity, 1)} Wh`], [_('when_new'), b.design && `${num(b.design, 1)} Wh`], [_('charge_limit'), b.limit && b.limit < 100 && `${b.limit}%`]]
       : kind === 'gpu' ? [[_('video_memory'), g.memory && g.memory_used != null && `${size(g.memory_used)} / ${size(g.memory, 0)}`], [_('clock'), g.clock && `${num(g.clock, 2)} GHz`], [_('power'), g.watts && `${num(g.watts)} W${g.limit ? ` / ${num(g.limit)} W` : ''}`], [_('driver'), g.driver], [_('state'), _(g.state)], ['', '']]
-      : kind === 'disk' ? [[_('reading'), `${size(d.read)}/s`], [_('writing'), `${size(d.write)}/s`], [_('used'), d.room && `${size(d.used)} / ${size(d.room)}`], [_('capacity'), disk(d.size)], [_('kind'), { nvme: 'NVMe', hdd: 'HDD', ssd: 'SSD', usb: 'USB', flash: 'Flash' }[d.kind]]]
+      : kind === 'disk' ? [...(h => h ? [[_('disk_worn'), h.worn != null && `${h.worn}%`], [_('disk_hours'), h.hours && num(h.hours)], [_('disk_state'), _(h.healthy ? 'disk_ok' : 'disk_warning')]] : [])(hello.disk_health?.[d.name]), [_('reading'), `${size(d.read)}/s`], [_('writing'), `${size(d.write)}/s`], [_('used'), d.room && `${size(d.used)} / ${size(d.room)}`], [_('capacity'), disk(d.size)], [_('kind'), { nvme: 'NVMe', hdd: 'HDD', ssd: 'SSD', usb: 'USB', flash: 'Flash' }[d.kind]]]
       : kind === 'fans' ? now.fans.map((f, i) => [fanName(f[0], i), `${num(f[1])} rpm`])
       : [[_('received'), `${size(w.received)}/s`], [_('sent'), `${size(w.sent)}/s`], [_('total_received'), size(w.total_down)], [_('total_sent'), size(w.total_up)], [_('link'), w.speed && `${num(w.speed)} Mb/s`]]);
   } };
@@ -186,22 +186,103 @@ const toggle = (on, act) => { const b = el('button', { className: 'sw', role: 's
 const choice = (options, value, act, words = v => v) => { const row = el('div', { className: 'keys', role: 'radiogroup' }, ...options.map(o => el('button', { className: 'key', role: 'radio', ariaChecked: String(o === value), textContent: words(o), onclick: e => { [...row.children].forEach(c => c.ariaChecked = String(c === e.currentTarget)); act(o); } }))); return row; };
 const block = (title, aside, ...more) => el('section', { className: 'ctl' }, el('header', {}, el('h3', { textContent: title }), aside), ...more);
 
+// ───── ASUS: settings, fan curves and lights. The same safety rules as hardware/asus.py, so a bad curve never leaves. ─────
+const curveWrong = p => { const t = p.map(x => x[0]), s = p.map(x => x[1]); if (t.some((v, i) => v < 20 || v > 110 || i && v <= t[i - 1])) return 'curve_temps'; if (s.some((v, i) => v < 0 || v > 100 || i && v < s[i - 1])) return 'curve_speeds'; return p.some(([a, b]) => a >= 75 && b < 40) || s[7] < 60 ? 'curve_too_slow' : null; };
+function curveEditor(start, changed) {
+  const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg'), X = t => 34 + (t - 20) * 276 / 90, Y = s => 166 - s * 1.5, pts = start.map(p => [...p]);
+  svg.setAttribute('viewBox', '0 0 320 190'); svg.setAttribute('class', 'curve'); svg.setAttribute('role', 'img');
+  const make = (tag, at) => { const e = document.createElementNS(NS, tag); for (const k in at) e.setAttribute(k, at[k]); svg.append(e); return e; };
+  for (const s of [0, 25, 50, 75, 100]) { make('line', { x1: 34, x2: 310, y1: Y(s), y2: Y(s), class: 'grid' }); make('text', { x: 28, y: Y(s) + 4, 'text-anchor': 'end' }).textContent = s + '%'; }
+  for (const t of [30, 50, 70, 90, 110]) make('text', { x: X(t), y: 184, 'text-anchor': 'middle' }).textContent = t + '°';
+  const area = make('path', { class: 'area' }), line = make('polyline', { class: 'line' }), dots = pts.map((_p, i) => make('circle', { r: 9, class: 'dot', tabindex: 0, 'aria-label': `${i + 1}` }));
+  const draw = () => { const xy = pts.map(([t, s]) => `${X(t)},${Y(s)}`); line.setAttribute('points', xy.join(' ')); area.setAttribute('d', `M${X(pts[0][0])},166L${xy.join('L')}L${X(pts[7][0])},166Z`); dots.forEach((d, i) => { d.setAttribute('cx', X(pts[i][0])); d.setAttribute('cy', Y(pts[i][1])); d.setAttribute('aria-valuetext', `${pts[i][0]}° ${pts[i][1]}%`); }); changed(pts); };
+  dots.forEach((d, i) => d.addEventListener('pointerdown', e => { d.setPointerCapture(e.pointerId); const move = m => { const b = svg.getBoundingClientRect(), x = (m.clientX - b.left) * 320 / b.width, y = (m.clientY - b.top) * 190 / b.height;
+    pts[i][0] = Math.round(Math.min(i < 7 ? pts[i + 1][0] - 1 : 110, Math.max(i ? pts[i - 1][0] + 1 : 20, 20 + (x - 34) * 90 / 276))); pts[i][1] = Math.round(Math.min(i < 7 ? pts[i + 1][1] : 100, Math.max(i ? pts[i - 1][1] : 0, (166 - y) / 1.5))); draw(); };
+    d.addEventListener('pointermove', move); d.addEventListener('pointerup', () => d.removeEventListener('pointermove', move), { once: true }); }));
+  draw(); return { svg, points: () => pts.map(p => [...p]) };
+}
+function asusBlocks(c) {
+  const a = c.value, set = value => { c.said = _('waiting'); send({ do: 'control', id: c.id, value }); controls(); }, locked = a.owner === 'none';
+  const out = [block(_('asus_title'), null, el('p', { textContent: _('asus_by_' + a.owner) }), el('p', { textContent: _('asus_untested') }), el('p', { className: 'note', textContent: c.said || '' }))];
+  for (const [name, s] of Object.entries(a.settings).filter(([, s]) => s.changes)) {
+    const two = s.options && s.options.length === 2 && s.options.includes(0) && s.options.includes(1);
+    const tool = two ? toggle(s.value === 1, on => set({ what: 'setting', name, value: on ? 1 : 0 })) : null;
+    out.push(block(_('a_' + name), tool, !two && choice(s.options || [], s.value, v => set({ what: 'setting', name, value: v }), v => _('mode_n', v)), el('p', { textContent: _('a_' + name + '_note') })));
+    if (locked && tool) tool.disabled = true;
+  }
+  for (const [fan, f] of Object.entries(a.fans)) {
+    const said = el('p', { className: 'note' }), apply = el('button', { className: 'key main', textContent: _('fan_apply'), disabled: locked, onclick: () => set({ what: 'curve', fan, points: editor.points() }) });
+    const editor = curveEditor(f.points, p => { const wrong = curveWrong(p); said.textContent = wrong ? _(wrong) : ''; apply.disabled = locked || !!wrong; });
+    out.push(block(_('fan_' + fan), el('small', { className: 'tag', textContent: _(f.own ? 'fan_own' : 'fan_factory') }), editor.svg, el('div', { className: 'keys' }, apply, el('button', { className: 'key', textContent: _('fan_back'), disabled: locked || !f.own, onclick: () => set({ what: 'factory', fan }) })), said, fan === Object.keys(a.fans)[0] && el('p', { textContent: _('fan_note') })));
+  }
+  for (const l of a.lights) {
+    const [effect, color, speed] = a.chosen[l.product] || ['static', 'ff8a1e', 'medium'], now = { effect, color, speed };
+    const go = more => { Object.assign(now, more); set({ what: 'light', device: l.device, ...now }); };
+    const swatches = ['ff2d2d', 'ff8a1e', 'ffd23f', '3ddc84', '2ec5ff', '5b5bff', 'c04bff', 'ffffff'].map(h => el('button', { className: 'swatch', style: `--c:#${h}`, ariaLabel: '#' + h, ariaPressed: String(h === now.color), disabled: locked, onclick: () => go({ color: h }) }));
+    const pick = el('input', { type: 'color', value: '#' + now.color, ariaLabel: _('light_color'), disabled: locked, onchange: e => go({ color: e.target.value.slice(1) }) });
+    out.push(block(_('light_' + l.part), null, choice(['static', 'breathe', 'cycle', 'pulse'], now.effect, v => go({ effect: v }), v => _('e_' + v)), el('div', { className: 'keys' }, ...swatches, pick),
+      now.effect !== 'static' && choice(['slow', 'medium', 'fast'], now.speed, v => go({ speed: v }), _), l.part === 'keyboard' && el('p', { textContent: _('light_note') })));
+  }
+  const shown = Object.entries(a.settings).filter(([, s]) => !s.changes);
+  if (shown.length) out.push(block(_('asus_more'), null, (d => (d.fill(shown.map(([name, s]) => [_('a_' + name), s.options && s.options.length === 2 ? _(s.value ? 'yes' : 'no') : String(s.value)])), d))(facts()), el('p', { textContent: _('asus_more_note') })));
+  return out;
+}
+
+// ───── automations: the profile follows the charger and the games (rules.py) ─────
+function automations(options) {
+  const keep = values => { config = { ...config, ...values }; send({ do: 'config', values }); }, pick = key => choice(['', ...options], config[key] || '', v => keep({ [key]: v }), v => v ? _(v) : _('auto_none'));
+  const row = (key, title) => el('div', { className: 'rule' }, el('b', { textContent: _(title) }), pick(key));
+  return block(_('automations'), null, el('p', { textContent: _('automations_note') }), row('auto_ac', 'auto_ac'), row('auto_battery', 'auto_battery'), row('auto_game', 'auto_game'),
+    el('div', { className: 'rule line' }, el('b', { textContent: _('auto_notify') }), toggle(config.auto_notify, on => keep({ auto_notify: on }))),
+    hello.panel?.length > 1 && el('div', { className: 'rule line' }, el('b', { textContent: _('auto_refresh', Math.min(...hello.panel.filter(r => r >= 60)), Math.max(...hello.panel)) }), toggle(config.auto_refresh, on => keep({ auto_refresh: on }))),
+    el('div', { className: 'rule line' }, el('b', { textContent: _('auto_background') }), toggle(config.auto_background, on => keep({ auto_background: on }))), el('p', { className: 'note', textContent: _('auto_games_note') }));
+}
+
 function controls() {
-  const made = hello.controls.map(c => {
+  const made = hello.controls.flatMap(c => {
+    if (c.kind === 'asus') return asusBlocks(c);
     const set = value => send({ do: 'control', id: c.id, value }), said = el('p', { className: 'note', textContent: c.said || '' });
-    if (c.kind === 'choice') return block(_('profile'), null, choice(c.options, c.value, set, _), el('p', { textContent: _(c.value + '_note') }), said);
+    if (c.kind === 'choice') return [block(_('profile'), null, choice(c.options, c.value, set, _), el('p', { textContent: _(c.value + '_note') }), said), automations(c.options)];
+    if (c.kind === 'care') return careBlock(c, set, said);
     if (c.kind === 'switch') return block(_('charge_limit'), toggle(c.value, set), el('p', { textContent: c.limit ? _('charge_note', c.limit) : _('charge_note_plain') }), said);
     const out = el('output'), range = el('input', { type: 'range', min: 0, max: c.top, value: c.value, ariaLabel: _(c.id + '_light'), oninput: () => { show(); clearTimeout(range.wait); range.wait = setTimeout(() => set(+range.value), 110); } }), show = () => { out.textContent = `${num(100 * range.value / c.top)}%`; range.style.setProperty('--v', range.value / c.top); };
     show(); return block(_(c.id + '_light'), out, range, said);
   });
-  const more = [!made.length && _('controls_none'), hello.machine.maker === 'ASUS' ? _('controls_asus') : hello.machine.virtual && _('controls_virtual'), _('controls_next')].filter(Boolean);
+  const more = [!made.length && _('controls_none'), hello.machine.maker === 'ASUS' && !hello.controls.some(c => c.kind === 'asus') ? _('controls_asus') : hello.machine.virtual && _('controls_virtual'), _('controls_next')].filter(Boolean);
   panel.replaceChildren(el('h2', { textContent: _('controls') }), ...made, block(_('controls_more'), null, ...more.map(t => el('p', { textContent: t, style: 'margin-bottom:8px' }))));
   return {};
 }
 
+// ───── the battery, the way the kernel offers it for every maker (hardware/firmware.py) ─────
+function careBlock(c, set, said) {
+  const v = c.value, go = (what, value) => { c.said = _('waiting'); set({ what, value }); }, near = (list, now) => [...new Set([...list, now].filter(x => x != null))].sort((a, b) => a - b);
+  return block(_('battery_care'), null,
+    v.types && el('div', { className: 'rule' }, el('b', { textContent: _('charge_how') }), choice(v.types.options, v.types.value, x => go('charge_type', x), x => _('ct_' + x)), el('p', { className: 'note', textContent: _('ct_' + v.types.value + '_note') })),
+    v.end != null && el('div', { className: 'rule' }, el('b', { textContent: _('charge_level') }), choice(near([60, 70, 80, 90, 100], v.end), v.end, x => go('charge', x), x => `${x}%`)),
+    v.start != null && el('div', { className: 'rule' }, el('b', { textContent: _('charge_start') }), choice(near([40, 50, 60, 70, 75, 85, 95], v.start).filter(x => x <= v.end - 5), v.start, x => go('charge_start', x), x => `${x}%`)),
+    v.behaviour && el('div', { className: 'rule line' }, el('b', { textContent: _('charge_hold') }), toggle(v.behaviour.value !== 'auto', on => go('charge_behaviour', on ? (v.behaviour.options.includes('inhibit-charge') ? 'inhibit-charge' : 'inhibit-charge-awake') : 'auto'))),
+    el('p', { textContent: _('charge_level_note') }), said);
+}
+// ───── the computer page: settings of the firmware and its updates ─────
+function firmwareBlocks() {
+  const out = [];
+  if (hello.firmware) {
+    const rows = hello.firmware.devices.map(d => [d.name, d.update ? _('fw_update', d.version, d.update) : d.version]);
+    out.push(block(_('fw_title'), hello.firmware.security && el('small', { className: 'tag', textContent: hello.firmware.security }), (d => (d.fill(rows), d))(facts()), el('p', { textContent: _('fw_note') })));
+  }
+  for (const f of hello.bios || []) {
+    const rows = f.items.map(i => [i.label, i.value == null ? _('bios_locked') : i.kind === 'enumeration' || i.options.length ? i.value : i.low != null ? `${i.value} (${i.low}–${i.high})` : i.value]);
+    out.push(block(_('bios_title', f.driver), f.reboot && el('small', { className: 'tag', textContent: _('bios_reboot') }), (d => (d.fill(rows), d))(facts()), el('p', { textContent: _('bios_note') })));
+  }
+  if (hello.peripherals?.length) out.push(block(_('devices_title'), null, (d => (d.fill(hello.peripherals.map(p => [`${_(p.kind)}`, `${p.name}  ${p.level != null ? p.level + '%' : ''}`])), d))(facts()), el('p', { textContent: _('devices_note') })));
+  const days = Object.entries(hello.battery_days || {});
+  if (days.length > 1) { const [first, last] = [days[0], days[days.length - 1]]; out.push(block(_('battery_history'), null, el('p', { textContent: _('battery_history_text', first[0].split('-').reverse().join('/'), num(first[1][0], 1), num(last[1][0], 1), days.length) }))); }
+  return out;
+}
+
 function computer() {
   const dl = facts(), copy = el('button', { className: 'key', textContent: _('copy'), onclick: () => { send({ do: 'copy', text: [hello.machine.name, ...hello.facts.map(f => f.join(': '))].join('\n') }); toast(_('copied')); } });
-  panel.replaceChildren(el('h2', { textContent: hello.machine.name || _('computer') }, el('div', { className: 'turn' })), dl, el('div', { className: 'tools', style: 'margin-top:24px' }, copy));
+  panel.replaceChildren(el('h2', { textContent: hello.machine.name || _('computer') }, el('div', { className: 'turn' })), dl, el('div', { className: 'tools', style: 'margin-top:24px' }, copy), ...firmwareBlocks());
   dl.style.gridTemplateColumns = 'repeat(auto-fill,minmax(230px,1fr))'; dl.fill(hello.facts); dl.querySelectorAll('dd').forEach(d => { d.style.whiteSpace = 'normal'; });
   return {};
 }
@@ -221,9 +302,17 @@ const ICONS = { machine: '<rect x="6" y="6" width="12" height="12" rx="2"/><path
 function go(where, id = null) {
   if (where === view && id === part) { if (where === 'machine') scene.focus(null); return; }
   refresh?.leave?.(); refresh = null; view = where; part = id; body.dataset.view = where; panel.scrollTop = 0;
+  back.hidden = where === 'machine'; back.lastChild.textContent = _('overview');
   if (where === 'part') { scene.focus(id); refresh = partPage(id); } else if (where === 'machine') { scene.focus(null); } else { scene.focus(null, where); refresh = PAGES[where](); }
   refresh?.now?.(); light(); if (where !== 'machine') { panel.focus({ preventScroll: true }); send({ do: 'page', page: where }); }
 }
+// back to the whole machine: the button, Esc, the back button of a mouse, Alt+Left, and a pinch that closes past the end
+const back = $('#back');
+back.addEventListener('click', () => go('machine'));
+scene.back = () => go('machine');
+addEventListener('mouseup', e => { if (e.button === 3) go('machine'); });
+for (const kind of ['touchmove', 'gesturestart', 'gesturechange']) addEventListener(kind, e => { if (kind !== 'touchmove' || e.touches.length > 1) e.preventDefault(); }, { passive: false });  // a pinch never zooms the page: only the 3D
+addEventListener('wheel', e => { if (e.ctrlKey) e.preventDefault(); }, { passive: false });
 function light() { const b = $(`#dock button[data-page=${view === 'part' ? 'machine' : view}]`), i = $('#dock>i'); if (!b) return; document.querySelectorAll('#dock button').forEach(o => o.toggleAttribute('aria-current', o === b)); requestAnimationFrame(() => { i.style.width = b.offsetWidth + 'px'; i.style.transform = `translateX(${b.offsetLeft}px)`; }); }
 let gone; const toast = words => { const t = $('#toast'); t.textContent = words; t.classList.add('on'); clearTimeout(gone); gone = setTimeout(() => t.classList.remove('on'), 2600); };
 
@@ -255,8 +344,9 @@ function receive(message) {
     if (same !== built) { built = same; scene.build(form(), info); resized = true; }
     scene.feed(now); scene.history(history.cpu); tagAll(); refresh?.now?.();
   }
-  if (message.control) { const c = hello.controls.find(c => c.id === message.control.id); if (c) { const changed = c.value !== message.control.value; Object.assign(c, { value: message.control.value, said: message.control.worked === false ? _('did_not_take') : message.control.note ? _('holding_back', message.control.note) : '' }); if (message.control.worked === false) toast(_('did_not_take')); modes(); if (view === 'controls' && (changed || c.said) && c.kind !== 'range') refresh = controls(); } }
+  if (message.control) { const c = hello.controls.find(c => c.id === message.control.id); if (c) { const changed = c.value !== message.control.value; Object.assign(c, { value: message.control.value, said: c.kind === 'asus' && message.control.worked ? _('asus_done') : message.control.worked === false ? _('did_not_take') : message.control.note ? _('holding_back', message.control.note) : '' }); if (message.control.worked === false) toast(_('did_not_take')); modes(); if (view === 'controls' && (changed || c.said || c.kind === 'asus') && c.kind !== 'range') refresh = controls(); } }
   if (message.config) config = message.config;
+  if ('firmware' in message && hello) { hello.firmware = message.firmware; if (view === 'computer') refresh = computer(); }
   if (message.update && view === 'settings') refresh?.update?.(message.update);
   if (message.stopped) toast(_(message.stopped.worked ? 'asked_to_end' : 'could_not_end', message.stopped.name));
 }
@@ -278,7 +368,7 @@ function frame(time) {
   scene.frame(dt); glideAll(dt); connect(); if (view !== 'machine') refresh?.frame?.(); if (still < 60) { tint(); still++; }
 }
 addEventListener('resize', () => { resized = true; });
-addEventListener('keydown', e => { if (e.key === 'Escape') go('machine'); if (e.ctrlKey && e.key >= '1' && e.key <= '6') { e.preventDefault(); go(Object.keys(PAGES)[e.key - 1]); } if (view === 'part' && /^Arrow(Left|Right)$/.test(e.key)) { const all = order(); go('part', all[(all.indexOf(part) + (e.key === 'ArrowRight' ? 1 : -1) + all.length) % all.length]); } });
+addEventListener('keydown', e => { if (e.key === 'Escape' || e.altKey && e.key === 'ArrowLeft') go('machine'); if (e.ctrlKey && e.key >= '1' && e.key <= '6') { e.preventDefault(); go(Object.keys(PAGES)[e.key - 1]); } if (view === 'part' && /^Arrow(Left|Right)$/.test(e.key)) { const all = order(); go('part', all[(all.indexOf(part) + (e.key === 'ArrowRight' ? 1 : -1) + all.length) % all.length]); } });
 scene.touched = id => id ? go('part', id) : view !== 'machine' && go('machine');
 scene.over = id => { $('#scene').classList.toggle('over', !!id); for (const [k, t] of tags) t.node.classList.toggle('lit', k === id); };
 
