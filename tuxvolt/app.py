@@ -161,7 +161,7 @@ class App(Gtk.Application):
         self._ready = True
         cpu, machine = self.sampler.cpu, self.sampler.machine
         self.tell(hello={"version": __version__, "language": i18n.language(), "texts": i18n.texts(), "config": self._page_config(), "controls": [self._control(one) for one in self.controls], "system": machine.system(), "facts": facts(self.sampler, self.window.get_display()),
-                         "machine": {"name": machine.name, "maker": machine.maker, "kind": machine.kind, "virtual": machine.virtual}, "cpu": {"name": cpu.name, "full": cpu.full_name, "cores": cpu.cores, "threads": cpu.threads, "efficient": sorted(cpu.efficient), "top": cpu.top_clock},
+                         "machine": {"name": machine.name, "maker": machine.maker, "kind": machine.kind, "virtual": machine.virtual, "product": machine.product}, "cpu": {"name": cpu.name, "full": cpu.full_name, "cores": cpu.cores, "threads": cpu.threads, "efficient": sorted(cpu.efficient), "top": cpu.top_clock},
                          "bios": _safe(lambda: firmware.attributes(self.sampler.files), []), "firmware": self._firmware, "battery_days": self.history.days, "peripherals": _safe(peripherals.read, []), "disk_health": _safe(health.disks, {}), "panel": _safe(lambda: display.Panel().rates, [])})
         if self.sampler.now:
             self._heard(self.sampler.now)

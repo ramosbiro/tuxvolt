@@ -432,7 +432,7 @@ function receive(message) {
     now = message.now; beat = performance.now();
     remember('cpu', now.cpu.load); remember('memory', now.memory.load); remember('battery', now.battery?.watts); now.fans.forEach((f, n) => remember('fan.' + n, f[1])); now.graphics.forEach(g => remember('gpu.' + g.card, g.load ?? 0)); now.disks.forEach(d => remember('disk.' + d.name, d.load)); now.network.forEach(n => { remember(`net.${n.name}.received`, n.received); remember(`net.${n.name}.sent`, n.sent); });
     const info = { threads: hello.cpu.threads, efficient: hello.cpu.efficient, graphics: now.graphics.map(g => g.card), disks: now.disks.map(d => d.name), battery: !!now.battery, net: now.network[0]?.name, fans: now.fans.length }, same = JSON.stringify(info);
-    if (same !== built) { built = same; scene.build(form(), info); resized = true; }
+    if (same !== built) { built = same; scene.build(form(), { ...info, product: (config.form || 'auto') === 'auto' ? hello.machine.product : null }); resized = true; }
     scene.feed(now); scene.history(history.cpu); tagAll(); refresh?.now?.();
   }
   if (message.control) { const c = hello.controls.find(c => c.id === message.control.id); if (c) { const changed = c.value !== message.control.value; Object.assign(c, { value: message.control.value, said: ['asus', 'hhd', 'powerstation'].includes(c.kind) && message.control.worked ? _('asus_done') : message.control.worked === false ? _('did_not_take') : message.control.note ? _('holding_back', message.control.note) : '' }); if (message.control.worked === false) toast(_('did_not_take')); modes(); if (['performance', 'fans', 'battery', 'lights'].includes(view) && (changed || c.said || ['asus', 'hhd', 'powerstation'].includes(c.kind)) && c.kind !== 'range') rerender(); } }

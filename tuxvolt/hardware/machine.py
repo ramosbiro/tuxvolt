@@ -10,6 +10,8 @@ SMALL = re.compile(r"\bnuc\d*|\bbrix\b|deskmini|beelink|minisforum|gmktec|geekom
 MAKERS = {"asustek computer inc.": "ASUS", "asus": "ASUS", "lenovo": "Lenovo", "dell inc.": "Dell", "alienware": "Alienware", "hp": "HP", "hewlett-packard": "HP", "micro-star international co., ltd.": "MSI", "msi": "MSI",
           "gigabyte technology co., ltd.": "Gigabyte", "gigabyte": "Gigabyte", "acer": "Acer", "razer": "Razer", "samsung electronics co., ltd.": "Samsung", "framework": "Framework", "valve": "Valve", "asrock": "ASRock",
           "microsoft corporation": "Microsoft", "apple inc.": "Apple", "system76": "System76", "tuxedo": "TUXEDO", "huawei": "Huawei", "lg electronics": "LG", "positivo": "Positivo", "qemu": "QEMU", "raspberry pi foundation": "Raspberry Pi"}
+# Machines the 3D draws as they really are (web/scene.js PRODUCTS): what identifies each one in the board
+PRODUCTS = {"legion-go": ("Lenovo", r"\b83E1\b|Legion Go 8APU1"), "flow-z13-2022": ("ASUS", r"\bGZ301Z")}
 
 
 class Machine:
@@ -36,6 +38,7 @@ class Machine:
             self.model, self.series = "", ""  # it would be the name of a chipset of 1996
         words = f"{product} {family} {version}".lower()
         self.kind = self._kind(chassis, words, f"{vendor} {self.model}")
+        self.product = next((key for key, (maker, match) in PRODUCTS.items() if self.maker == maker and re.search(match, f"{dmi['product_name']} {version} {family}", re.I)), None)
 
     def _kind(self, chassis, words, name):
         """The shape of the computer. The type of chassis says it, but boards of home-made computers may say anything: a
