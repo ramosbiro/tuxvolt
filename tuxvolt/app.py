@@ -173,7 +173,7 @@ class App(Gtk.Application):
         return False
 
     def _page_config(self):
-        return {name: self.config[name] for name in ("palette", "form", "fahrenheit", "every", "motion", "updates", "auto_ac", "auto_battery", "auto_game", "auto_notify", "auto_background", "auto_refresh")}
+        return {name: self.config[name] for name in ("palette", "form", "fahrenheit", "every", "motion", "updates", "auto_ac", "auto_battery", "auto_game", "auto_notify", "auto_background", "auto_refresh", "accent")}
 
     @staticmethod
     def _control(one):

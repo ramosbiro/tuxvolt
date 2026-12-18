@@ -1,12 +1,13 @@
 """User settings, one small JSON file in ~/.config/tuxvolt."""
 import json
 import os
+import re
 
 from gi.repository import GLib
 
 from .hardware import asus
 
-DEFAULTS = {"palette": "auto", "form": "auto", "fahrenheit": False, "every": 1.0, "motion": True, "size": [1180, 760], "updates": True, "asus_lights": {}, "auto_ac": "", "auto_battery": "", "auto_game": "", "auto_notify": True, "auto_background": False, "auto_refresh": False, "update_checked": 0, "version": ""}
+DEFAULTS = {"palette": "auto", "form": "auto", "fahrenheit": False, "every": 1.0, "motion": True, "size": [1180, 760], "updates": True, "asus_lights": {}, "auto_ac": "", "auto_battery": "", "auto_game": "", "auto_notify": True, "auto_background": False, "auto_refresh": False, "accent": "auto", "update_checked": 0, "version": ""}
 
 PALETTES = ("auto", "ironbow", "arctic", "lava", "phosphor", "ultraviolet", "whitehot")
 FORMS = ("auto", "tablet", "laptop", "desktop", "tower", "mini", "allinone", "handheld")
@@ -48,6 +49,8 @@ class Config(dict):
         for key in ("auto_ac", "auto_battery", "auto_game"):
             if self[key] not in ("", "power-saver", "balanced", "performance"):
                 self[key] = ""
+        if self["accent"] != "auto" and not re.fullmatch(r"#[0-9a-f]{6}", self["accent"]):
+            self["accent"] = "auto"
         self["asus_lights"] = {k: v for k, v in self["asus_lights"].items() if isinstance(v, list) and len(v) == 3 and all(isinstance(x, str) for x in v) and asus.check_light(*v)}
         if len(self["size"]) != 2 or not all(type(one) is int and 300 <= one <= 10000 for one in self["size"]):
             self["size"] = list(DEFAULTS["size"])

@@ -55,7 +55,7 @@ function tell(id) {
 function place() {
   const { left, right } = wanted(), ids = [...left, ...right];
   for (const [id, t] of tags) if (!ids.includes(id)) { t.node.remove(); t.line.remove(); t.dot.remove(); tags.delete(id); }
-  const tall = innerHeight, narrow = innerWidth <= 760 || innerWidth / tall <= 1, edge = Math.max(18, Math.min(44, innerWidth * .03));
+  const tall = innerHeight, side = $('#dock').offsetWidth || 0, narrow = innerWidth <= 760 || innerWidth / tall <= 1, edge = Math.max(18, Math.min(44, innerWidth * .03)), start = edge + side;  // the side bar holds the left
   [left, right].forEach((side, r) => side.forEach((id, n) => {
     let t = tags.get(id);
     if (!t) {
@@ -65,8 +65,8 @@ function place() {
     }
     t.right = !!r; t.node.classList.toggle('right', !!r);
     const s = t.node.style;
-    if (narrow) { s.left = `${edge + n * (innerWidth - 2 * edge) / 3}px`; s.right = 'auto'; s.top = r ? 'auto' : '96px'; s.bottom = r ? '172px' : 'auto'; }
-    else { const top = tall * .17 + 24, room = tall - top - 178; s.top = `${top + (side.length > 1 ? n * room / (side.length - 1) * .86 : 0)}px`; s.bottom = 'auto'; s[r ? 'right' : 'left'] = `${edge}px`; s[r ? 'left' : 'right'] = 'auto'; }
+    if (narrow) { s.left = `${start + n * (innerWidth - start - edge) / 3}px`; s.right = 'auto'; s.top = r ? 'auto' : '96px'; s.bottom = r ? '172px' : 'auto'; }
+    else { const top = tall * .17 + 24, room = tall - top - 178; s.top = `${top + (side.length > 1 ? n * room / (side.length - 1) * .86 : 0)}px`; s.bottom = 'auto'; s[r ? 'right' : 'left'] = `${r ? edge : start}px`; s[r ? 'left' : 'right'] = 'auto'; }
   }));
 }
 function tagAll() {
@@ -201,21 +201,24 @@ function curveEditor(start, changed) {
     d.addEventListener('pointermove', move); d.addEventListener('pointerup', () => d.removeEventListener('pointermove', move), { once: true }); }));
   draw(); return { svg, points: () => pts.map(p => [...p]) };
 }
-function asusBlocks(c) {
-  const a = c.value, set = value => { c.said = _('waiting'); send({ do: 'control', id: c.id, value }); controls(); }, locked = a.owner === 'none';
+const SCREEN = ['panel_overdrive', 'screen_auto_brightness', 'mini_led_mode'];
+function asusBlocks(c, which) {
+  const a = c.value, set = value => { c.said = _('waiting'); send({ do: 'control', id: c.id, value }); rerender(); }, locked = a.owner === 'none';
+  const mine = which === 'fans' ? Object.keys(a.fans).length : which === 'lights' ? a.lights.length + Object.keys(a.settings).filter(n => SCREEN.includes(n)).length : Object.keys(a.settings).filter(n => !SCREEN.includes(n)).length;
+  if (!mine) return [];
   const out = [block(_('asus_title'), null, el('p', { textContent: _('asus_by_' + a.owner) }), el('p', { textContent: _('asus_untested') }), el('p', { className: 'note', textContent: c.said || '' }))];
-  for (const [name, s] of Object.entries(a.settings).filter(([, s]) => s.changes)) {
+  for (const [name, s] of Object.entries(a.settings).filter(([n, s]) => s.changes && (which === 'lights') === SCREEN.includes(n) && which !== 'fans')) {
     const two = s.options && s.options.length === 2 && s.options.includes(0) && s.options.includes(1);
     const tool = two ? toggle(s.value === 1, on => set({ what: 'setting', name, value: on ? 1 : 0 })) : null;
     out.push(block(_('a_' + name), tool, !two && choice(s.options || [], s.value, v => set({ what: 'setting', name, value: v }), v => _('mode_n', v)), el('p', { textContent: _('a_' + name + '_note') })));
     if (locked && tool) tool.disabled = true;
   }
-  for (const [fan, f] of Object.entries(a.fans)) {
+  for (const [fan, f] of which === 'fans' ? Object.entries(a.fans) : []) {
     const said = el('p', { className: 'note' }), apply = el('button', { className: 'key main', textContent: _('fan_apply'), disabled: locked, onclick: () => set({ what: 'curve', fan, points: editor.points() }) });
     const editor = curveEditor(f.points, p => { const wrong = curveWrong(p); said.textContent = wrong ? _(wrong) : ''; apply.disabled = locked || !!wrong; });
     out.push(block(_('fan_' + fan), el('small', { className: 'tag', textContent: _(f.own ? 'fan_own' : 'fan_factory') }), editor.svg, el('div', { className: 'keys' }, apply, el('button', { className: 'key', textContent: _('fan_back'), disabled: locked || !f.own, onclick: () => set({ what: 'factory', fan }) })), said, fan === Object.keys(a.fans)[0] && el('p', { textContent: _('fan_note') })));
   }
-  for (const l of a.lights) {
+  for (const l of which === 'lights' ? a.lights : []) {
     const [effect, color, speed] = a.chosen[l.product] || ['static', 'ff8a1e', 'medium'], now = { effect, color, speed };
     const go = more => { Object.assign(now, more); set({ what: 'light', device: l.device, ...now }); };
     const swatches = ['ff2d2d', 'ff8a1e', 'ffd23f', '3ddc84', '2ec5ff', '5b5bff', 'c04bff', 'ffffff'].map(h => el('button', { className: 'swatch', style: `--c:#${h}`, ariaLabel: '#' + h, ariaPressed: String(h === now.color), disabled: locked, onclick: () => go({ color: h }) }));
@@ -223,7 +226,7 @@ function asusBlocks(c) {
     out.push(block(_('light_' + l.part), null, choice(['static', 'breathe', 'cycle', 'pulse'], now.effect, v => go({ effect: v }), v => _('e_' + v)), el('div', { className: 'keys' }, ...swatches, pick),
       now.effect !== 'static' && choice(['slow', 'medium', 'fast'], now.speed, v => go({ speed: v }), _), l.part === 'keyboard' && el('p', { textContent: _('light_note') })));
   }
-  const shown = Object.entries(a.settings).filter(([, s]) => !s.changes);
+  const shown = which === 'performance' ? Object.entries(a.settings).filter(([, s]) => !s.changes) : [];
   if (shown.length) out.push(block(_('asus_more'), null, (d => (d.fill(shown.map(([name, s]) => [_('a_' + name), s.options && s.options.length === 2 ? _(s.value ? 'yes' : 'no') : String(s.value)])), d))(facts()), el('p', { textContent: _('asus_more_note') })));
   return out;
 }
@@ -263,7 +266,7 @@ function hhdBlocks(c) {
       default: return [];
     }
   };
-  for (const [name, tree] of Object.entries(c.value.tree)) out.push(block(_('hhd_title'), el('small', { className: 'tag', textContent: 'Handheld Daemon' }), el('p', { textContent: _('hhd_note') }), el('p', { className: 'note', textContent: c.said || '' }), ...draw(tree, name, c.value.state, 0)));
+  for (const [name, tree] of Object.entries(c.value.tree)) out.push(block(_('power_title'), el('small', { className: 'tag', textContent: 'Handheld Daemon' }), el('p', { textContent: _('hhd_note') }), el('p', { className: 'note', textContent: c.said || '' }), ...draw(tree, name, c.value.state, 0)));
   return out;
 }
 
@@ -273,7 +276,7 @@ function powerBlocks(c) {
   const slider = (what, title, now, low, high, unit) => { const out = el('output'), r = el('input', { type: 'range', min: low, max: high, step: 1, value: now, ariaLabel: title,
     oninput: () => { show(); clearTimeout(r.wait); r.wait = setTimeout(() => set(what, +r.value), 450); } }), show = () => { out.textContent = `${num(+r.value)} ${unit}`; r.style.setProperty('--v', (r.value - low) / ((high - low) || 1)); };
     show(); return el('div', { className: 'rule' }, el('header', { className: 'row' }, el('b', { textContent: title }), out), r); };
-  return [block(_('hhd_title'), el('small', { className: 'tag', textContent: 'PowerStation' }), el('p', { textContent: _('ps_note') }), el('p', { className: 'note', textContent: c.said || '' }),
+  return [block(_('power_title'), el('small', { className: 'tag', textContent: 'PowerStation' }), el('p', { textContent: _('ps_note') }), el('p', { className: 'note', textContent: c.said || '' }),
     v.tdp != null && slider('tdp', _('tdp'), Math.round(v.tdp), Math.round(v.min || 3), Math.round(v.max || 30), 'W'),
     v.max_boost > 0 && slider('boost', _('tdp_boost'), Math.round(v.boost || 0), 0, Math.round(v.max_boost), 'W'),
     v.profile && el('div', { className: 'rule' }, el('b', { textContent: _('ps_profile') }), choice(v.profiles || [], v.profile, x => set('profile', x), x => _({ 'low-power': 'power-saver', 'power-saving': 'power-saver', 'max-performance': 'performance', custom: 'ps_custom' }[x] || x))),
@@ -284,22 +287,59 @@ function powerBlocks(c) {
     v.manual_clock && v.clock_high > v.clock_low && slider('clock', _('gpu_clock'), Math.round(v.clock), Math.round(v.clock_low), Math.round(v.clock_high), 'MHz'))];
 }
 
-function controls() {
-  const made = hello.controls.flatMap(c => {
-    if (c.kind === 'asus') return asusBlocks(c);
-    if (c.kind === 'hhd') return hhdBlocks(c);
-    if (c.kind === 'powerstation') return powerBlocks(c);
+function rangeBlock(c, set, said) {
+  const out = el('output'), range = el('input', { type: 'range', min: 0, max: c.top, value: c.value, ariaLabel: _(c.id + '_light'), oninput: () => { show(); clearTimeout(range.wait); range.wait = setTimeout(() => set(+range.value), 110); } }), show = () => { out.textContent = `${num(100 * range.value / c.top)}%`; range.style.setProperty('--v', range.value / c.top); };
+  show(); return block(_(c.id + '_light'), out, range, said);
+}
+/** The blocks of one page, made from the controls this machine has. */
+function made(page) {
+  return hello.controls.flatMap(c => {
     const set = value => send({ do: 'control', id: c.id, value }), said = el('p', { className: 'note', textContent: c.said || '' });
-    if (c.kind === 'choice') return [block(_('profile'), null, choice(c.options, c.value, set, _), el('p', { textContent: _(c.value + '_note') }), said), automations(c.options)];
-    if (c.kind === 'care') return careBlock(c, set, said);
-    if (c.kind === 'switch') return block(_('charge_limit'), toggle(c.value, set), el('p', { textContent: c.limit ? _('charge_note', c.limit) : _('charge_note_plain') }), said);
-    const out = el('output'), range = el('input', { type: 'range', min: 0, max: c.top, value: c.value, ariaLabel: _(c.id + '_light'), oninput: () => { show(); clearTimeout(range.wait); range.wait = setTimeout(() => set(+range.value), 110); } }), show = () => { out.textContent = `${num(100 * range.value / c.top)}%`; range.style.setProperty('--v', range.value / c.top); };
-    show(); return block(_(c.id + '_light'), out, range, said);
+    if (c.kind === 'asus') return asusBlocks(c, page);
+    if (page === 'performance') {
+      if (c.kind === 'choice') return [block(_('profile'), null, choice(c.options, c.value, set, _), el('p', { textContent: _(c.value + '_note') }), said)];
+      if (c.kind === 'powerstation') return powerBlocks(c);
+      if (c.kind === 'hhd') return hhdBlocks(c);
+    }
+    if (page === 'battery') {
+      if (c.kind === 'switch') return [block(_('charge_limit'), toggle(c.value, set), el('p', { textContent: c.limit ? _('charge_note', c.limit) : _('charge_note_plain') }), said)];
+      if (c.kind === 'care') return [careBlock(c, set, said)];
+    }
+    if (page === 'lights' && c.kind === 'range') return [rangeBlock(c, set, said)];
+    return [];
   });
-  const more = [!made.length && _('controls_none'), hello.machine.maker === 'ASUS' && !hello.controls.some(c => c.kind === 'asus') ? _('controls_asus') : hello.machine.virtual && _('controls_virtual'), _('controls_next')].filter(Boolean);
-  panel.replaceChildren(el('h2', { textContent: _('controls') }), ...made, block(_('controls_more'), null, ...more.map(t => el('p', { textContent: t, style: 'margin-bottom:8px' }))));
+}
+function page(name, blocks, extra = []) {
+  panel.replaceChildren(el('h2', { textContent: _(name) }), ...blocks.filter(Boolean), ...extra.filter(Boolean));
   return {};
 }
+function performancePage() {
+  const profile = hello.controls.find(c => c.kind === 'choice');
+  return page('performance', made('performance'), [profile && automations(profile.options)]);
+}
+function fansPage() {
+  const list = facts(); list.fill(now.fans.map((f, i) => [fanName(f[0], i), `${num(f[1])} rpm`]));
+  const curves = made('fans');
+  return page('fans', curves, [block(_('fans_now'), null, list, !curves.length && el('p', { textContent: _('fans_read_only') }))]);
+}
+function batteryPage() {
+  const b = now.battery, list = facts();
+  if (b) list.fill([[_('level'), `${num(b.level)}%`], [_('power'), b.watts != null && `${num(b.watts, 1)} W`], [_('health'), b.health && `${num(b.health)}%`], [_('cycles'), b.cycles && num(b.cycles)], [_('capacity'), b.capacity && `${num(b.capacity, 1)} Wh`], [_('when_new'), b.design && `${num(b.design, 1)} Wh`]]);
+  const days = Object.entries(hello.battery_days || {});
+  const history = days.length > 1 && block(_('battery_history'), null, el('p', { textContent: _('battery_history_text', days[0][0].split('-').reverse().join('/'), num(days[0][1][0], 1), num(days[days.length - 1][1][0], 1), days.length) }));
+  panel.replaceChildren(el('h2', { textContent: _('battery') }), ...[b && block(_('battery_now'), null, list), ...made('battery'), history].filter(Boolean));
+  return {};
+}
+function lightsPage() { return page('screen_lights', made('lights')); }
+let tab = 'sensors';
+function monitor() {
+  const pick = choice(['sensors', 'processes', 'computer'], tab, v => { tab = v; refresh?.leave?.(); refresh = monitor(); refresh?.now?.(); }, _);
+  pick.classList.add('tabs');
+  const inner = { sensors, processes, computer }[tab]();
+  panel.prepend(pick);
+  return inner;
+}
+function rerender() { if (PAGES[view]) { refresh?.leave?.(); refresh = PAGES[view](); refresh?.now?.(); } }
 
 // ───── the battery, the way the kernel offers it for every maker (hardware/firmware.py) ─────
 function careBlock(c, set, said) {
@@ -323,8 +363,6 @@ function firmwareBlocks() {
     out.push(block(_('bios_title', f.driver), f.reboot && el('small', { className: 'tag', textContent: _('bios_reboot') }), (d => (d.fill(rows), d))(facts()), el('p', { textContent: _('bios_note') })));
   }
   if (hello.peripherals?.length) out.push(block(_('devices_title'), null, (d => (d.fill(hello.peripherals.map(p => [`${_(p.kind)}`, `${p.name}  ${p.level != null ? p.level + '%' : ''}`])), d))(facts()), el('p', { textContent: _('devices_note') })));
-  const days = Object.entries(hello.battery_days || {});
-  if (days.length > 1) { const [first, last] = [days[0], days[days.length - 1]]; out.push(block(_('battery_history'), null, el('p', { textContent: _('battery_history_text', first[0].split('-').reverse().join('/'), num(first[1][0], 1), num(last[1][0], 1), days.length) }))); }
   return out;
 }
 
@@ -338,19 +376,23 @@ function computer() {
 function settings() {
   const set = values => { config = { ...config, ...values }; send({ do: 'config', values }); dress(); }, cost = el('p'), news = el('p', { className: 'note' }), bar = el('div', { className: 'bar', hidden: true }, el('i')), look = el('button', { className: 'key', textContent: _('look_now'), onclick: () => send({ do: 'update' }) });
   const film = el('div', { className: 'film', role: 'radiogroup' }, ...['auto', ...Object.keys(PALETTES)].map(name => el('button', { role: 'radio', ariaChecked: String(config.palette === name), onclick: e => { [...film.children].forEach(c => c.ariaChecked = String(c === e.currentTarget)); set({ palette: name }); scene.pulse(); } }, el('i', { style: `background:linear-gradient(90deg,${(PALETTES[name] || PALETTES[forMaker(hello.machine.maker)]).join()})` }), name === 'auto' ? _('auto_color') : _('film_' + name))));
-  panel.replaceChildren(el('h2', { textContent: _('settings') }), block(_('form'), null, el('p', { textContent: _('form_note', _(hello.machine.kind)) }), choice(['auto', ...FORMS], config.form || 'auto', v => { set({ form: v }); built = ''; receive({ now }); scene.pulse(); }, v => _(v === 'auto' ? 'form_auto' : v))), block(_('film'), null, el('p', { textContent: _('film_note') }), film), block(_('every'), choice([.5, 1, 2, 5], config.every, v => set({ every: v }), v => `${num(v, v < 1 ? 1 : 0)} s`), cost), block(_('fahrenheit'), toggle(config.fahrenheit, v => set({ fahrenheit: v }))), block(_('motion'), toggle(config.motion, v => set({ motion: v }))),
+  const ACCENTS = ['auto', '#ffa02e', '#ff3b5c', '#e2001a', '#2ec5ff', '#3ddc84', '#b36bff', '#ffd23f', '#ffffff'];
+  const accent = el('div', { className: 'keys', role: 'radiogroup' }, ...ACCENTS.map(c => el('button', { className: c === 'auto' ? 'key' : 'swatch', role: 'radio', ariaLabel: c === 'auto' ? _('accent_auto') : c, textContent: c === 'auto' ? _('accent_auto') : '', style: c === 'auto' ? '' : `--c:${c}`, ariaChecked: String((config.accent || 'auto') === c), ariaPressed: String((config.accent || 'auto') === c), onclick: () => { set({ accent: c }); tint(); rerender(); } })));
+  panel.replaceChildren(el('h2', { textContent: _('settings') }), block(_('accent'), null, el('p', { textContent: _('accent_note') }), accent), block(_('form'), null, el('p', { textContent: _('form_note', _(hello.machine.kind)) }), choice(['auto', ...FORMS], config.form || 'auto', v => { set({ form: v }); built = ''; receive({ now }); scene.pulse(); }, v => _(v === 'auto' ? 'form_auto' : v))), block(_('film'), null, el('p', { textContent: _('film_note') }), film), block(_('every'), choice([.5, 1, 2, 5], config.every, v => set({ every: v }), v => `${num(v, v < 1 ? 1 : 0)} s`), cost), block(_('fahrenheit'), toggle(config.fahrenheit, v => set({ fahrenheit: v }))), block(_('motion'), toggle(config.motion, v => set({ motion: v }))),
     block(_('updates'), toggle(config.updates, v => set({ updates: v })), el('p', { textContent: _('updates_on') }), el('div', { className: 'tools' }, look, news), bar), block(`TuxVolt ${hello.version}`, null, el('p', { textContent: _('about') }), el('p', { textContent: _('independent'), style: 'margin:8px 0' }), el('p', { textContent: _('no_warranty') }), el('div', { className: 'tools' }, ...['website', 'code', 'report'].map(l => el('button', { className: 'key', textContent: _(l), onclick: () => send({ do: 'open', link: l }) })))));
   return { now: () => { if (now.cost) cost.textContent = _('own_cost', `${num(now.cost, 1)}%`); }, update(u) { const busy = ['looking', 'downloading', 'installing'].includes(u.state); look.textContent = _(u.state === 'ready' ? 'install' : 'look_now'); look.disabled = busy; look.classList.toggle('main', u.state === 'ready'); news.textContent = !u.state ? '' : (u.state === 'other' ? _('updates_other') : _('update_' + u.state, u.version)) + (busy && u.progress != null ? ` ${num(100 * u.progress)}%` : ''); bar.hidden = !busy; bar.classList.toggle('busy', u.progress == null); bar.style.setProperty('--v', u.progress ?? 0); } };
 }
 
 // ---- moving between them ---------------------------------------------------
 
-const PAGES = { machine: null, processes, sensors, controls, computer, settings };
-const ICONS = { machine: '<rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/>', processes: '<path d="M3 6h.01M3 12h.01M3 18h.01M8 6h13M8 12h13M8 18h13"/>', sensors: '<path d="M14 14.800V5a2 2 0 0 0-4 0v9.800a4 4 0 1 0 4 0z"/>', controls: '<path d="M5 3v8M5 15v6M12 3v3M12 10v11M19 3v11M19 18v3"/><circle cx="5" cy="13" r="2"/><circle cx="12" cy="8" r="2"/><circle cx="19" cy="16" r="2"/>', computer: '<rect x="4" y="4" width="16" height="11" rx="1.500"/><path d="M2 20h20"/>', settings: '<circle cx="12" cy="12" r="3.200"/><path d="M12 3v2.500M12 18.500V21M3 12h2.500M18.500 12H21M5.600 5.600l1.800 1.800M16.600 16.600l1.800 1.800M18.400 5.600l-1.800 1.800M7.400 16.600l-1.800 1.800"/>' };
+const PAGES = { machine: null, performance: performancePage, fans: fansPage, battery: batteryPage, lights: lightsPage, monitor, settings };
+const ICONS = { machine: '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>', performance: '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>', fans: '<circle cx="12" cy="12" r="2"/><path d="M12 10c0-4 1-7 4-7 2 0 3 2 2 4l-4 4M14 12c4 0 7 1 7 4 0 2-2 3-4 2l-4-4M12 14c0 4-1 7-4 7-2 0-3-2-2-4l4-4M10 12c-4 0-7-1-7-4 0-2 2-3 4-2l4 4"/>', battery: '<rect x="2" y="7" width="17" height="10" rx="2"/><path d="M22 11v2M6 10v4M10 10v4"/>', lights: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.900 4.900l1.400 1.400M17.700 17.700l1.400 1.400M19.100 4.900l-1.400 1.400M6.300 17.700l-1.400 1.400"/>', monitor: '<path d="M3 12h4l3-8 4 16 3-8h4"/>', settings: '<circle cx="12" cy="12" r="3.200"/><path d="M12 3v2.500M12 18.500V21M3 12h2.500M18.500 12H21M5.600 5.600l1.800 1.800M16.600 16.600l1.800 1.800M18.400 5.600l-1.800 1.800M7.400 16.600l-1.800 1.800"/>' };
+/** A page only shows up when this machine has something for it. */
+const HAS = { fans: () => now?.fans?.length || hello.controls.some(c => c.kind === 'asus' && Object.keys(c.value.fans).length), battery: () => now?.battery || hello.controls.some(c => ['switch', 'care'].includes(c.kind)), lights: () => hello.controls.some(c => c.kind === 'range' || c.kind === 'asus' && (c.value.lights.length || Object.keys(c.value.settings).some(n => SCREEN.includes(n)))) };
 function go(where, id = null) {
   if (where === view && id === part) { if (where === 'machine') scene.focus(null); return; }
   refresh?.leave?.(); refresh = null; view = where; part = id; body.dataset.view = where; panel.scrollTop = 0;
-  back.hidden = where === 'machine'; back.lastChild.textContent = _('overview');
+  back.hidden = where !== 'part'; back.lastChild.textContent = _('overview');
   if (where === 'part') { scene.focus(id); refresh = partPage(id); } else if (where === 'machine') { scene.focus(null); } else { scene.focus(null, where); refresh = PAGES[where](); }
   refresh?.now?.(); light(); if (where !== 'machine') { panel.focus({ preventScroll: true }); send({ do: 'page', page: where }); }
 }
@@ -361,7 +403,7 @@ scene.back = () => go('machine');
 addEventListener('mouseup', e => { if (e.button === 3) go('machine'); });
 for (const kind of ['touchmove', 'gesturestart', 'gesturechange']) addEventListener(kind, e => { if (kind !== 'touchmove' || e.touches.length > 1) e.preventDefault(); }, { passive: false });  // a pinch never zooms the page: only the 3D
 addEventListener('wheel', e => { if (e.ctrlKey) e.preventDefault(); }, { passive: false });
-function light() { const b = $(`#dock button[data-page=${view === 'part' ? 'machine' : view}]`), i = $('#dock>i'); if (!b) return; document.querySelectorAll('#dock button').forEach(o => o.toggleAttribute('aria-current', o === b)); requestAnimationFrame(() => { i.style.width = b.offsetWidth + 'px'; i.style.transform = `translateX(${b.offsetLeft}px)`; }); }
+function light() { const b = $(`#dock button[data-page=${view === 'part' ? 'machine' : view}]`), i = $('#dock>i'); if (!b) return; document.querySelectorAll('#dock button').forEach(o => o.toggleAttribute('aria-current', o === b)); requestAnimationFrame(() => { i.style.transform = `translateY(${b.offsetTop}px)`; }); }
 let gone; const toast = words => { const t = $('#toast'); t.textContent = words; t.classList.add('on'); clearTimeout(gone); gone = setTimeout(() => t.classList.remove('on'), 2600); };
 
 function modes() {
@@ -373,7 +415,8 @@ function dress() {
   pick(config.palette === 'auto' ? forMaker(hello.machine.maker) : config.palette); scene.motion = config.motion !== false; body.classList.toggle('still', !scene.motion); still = -1;
 }
 let still = 0;
-function tint() { const s = document.documentElement.style, light = color(.8); s.setProperty('--light', css(.8)); s.setProperty('--warm', css(.6)); s.setProperty('--cold', css(.26)); const b = color(.02); s.setProperty('--back', `rgb(${b.map(v => Math.round(v * 46)).join(' ')})`); s.setProperty('--on', light[0] * .3 + light[1] * .6 + light[2] * .1 > .45 ? '#140b06' : '#fff'); }
+function tint() { const s = document.documentElement.style, light = color(.8); s.setProperty('--light', css(.8)); s.setProperty('--warm', css(.6)); s.setProperty('--cold', css(.26)); const b = color(.02); s.setProperty('--back', `rgb(${b.map(v => Math.round(v * 46)).join(' ')})`); s.setProperty('--on', light[0] * .3 + light[1] * .6 + light[2] * .1 > .45 ? '#140b06' : '#fff');
+  if (/^#[0-9a-f]{6}$/.test(config.accent || '')) { const [r, g, b2] = [1, 3, 5].map(i => parseInt(config.accent.slice(i, i + 2), 16) / 255); s.setProperty('--light', config.accent); s.setProperty('--on', r * .3 + g * .6 + b2 * .1 > .45 ? '#140b06' : '#fff'); } }
 
 // ---- what the program says -------------------------------------------------
 
@@ -382,7 +425,7 @@ function receive(message) {
   if (message.hello) {
     hello = message.hello; config = hello.config; texts = hello.texts; digits = {}; document.documentElement.lang = hello.language.replace('_', '-'); document.documentElement.dir = /^(ar|fa|he|ur)/.test(hello.language) ? 'rtl' : 'ltr';
     $('#who h1').textContent = hello.machine.name || hello.system.host || _('computer'); $('#who p').textContent = [hello.system.system, hello.system.kernel].filter(Boolean).join('   ');
-    $('#dock').append(...Object.keys(PAGES).map(p => { const b = el('button', { onclick: () => go(p), ariaLabel: _(p) }); b.dataset.page = p; b.innerHTML = `<svg viewBox="0 0 24 24">${ICONS[p]}</svg>`; b.append(el('span', { textContent: _(p) })); return b; }));
+    $('#dock').append(...Object.keys(PAGES).filter(p => !HAS[p] || HAS[p]()).map(p => { const b = el('button', { onclick: () => go(p), ariaLabel: _(p === 'machine' ? 'home' : p === 'lights' ? 'screen_lights' : p) }); b.dataset.page = p; b.innerHTML = `<svg viewBox="0 0 24 24">${ICONS[p]}</svg>`; b.append(el('span', { textContent: _(p === 'machine' ? 'home' : p === 'lights' ? 'screen_lights' : p) })); return b; }));
     dress(); modes(); light();
   }
   if (message.now) {
@@ -392,9 +435,9 @@ function receive(message) {
     if (same !== built) { built = same; scene.build(form(), info); resized = true; }
     scene.feed(now); scene.history(history.cpu); tagAll(); refresh?.now?.();
   }
-  if (message.control) { const c = hello.controls.find(c => c.id === message.control.id); if (c) { const changed = c.value !== message.control.value; Object.assign(c, { value: message.control.value, said: ['asus', 'hhd', 'powerstation'].includes(c.kind) && message.control.worked ? _('asus_done') : message.control.worked === false ? _('did_not_take') : message.control.note ? _('holding_back', message.control.note) : '' }); if (message.control.worked === false) toast(_('did_not_take')); modes(); if (view === 'controls' && (changed || c.said || ['asus', 'hhd', 'powerstation'].includes(c.kind)) && c.kind !== 'range') refresh = controls(); } }
+  if (message.control) { const c = hello.controls.find(c => c.id === message.control.id); if (c) { const changed = c.value !== message.control.value; Object.assign(c, { value: message.control.value, said: ['asus', 'hhd', 'powerstation'].includes(c.kind) && message.control.worked ? _('asus_done') : message.control.worked === false ? _('did_not_take') : message.control.note ? _('holding_back', message.control.note) : '' }); if (message.control.worked === false) toast(_('did_not_take')); modes(); if (['performance', 'fans', 'battery', 'lights'].includes(view) && (changed || c.said || ['asus', 'hhd', 'powerstation'].includes(c.kind)) && c.kind !== 'range') rerender(); } }
   if (message.config) config = message.config;
-  if ('firmware' in message && hello) { hello.firmware = message.firmware; if (view === 'computer') refresh = computer(); }
+  if ('firmware' in message && hello) { hello.firmware = message.firmware; if (view === 'monitor' && tab === 'computer') rerender(); }
   if (message.update && view === 'settings') refresh?.update?.(message.update);
   if (message.stopped) toast(_(message.stopped.worked ? 'asked_to_end' : 'could_not_end', message.stopped.name));
 }
@@ -416,7 +459,7 @@ function frame(time) {
   scene.frame(dt); glideAll(dt); connect(); if (view !== 'machine') refresh?.frame?.(); if (still < 60) { tint(); still++; }
 }
 addEventListener('resize', () => { resized = true; });
-addEventListener('keydown', e => { if (e.key === 'Escape' || e.altKey && e.key === 'ArrowLeft') go('machine'); if (e.ctrlKey && e.key >= '1' && e.key <= '6') { e.preventDefault(); go(Object.keys(PAGES)[e.key - 1]); } if (view === 'part' && /^Arrow(Left|Right)$/.test(e.key)) { const all = order(); go('part', all[(all.indexOf(part) + (e.key === 'ArrowRight' ? 1 : -1) + all.length) % all.length]); } });
+addEventListener('keydown', e => { if (e.key === 'Escape' || e.altKey && e.key === 'ArrowLeft') go('machine'); if (e.ctrlKey && e.key >= '1' && e.key <= '7') { e.preventDefault(); go(Object.keys(PAGES)[e.key - 1]); } if (view === 'part' && /^Arrow(Left|Right)$/.test(e.key)) { const all = order(); go('part', all[(all.indexOf(part) + (e.key === 'ArrowRight' ? 1 : -1) + all.length) % all.length]); } });
 scene.touched = id => id ? go('part', id) : view !== 'machine' && go('machine');
 scene.over = id => { $('#scene').classList.toggle('over', !!id); for (const [k, t] of tags) t.node.classList.toggle('lit', k === id); };
 

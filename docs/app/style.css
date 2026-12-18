@@ -1,6 +1,6 @@
 /* Letters get wider and heavier as what they count works harder: Saira is variable, from thin and narrow to black and wide. */
 @font-face{font-family:Saira;src:url(saira.woff2) format("woff2");font-weight:100 900;font-stretch:50% 125%}
-:root{--ink:#f1eefb;--soft:#a79fc4;--faint:#6d6590;--light:#ffa02e;--warm:#f2485a;--cold:#4a1fb8;--back:#05040c;--on:#160a05;color-scheme:dark}
+:root{--side:212px;--ink:#f1eefb;--soft:#a79fc4;--faint:#6d6590;--light:#ffa02e;--warm:#f2485a;--cold:#4a1fb8;--back:#05040c;--on:#160a05;color-scheme:dark}
 *{box-sizing:border-box;margin:0}
 html,body{height:100%;overflow:hidden;background:var(--back);color:var(--ink);font:400 15px/1.45 Saira,system-ui,sans-serif;-webkit-font-smoothing:antialiased;user-select:none;-webkit-user-select:none;cursor:default}
 button,input{font:inherit;color:inherit}button{background:none;border:0;cursor:pointer;padding:0}
@@ -76,13 +76,13 @@ input[type=range]::-webkit-slider-runnable-track{height:8px;border-radius:4px;ba
 #modes button:hover{color:var(--ink)}#modes button[aria-checked=true]{color:var(--ink);font-weight:700;font-stretch:120%}#modes button[aria-checked=true]::after{transform:none}
 body:not([data-view=machine]) #modes{opacity:0;pointer-events:none;transform:translate(-50%,24px)}
 
-#dock{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);display:flex;max-width:calc(100vw - 16px);background:rgb(16 13 30/.72);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);border-radius:31px;padding:5px}
-#dock button{position:relative;display:flex;align-items:center;gap:9px;height:52px;padding:0 17px;border-radius:26px;color:var(--soft);font-weight:500;font-size:14.5px;transition:color .3s;white-space:nowrap}#dock button:hover{color:var(--ink)}#dock button[aria-current]{color:var(--on)}
-#dock svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
-#dock>i{position:absolute;left:0;top:5px;height:52px;width:60px;border-radius:26px;background:var(--light);box-shadow:0 0 34px -6px var(--light);transition:transform .55s cubic-bezier(.3,1.25,.4,1),width .55s cubic-bezier(.3,1.25,.4,1)}
+#dock{position:fixed;left:0;top:0;bottom:0;width:var(--side);display:flex;flex-direction:column;gap:4px;padding:clamp(14px,3vh,28px) 10px;background:rgb(12 10 24/.78);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);border-right:1px solid rgb(255 255 255/.06);z-index:20;overflow:hidden auto}
+#dock button{position:relative;display:flex;align-items:center;gap:14px;min-height:54px;padding:0 16px;border-radius:16px;color:var(--soft);font-weight:550;font-size:15.5px;transition:color .3s,background .2s;white-space:nowrap;z-index:1}#dock button:hover{color:var(--ink)}#dock button[aria-current]{color:var(--on)}
+#dock svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
+#dock>i{position:absolute;left:10px;top:0;height:54px;width:calc(100% - 20px);border-radius:16px;background:var(--light);box-shadow:0 0 34px -8px var(--light);transition:transform .5s cubic-bezier(.3,1.2,.4,1)}
 #toast{position:fixed;left:50%;bottom:150px;transform:translate(-50%,20px);background:var(--ink);color:#120d22;font-weight:600;padding:10px 20px;border-radius:22px;opacity:0;transition:.35s;pointer-events:none}#toast.on{opacity:1;transform:translate(-50%,0)}
 
-@media (max-width:1080px){#dock button span{display:none}#dock button[aria-current] span{display:inline}}
+@media (max-width:1080px),(max-height:520px){:root{--side:76px}#dock button span{display:none}#dock button{justify-content:center;padding:0}}
 @media (max-width:760px),(max-aspect-ratio:1/1){
  #panel{width:100%;top:38vh;padding:14px 20px 20px}#scrim{background:linear-gradient(transparent 22%,rgb(5 4 12/.9) 46%)}#who{max-width:none;right:18px}
  .tag{width:29vw;position:fixed}.tag.right{text-align:left}.tag.right b{margin-left:0}.tag.right u{transform-origin:left;background:linear-gradient(90deg,var(--cold),var(--warm) 55%,var(--light))}#lines{display:none}.tag .n{font-size:30px}
@@ -94,3 +94,12 @@ body:not([data-view=machine]) #modes{opacity:0;pointer-events:none;transform:tra
 .rule{margin:12px 0 4px}.rule b{display:block;font-weight:500;color:var(--soft)}.rule.line{display:flex;align-items:center;justify-content:space-between;gap:16px}
 #back{position:fixed;z-index:30;left:clamp(14px,2.4vw,32px);top:clamp(12px,2.4vh,26px);display:flex;align-items:center;gap:6px;min-height:44px;padding:0 16px 0 10px;border-radius:22px;background:rgb(255 255 255/.08);backdrop-filter:blur(12px);font-weight:600;color:var(--ink);transition:background .2s,transform .15s}#back:hover{background:rgb(255 255 255/.16)}#back:active{transform:scale(.96)}#back svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}#back[hidden]{display:none}[dir=rtl] #back svg{transform:scaleX(-1)}
 body:not([data-view=machine]) #who{opacity:0;pointer-events:none}
+.ctl h4.hhd{margin:18px 0 2px;font-size:15px;color:var(--soft)}.rule header.row{display:flex;justify-content:space-between;align-items:baseline}.rule header.row output{font-size:20px}.rule input[type=range]{width:100%}
+
+/* the side bar holds the place of everything: the rest moves right of it */
+#who,#back{left:calc(var(--side) + clamp(14px,2.4vw,32px))!important}
+
+#dock button:hover{background:rgb(255 255 255/.06)}
+.keys.tabs{margin:0 0 18px}
+#modes{left:calc(50% + var(--side) / 2)}
+#modes button{font-size:19px;padding:14px 30px 16px}
