@@ -127,7 +127,9 @@ KINDS.allinone = { ...KINDS.laptop, size: [3.9, 2.4], battery: null, stand: true
  */
 const PRODUCTS = {
   // Legion Go 8APU1: gamepad 210 × 131 × 20.1 mm, 298.83 × 131 × 40.7 mm with the controllers; 8.8" 16:10 screen
-  'legion-go': { kind: 'handheld', size: [2.0, 1.22], cpu: [-.22, -.12, .46], gpu: [.3, -.12, .3], memory: [-.22, .26, .5, .12], disk: [.42, .26, .42, .14], battery: [0, .44, 1.7, .26], net: [-.78, -.3, .2, .18], fans: [[.72, -.3, .26]], build: 'legionGo' },
+  // ROG Flow Z13 2022 (GZ301): tablet 302 × 204 × 12–15.9 mm, 13.4" 16:10; keyboard cover 302 × 220 × 5.6 mm
+  'flow-z13-2022': { kind: 'tablet', size: [2.8, 1.86], cpu: [-.42, -.34, .52], gpu: [.42, -.34, .44], memory: [-.42, .12, .7, .16], disk: [.5, .1, .5, .16], battery: [0, .56, 2.4, .42], net: [-1.15, -.2, .24, .22], fans: [[-1.12, -.62, .3], [1.12, -.62, .3]], build: 'flowZ13', far: 9.6, tilt: .86, rise: .2 },
+  'legion-go': { kind: 'handheld', size: [2.0, 1.22], cpu: [-.22, -.12, .46], gpu: [.3, -.12, .3], memory: [-.22, .26, .5, .12], disk: [.42, .26, .42, .14], battery: [0, .44, 1.7, .26], net: [-.78, -.3, .2, .18], fans: [[.72, -.3, .26]], build: 'legionGo', far: 5.4, tilt: 1.02, rise: .05 },
 };
 
 export class Scene {
@@ -204,7 +206,7 @@ export class Scene {
     this.parts = {}; this.links = []; this.layers = []; this.fans = []; this.air = [];
     const P = PRODUCTS[info.product], K = P || KINDS[kind] || KINDS.laptop, body = this.body = new T.Group(), board = this.board = new T.Group(), line = rim(.3, .8), hot = rim(.62, .8);
     if (P) kind = P.kind;
-    this.kind = KINDS[kind] ? kind : 'laptop'; this.product = P ? info.product : null; this.stand = !!K.stand; const box = kind === 'desktop' || kind === 'tower';
+    this.kind = KINDS[kind] ? kind : 'laptop'; this.product = P || null; this.stand = !!K.stand; const box = kind === 'desktop' || kind === 'tower';
     this.world.add(body); body.add(board);
     const [W, D] = K.size;
     const layer = (object, y, gap) => { object.userData = { y, gap }; body.add(object); this.layers.push(object); return object; };
@@ -353,6 +355,19 @@ export class Scene {
     });
   }
 
+  /** ASUS ROG Flow Z13 (2022): the tablet with its kickstand, and the keyboard cover lying in front of it (ASUS spec sheet). */
+  _flowZ13(layer, line) {
+    const body = this.body, TW = 3.02, TD = 2.04, KD = 2.2;
+    body.rotation.set(0, 0, 0); body.position.y = 0;
+    layer(solid(plate(TW, .08, TD, .08), chip(.16), line), -.16, -.46);
+    const stand = layer(solid(plate(TW * .94, .016, TD * .6, .04), chip(.14), line), -.28, -.7); stand.position.z = TD * .18; stand.rotation.x = .2; // opens to 170 degrees
+    const glass = layer(solid(plate(TW, .03, TD, .08), shell(.5, .8), line), .18, .62);
+    glass.add(at(this._screen(2.885, 1.803), 0, .025, 0)); // 13.4" at 16:10: 288.5 × 180.3 mm
+    glass.add(at(solid(new T.CylinderGeometry(.018, .018, .02, 16), chip(.6), null), 0, .03, -TD / 2 + .06)); // the front camera
+    const cover = layer(solid(plate(TW, .056, KD, .08), chip(.16), line), -.1, -.3); cover.position.z = TD / 2 + KD / 2 + .12;
+    cover.add(this._keys(TW * .88, KD * .5, -KD * .12)); cover.add(at(solid(plate(TW * .36, .012, KD * .28, .04), shell(.55, .6), line), 0, .035, KD * .3)); // keys, and the touchpad below them
+  }
+
   _keys(w, d, z) {
     const rows = 5, columns = 14, g = new T.BoxGeometry(w / columns * .84, .02, d / rows * .82), mesh = new T.InstancedMesh(g, new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, uniforms: shared, vertexShader: `${WORLD} varying vec2 vKey; void main(){vLocal=position;vKey=instanceMatrix[3].xz;vec4 w=modelMatrix*instanceMatrix*vec4(position,1.);vWorld=w.xyz;vNormalW=normalize(mat3(modelMatrix)*normal);gl_Position=projectionMatrix*viewMatrix*w;}`,
       fragmentShader: `${PAINT}${SWEEP} varying vec2 vKey; void main(){if(edge()<0.)discard;float wave=pow(.5+.5*sin(vKey.x*2.2+vKey.y*3.-uTime*1.4),5.);gl_FragColor=vec4(paint(.18+wave*.42)*(.10+wave*.34)+paint(.9)*ring()*.5,1.);}` }), rows * columns), m = new T.Matrix4();
@@ -406,7 +421,7 @@ export class Scene {
     this.aim = p ? name : null; this.hand.turn = this.hand.tilt = this.hand.vt = this.hand.vl = 0; this.zoom = 1;
     if (p) { this.openGoal = 1; this.goal = { turn: stand ? -.3 : -.7, tilt: stand ? .12 : .5, far: (name === 'battery' || name === 'fans' ? 3.8 : 2.7) * narrow, shift: wide < 1 ? 0 : .2, rise: wide < 1 ? .2 : 0 }; }
     else if (view) { this.openGoal = view === 'computer' ? 1 : this.product ? .12 : .35; this.goal = { turn: view === 'processes' ? .6 : .5, tilt: stand ? .18 : view === 'sensors' ? 1.2 : .7, far: (view === 'computer' ? 10 : 9) * narrow, shift: wide < 1 ? 0 : .24, rise: wide < 1 ? .26 : 0 }; }
-    else if (this.product) { this.openGoal = .03; this.goal = { turn: 0, tilt: 1.02, far: 5.4 * narrow, shift: 0, rise: .05 }; } // a real machine: whole, from the front, as in the maker's photo
+    else if (this.product) { this.openGoal = .03; this.goal = { turn: 0, tilt: this.product.tilt, far: this.product.far * narrow, shift: 0, rise: this.product.rise }; } // a real machine: whole, from the front, as in the maker's photo
     else { this.openGoal = .55; this.goal = { turn: this.kind === 'laptop' ? -.42 : -.5, tilt: stand ? .16 : .56, far: ({ desktop: 9.6, tower: 11.6, allinone: 9.6, mini: 7.2 }[this.kind] || (this.kind === 'laptop' ? 10.2 : this.kind === 'tablet' ? 9.4 : 8.8)) * narrow, shift: 0, rise: .085 }; }
   }
   /** Energy goes through the whole machine: a change of mode. */
