@@ -508,5 +508,13 @@
  "when_new": "Khi mới",
  "wifi": "Wi-Fi",
  "writing": "Ghi",
- "yes": "Có"
+ "yes": "Có",
+ "charge_speed": "Tốc độ sạc",
+ "speed_slow": "Sạc chậm",
+ "speed_normal": "Sạc bình thường",
+ "speed_fast": "Sạc nhanh",
+ "speed_ultra": "Sạc siêu nhanh",
+ "speed_end": "Sắp xong, cố ý chậm lại",
+ "speed_slow_note": "Bộ sạc đã cắm nhưng chỉ ít điện năng đến được pin.",
+ "speed_bios_note": "Trên Legion Go, tốc độ này được chọn trong BIOS: “Charging Speed Selection under high loading”. Chỉ đổi được ở đó, sau khi khởi động lại máy."
 }

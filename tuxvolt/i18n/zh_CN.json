@@ -508,5 +508,13 @@
  "when_new": "新品时",
  "wifi": "Wi-Fi",
  "writing": "写入",
- "yes": "是"
+ "yes": "是",
+ "charge_speed": "充电速度",
+ "speed_slow": "慢速充电",
+ "speed_normal": "普通充电",
+ "speed_fast": "快速充电",
+ "speed_ultra": "超快速充电",
+ "speed_end": "即将充满，有意放慢",
+ "speed_slow_note": "充电器已连接，但到达电池的电量很少。",
+ "speed_bios_note": "在 Legion Go 上，此速度在 BIOS 中选择：“Charging Speed Selection under high loading”。只能重启设备后在那里更改。"
 }

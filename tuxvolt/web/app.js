@@ -46,6 +46,11 @@ function wanted() {
 }
 /** What kind of disk it is, in the words printed on its box. */
 const driveName = d => d.name?.startsWith('mmcblk') ? _('sd_card') : d.kind === 'nvme' ? `SSD ${d === now.disks[0] && scene.product?.drive || 'M.2'} NVMe` : { hdd: 'HDD', ssd: 'SSD SATA', usb: 'USB', flash: 'Flash' }[d.kind] || _('disk');
+/** How fast it charges, as a phone says it: by how much of the whole battery an hour would give. Near the end every battery slows down. */
+function speed(b) {
+  if (!b || b.state !== 'charging' || !(b.watts > .5) || !b.capacity) return null;
+  const rate = b.watts / b.capacity; return rate < .2 ? b.level >= 80 ? 'speed_end' : 'speed_slow' : rate < .5 ? 'speed_normal' : rate < 1 ? 'speed_fast' : 'speed_ultra';
+}
 function tell(id) {
   const [kind, ...rest] = id.split('.'), name = rest.join('.');
   if (kind === 'cpu') return { title: _('processor'), model: hello.cpu.name, n: now.cpu.load, unit: '%', sub: [warm(now.cpu.temperature), now.cpu.clock && `${num(now.cpu.clock, 2)} GHz`], heat: now.cpu.temperature };
@@ -53,7 +58,7 @@ function tell(id) {
   if (kind === 'gpu') { const g = now.graphics.find(g => g.card === name); if (!g) return null; return g.load == null ? { title: _('graphics'), model: g.name, words: _(g.state === 'awake' ? 'no_reading' : g.state), share: 0, sub: ['', ''] } : { title: _('graphics'), model: g.name, n: g.load, unit: '%', sub: [warm(g.temperature), g.watts && `${num(g.watts)} W`], heat: g.temperature }; }
   if (kind === 'disk') { const d = now.disks.find(d => d.name === name); if (!d) return null; return { title: driveName(d), model: d.model, n: d.load, unit: '%', sub: [warm(d.temperature), `${size(d.read + d.write)}/s`], heat: d.temperature }; }
   if (kind === 'fans') { const top = Math.max(...now.fans.map(f => f[1])); return { title: _('fans'), n: top, unit: 'rpm', share: top / (fastest = Math.max(fastest, top)), sub: ['', now.fans.length > 1 ? now.fans.slice(0, 3).map(f => num(f[1])).join('  ') : ''] }; }
-  if (kind === 'battery') { const b = now.battery; if (!b) return null; return { title: _('battery'), n: b.level, unit: '%', sub: ['', [b.watts > .5 && `${num(b.watts, 1)} W`, _({ discharging: 'on_battery', charging: 'charging', full: 'full' }[b.state] || 'plugged')].filter(Boolean).join('  ')] }; }
+  if (kind === 'battery') { const b = now.battery; if (!b) return null; return { title: _('battery'), n: b.level, unit: '%', sub: ['', [b.watts > .5 && `${num(b.watts, 1)} W`, _(speed(b) && speed(b) !== 'speed_end' ? speed(b) : { discharging: 'on_battery', charging: 'charging', full: 'full' }[b.state] || 'plugged')].filter(Boolean).join('  ')] }; }
   const n = now.network.find(n => n.name === name); if (!n) return null;
   const amount = size(n.received).split(' '); return { title: `${_(n.kind)}  ${n.name}`, n: parseFloat((n.received / 1024 ** ['B', 'KB', 'MB', 'GB'].indexOf(amount[1])).toFixed(1)), d: 1, unit: amount[1] + '/s', share: Math.min(1, Math.log10(1 + n.received / 1e4) / 4), sub: ['', `↑ ${size(n.sent)}/s`] };
 }
@@ -146,6 +151,7 @@ function partPage(id) {
   const grid = kind === 'cpu' && el('div', { className: 'threads' }, ...now.cpu.threads.map((v, i) => el('i', {}, el('span', { textContent: hello.cpu.efficient.includes(i) ? `${i} E` : i }))));
   panel.replaceChildren(turn, title, what, el('div', { className: 'big' }, n, side), line, ...(grid ? [grid] : []), dl);
   keep = {}; what.textContent = ((kind === 'cpu' ? hello.cpu.full || hello.cpu.name : tell(id)?.model) || '').replace(/\((R|TM)\)/g, '');
+  const slow = kind === 'battery' && el('p', { className: 'note', hidden: true, textContent: _('speed_slow_note') + (scene.product?.quiet ? ' ' + _('speed_bios_note') : '') }); if (slow) line.after(slow);
   const split = kind === 'memory' && el('div', { className: 'split' }, el('div', { className: 'bar4' }, ...[1, 2, 3, 4].map(() => el('i'))), el('ul', {}, ...[1, 2, 3, 4].map(() => el('li', {}, el('i'), el('span'), el('b')))));
   if (split) line.after(split);
   const plate = hello.profile?.find(one => one[2] === id)?.[1], about = plate && facts(); if (about) { about.classList.add('more'); panel.append(about); }
@@ -166,7 +172,7 @@ function partPage(id) {
   const tellMore = () => { if (pieces) divide(); if (about) { const said = new Set([...dl.querySelectorAll('dt')].map(t => t.textContent)); about.fill(plate.filter(r => !said.has(r[0]) && r[1] !== what.textContent)); } };
   return { owners, frame: () => line.hidden || chart(line, series, top, unit), now() {
     const says = tell(id); if (!says) return go('machine');
-    line.hidden = !!says.words;
+    line.hidden = !!says.words; if (slow) slow.hidden = speed(now.battery) !== 'speed_slow';
     says.words ? (gliding.delete(n), n.textContent = says.words, n.style.fontWeight = 350, n.style.fontSize = '54px') : glide(n, says.n, says.unit, says.share ?? says.n / 100, says.d);
     side.children[0].textContent = says.sub[0] || says.sub[1]; side.children[1].textContent = says.sub[0] ? says.sub[1] : ''; side.children[0].style.color = says.heat > 62 ? css(heatOf(says.heat)) : '';
     if (grid) [...grid.children].forEach((c, i) => { const v = now.cpu.threads[i] / 100; c.style.setProperty('--v', v); c.style.setProperty('--c', css(.3 + v * .6)); });
@@ -174,7 +180,7 @@ function partPage(id) {
     const c = now.cpu, m = now.memory, b = now.battery, g = now.graphics.find(g => g.card === name), d = now.disks.find(d => d.name === name), w = now.network.find(w => w.name === name), hours = b?.hours && b.hours < 48 ? `${Math.floor(b.hours)} h ${String(Math.floor(b.hours % 1 * 60)).padStart(2, '0')} min` : '';
     dl.fill(kind === 'cpu' ? [[_('top_clock'), hello.cpu.top && `${num(hello.cpu.top, 2)} GHz`], [_('cores'), `${hello.cpu.cores} / ${hello.cpu.threads}`], [_('average'), c.average.map(v => num(+v, 2)).join('  ')], [_('governor'), now.governor?.governor], [_('preference'), now.governor?.preference?.replaceAll('_', ' ')], [_('driver'), now.governor?.driver]]
       : kind === 'memory' ? [[_('used'), size(m.used)], [_('total'), size(m.total)], [_('ram_reserved'), (g => g && size(g.memory, 0))(now.graphics.find(g => g.shared != null && g.memory && g.memory <= 4 * 1024 ** 3))], [_('swap'), m.swap && `${size(m.swap_used)} / ${size(m.swap, 0)}`]]
-      : kind === 'battery' ? [[_('power'), b.watts != null && `${num(b.watts, 1)} W`], [_(b.state === 'discharging' ? 'time_to_empty' : 'time_to_full'), hours], [_('health'), b.health && `${num(b.health)}%`], [_('cycles'), b.cycles && num(b.cycles)], [_('capacity'), b.capacity && `${num(b.capacity, 1)} Wh`], [_('when_new'), b.design && `${num(b.design, 1)} Wh`], [_('now_stored'), b.energy && `${num(b.energy, 1)} Wh`], [_('voltage'), b.volts && `${num(b.volts, 2)} V`], [_('charger'), b.online != null && _(b.online ? 'plugged' : 'i_off')], [_('charge_limit'), (l => `${l}%`)(b.limit && b.limit < 100 ? b.limit : (c => c?.value && c.limit || 100)(hello.controls.find(c => c.id === 'charge')))], [_('serial'), b.serial]]
+      : kind === 'battery' ? [[_('charge_speed'), speed(b) && _(speed(b))], [_('power'), b.watts != null && `${num(b.watts, 1)} W`], [_(b.state === 'discharging' ? 'time_to_empty' : 'time_to_full'), hours], [_('health'), b.health && `${num(b.health)}%`], [_('cycles'), b.cycles && num(b.cycles)], [_('capacity'), b.capacity && `${num(b.capacity, 1)} Wh`], [_('when_new'), b.design && `${num(b.design, 1)} Wh`], [_('now_stored'), b.energy && `${num(b.energy, 1)} Wh`], [_('voltage'), b.volts && `${num(b.volts, 2)} V`], [_('charger'), b.online != null && _(b.online ? 'plugged' : 'i_off')], [_('charge_limit'), (l => `${l}%`)(b.limit && b.limit < 100 ? b.limit : (c => c?.value && c.limit || 100)(hello.controls.find(c => c.id === 'charge')))], [_('serial'), b.serial]]
       : kind === 'gpu' ? [[_('video_memory'), g.memory && g.memory_used != null && `${size(g.memory_used)} / ${size(g.memory, 0)}`], [_('ram'), g.shared && size(g.shared)], [_('clock'), g.clock && `${num(g.clock, 2)} GHz`], [_('power'), g.watts && `${num(g.watts)} W${g.limit ? ` / ${num(g.limit)} W` : ''}`], [_('driver'), g.driver], [_('state'), _(g.state)], ['', '']]
       : kind === 'disk' ? [...(h => h ? [[_('disk_worn'), h.worn != null && `${h.worn}%`], [_('disk_hours'), h.hours && num(h.hours)], [_('disk_state'), _(h.healthy ? 'disk_ok' : 'disk_warning')]] : [])(hello.disk_health?.[d.name]), [_('reading'), `${size(d.read)}/s`], [_('writing'), `${size(d.write)}/s`], [_('used'), d.room && `${size(d.used)} / ${size(d.room)}  (${num(100 * d.used / d.room)}%)`], [_('capacity'), `${disk(d.size)} (${size(d.size)})`], [_('kind'), { nvme: 'NVMe', hdd: 'HDD', ssd: 'SSD', usb: 'USB', flash: 'Flash' }[d.kind]]]
       : kind === 'fans' ? now.fans.map((f, i) => [fanName(f[0], i), `${num(f[1])} rpm`])

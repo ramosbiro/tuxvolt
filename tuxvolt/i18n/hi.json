@@ -508,5 +508,13 @@
  "when_new": "नई होने पर",
  "wifi": "Wi-Fi",
  "writing": "लिखना",
- "yes": "हाँ"
+ "yes": "हाँ",
+ "charge_speed": "चार्जिंग की गति",
+ "speed_slow": "धीमी चार्जिंग",
+ "speed_normal": "सामान्य चार्जिंग",
+ "speed_fast": "तेज़ चार्जिंग",
+ "speed_ultra": "अल्ट्रा-फ़ास्ट चार्जिंग",
+ "speed_end": "पूरी होने वाली है, जानबूझकर धीमी",
+ "speed_slow_note": "चार्जर लगा है, पर बैटरी तक कम बिजली पहुँच रही है।",
+ "speed_bios_note": "Legion Go में यह गति BIOS में चुनी जाती है: “Charging Speed Selection under high loading”। यह केवल वहीं, डिवाइस को रीस्टार्ट करके बदलती है।"
 }

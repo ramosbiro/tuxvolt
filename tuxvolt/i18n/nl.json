@@ -508,5 +508,13 @@
  "when_new": "Toen nieuw",
  "wifi": "Wifi",
  "writing": "Schrijven",
- "yes": "Ja"
+ "yes": "Ja",
+ "charge_speed": "Laadsnelheid",
+ "speed_slow": "Langzaam laden",
+ "speed_normal": "Normaal laden",
+ "speed_fast": "Snel laden",
+ "speed_ultra": "Ultrasnel laden",
+ "speed_end": "Laatste fase, bewust langzamer",
+ "speed_slow_note": "De oplader is aangesloten, maar er komt weinig vermogen bij de accu.",
+ "speed_bios_note": "Op de Legion Go kies je deze snelheid in het BIOS: ‘Charging Speed Selection under high loading’. Alleen daar te wijzigen, na opnieuw opstarten."
 }

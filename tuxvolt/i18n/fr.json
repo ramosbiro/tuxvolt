@@ -508,5 +508,13 @@
  "when_new": "À l'état neuf",
  "wifi": "Wi-Fi",
  "writing": "Écriture",
- "yes": "Oui"
+ "yes": "Oui",
+ "charge_speed": "Vitesse de charge",
+ "speed_slow": "Charge lente",
+ "speed_normal": "Charge normale",
+ "speed_fast": "Charge rapide",
+ "speed_ultra": "Charge ultra-rapide",
+ "speed_end": "Fin de charge, ralentie exprès",
+ "speed_slow_note": "Le chargeur est branché, mais peu d’énergie arrive à la batterie.",
+ "speed_bios_note": "Sur la Legion Go, cette vitesse se choisit dans le BIOS : « Charging Speed Selection under high loading ». Elle ne se change que là, en redémarrant l’appareil."
 }

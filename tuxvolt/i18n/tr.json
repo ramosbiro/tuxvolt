@@ -508,5 +508,13 @@
  "when_new": "Yeniyken",
  "wifi": "Wi-Fi",
  "writing": "Yazma",
- "yes": "Evet"
+ "yes": "Evet",
+ "charge_speed": "Şarj hızı",
+ "speed_slow": "Yavaş şarj",
+ "speed_normal": "Normal şarj",
+ "speed_fast": "Hızlı şarj",
+ "speed_ultra": "Ultra hızlı şarj",
+ "speed_end": "Bitiyor, bilerek daha yavaş",
+ "speed_slow_note": "Şarj aleti takılı, ancak pile az güç ulaşıyor.",
+ "speed_bios_note": "Legion Go’da bu hız BIOS’tan seçilir: “Charging Speed Selection under high loading”. Yalnızca oradan, cihaz yeniden başlatılarak değiştirilir."
 }

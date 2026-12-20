@@ -508,5 +508,13 @@
  "when_new": "새것일 때",
  "wifi": "Wi-Fi",
  "writing": "쓰기",
- "yes": "예"
+ "yes": "예",
+ "charge_speed": "충전 속도",
+ "speed_slow": "저속 충전",
+ "speed_normal": "일반 충전",
+ "speed_fast": "고속 충전",
+ "speed_ultra": "초고속 충전",
+ "speed_end": "마무리 중, 일부러 느리게",
+ "speed_slow_note": "충전기가 연결되어 있지만 배터리에 도달하는 전력이 적습니다.",
+ "speed_bios_note": "Legion Go에서는 이 속도를 BIOS의 “Charging Speed Selection under high loading”에서 선택합니다. 기기를 다시 시작해 그곳에서만 바꿀 수 있습니다."
 }

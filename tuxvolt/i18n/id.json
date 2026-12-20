@@ -508,5 +508,13 @@
  "when_new": "Saat baru",
  "wifi": "Wi-Fi",
  "writing": "Tulis",
- "yes": "Ya"
+ "yes": "Ya",
+ "charge_speed": "Kecepatan pengisian",
+ "speed_slow": "Pengisian lambat",
+ "speed_normal": "Pengisian normal",
+ "speed_fast": "Pengisian cepat",
+ "speed_ultra": "Pengisian ultracepat",
+ "speed_end": "Hampir selesai, sengaja lebih lambat",
+ "speed_slow_note": "Pengisi daya terpasang, tetapi hanya sedikit daya yang sampai ke baterai.",
+ "speed_bios_note": "Di Legion Go kecepatan ini dipilih di BIOS: “Charging Speed Selection under high loading”. Hanya bisa diubah di sana, dengan memulai ulang perangkat."
 }
