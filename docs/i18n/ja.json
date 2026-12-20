@@ -256,6 +256,7 @@
  "tdp": "電力 (TDP)",
  "tdp_boost": "短時間ブースト",
  "temperature": "温度",
+ "test_builds": "テスト版を受け取る",
  "time_to_empty": "残り時間",
  "time_to_full": "満充電まで",
  "top_clock": "最大クロック",

@@ -256,6 +256,7 @@
  "tdp": "القدرة (TDP)",
  "tdp_boost": "دفعة قصيرة",
  "temperature": "درجة الحرارة",
+ "test_builds": "تلقي الإصدارات التجريبية",
  "time_to_empty": "الوقت المتبقي",
  "time_to_full": "حتى الامتلاء",
  "top_clock": "أعلى تردد",

@@ -256,6 +256,7 @@
  "tdp": "功率 (TDP)",
  "tdp_boost": "短时加速",
  "temperature": "温度",
+ "test_builds": "接收测试版本",
  "time_to_empty": "剩余时间",
  "time_to_full": "充满还需",
  "top_clock": "最高频率",

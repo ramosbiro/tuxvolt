@@ -256,6 +256,7 @@
  "tdp": "Puissance (TDP)",
  "tdp_boost": "Boost court",
  "temperature": "Température",
+ "test_builds": "Recevoir les versions de test",
  "time_to_empty": "Temps restant",
  "time_to_full": "Avant charge complète",
  "top_clock": "Fréquence maximale",

@@ -256,6 +256,7 @@
  "tdp": "전력 (TDP)",
  "tdp_boost": "짧은 부스트",
  "temperature": "온도",
+ "test_builds": "테스트 버전 받기",
  "time_to_empty": "남은 시간",
  "time_to_full": "완충까지",
  "top_clock": "최대 클럭",

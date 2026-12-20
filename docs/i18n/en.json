@@ -256,6 +256,7 @@
  "tdp": "Power limit (TDP)",
  "tdp_boost": "Short boost",
  "temperature": "Temperature",
+ "test_builds": "Get test builds",
  "time_to_empty": "Time left",
  "time_to_full": "Until full",
  "top_clock": "Top clock",
