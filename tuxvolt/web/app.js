@@ -724,7 +724,7 @@ function frame(time) {
   const dt = Math.min(.1, (time - last) / 1000);
   if (resized) fit(); else if (config.motion === false && !scene.held && time - last < 200) return; // without movement, a few times a second are enough
   else if (document.hidden || bridge && (!document.hasFocus() || now?.battery?.state === 'discharging' && scene.calm > 5) && !scene.held && !scene.fixed && (skip ^= 1)) return; // half as often on battery, or behind another window
-  if (hello?.fingers && !resized && !scene.held && time - last < (scene.calm > 1.2 && scene.revealed > 4 ? 31 : 12)) return; // a handheld: the picture must not spend what the games need
+  if (hello?.fingers && !resized && !scene.held && !(testing && scene.follow) && time - last < (scene.calm > 1.2 && scene.revealed > 4 ? 31 : 12)) return; // a handheld: the picture must not spend what the games need
   last = time; if (!now) return;
   const resting = hello?.fingers && scene.calm > 1; if (!resting) slow += (dt - slow) * .12; if (!scene.fixed && !resting && // slow on purpose is not slow
     slow > .042 && scene.quality > .5 && scene.revealed > 1.5) { scene.lighter(); slow = .02; scene.resize(); } // a modest card gets a lighter picture

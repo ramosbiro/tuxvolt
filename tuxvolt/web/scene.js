@@ -180,7 +180,7 @@ const PRODUCTS = {
 export class Scene {
   constructor(canvas) {
     this.canvas = canvas;
-    this.gl = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: 'low-power' });
+    this.gl = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: 'low-power', preserveDrawingBuffer: true }); // the page is drawn again more often than the picture: without the last picture kept, it would flash black
     this.ground = new T.Color(0); this.gl.setClearColor(this.ground, 1);
     this.world = new T.Scene();
     this.camera = new T.PerspectiveCamera(34, 1, .1, 60);
@@ -963,6 +963,7 @@ export class Scene {
     e.turn += (g.turn + drift - e.turn) * k * 1.4; e.tilt += (g.tilt - e.tilt) * k * 1.4; e.far += (g.far * (this.zoom || 1) - e.far) * k; const room = this.side == null || !this.product?.quiet ? g.shift : this.aim ? (.31 - this.side) / 2 : this.whole ? .013 - this.side / 2 : g.shift; this.shift += (room - this.shift) * k; this.rise += (g.rise - this.rise) * k; // the middle of what the bar and the words leave free
     this.look.lerp(pivot, k);
     this.camera.position.set(this.look.x + Math.sin(e.turn) * Math.cos(e.tilt) * e.far, this.look.y + Math.sin(e.tilt) * e.far, this.look.z + Math.cos(e.turn) * Math.cos(e.tilt) * e.far);
+    this.camera.up.set(-Math.sin(e.turn) * Math.sin(e.tilt), Math.cos(e.tilt), -Math.cos(e.turn) * Math.sin(e.tilt)); // square to the sight: from straight above the picture would flip from side to side
     this.camera.lookAt(this.look);
     const away = !!this.product?.back && !!this.whole && V(0, 1, 0).applyQuaternion(body.quaternion).dot(V(0, 0, 0).subVectors(this.camera.position, this.look).normalize()) < .25;
     const near = !!this.whole && (this.zoom || 1) < .78; if (near !== this.close) { this.close = near; this.approached?.(near); }
