@@ -73,22 +73,25 @@ const at = (object, x, y, z) => { object.position.set(x, y, z); return object; }
 class Towers {
   constructor(count, columns, w, d, tall, gap = .72, slim = () => 1, from = .28, to = .96) {
     const g = new T.BoxGeometry(1, 1, 1); g.translate(0, .5, 0);
-    this.values = new Float32Array(count); this.goals = new Float32Array(count); this.tall = tall; this.count = count;
+    this.values = new Float32Array(count); this.goals = new Float32Array(count); this.tall = tall; this.count = count; this.columns = columns;
     this.heat = new T.InstancedBufferAttribute(new Float32Array(count), 1);
     g.setAttribute('aHeat', this.heat);
-    this.mesh = new T.InstancedMesh(g, new T.ShaderMaterial({ uniforms: { ...shared, uFrom: { value: from }, uTo: { value: to } }, vertexShader: `attribute float aHeat; varying float vHeat; varying float vUp; ${WORLD} void main(){vHeat=aHeat;vUp=position.y;vLocal=position;vec4 w=modelMatrix*instanceMatrix*vec4(position,1.);vWorld=w.xyz;vNormalW=normalize(mat3(modelMatrix)*normal);gl_Position=projectionMatrix*viewMatrix*w;}`,
-      fragmentShader: `${PAINT}${SWEEP} uniform float uFrom,uTo; varying float vHeat; varying float vUp; void main(){if(edge()<0.)discard;float lit=.55+.45*dot(normalize(vNormalW),normalize(vec3(.4,1.,.3)));vec3 base=paint(mix(uFrom,uTo,min(1.,vHeat)));vec3 c=base*(.10+vHeat*.75)*(.25+.75*vUp*vUp)*lit;c+=base*step(.97,vUp)*(.06+vHeat*.55)+paint(.9)*ring();gl_FragColor=vec4(c,1.);}` }), count);
+    this.mesh = new T.InstancedMesh(g, new T.ShaderMaterial({ uniforms: { ...shared, uFrom: { value: from }, uTo: { value: to } }, vertexShader: `attribute float aHeat; attribute vec4 aTint; varying vec4 vTint; varying float vHeat; varying float vUp; ${WORLD} void main(){vTint=aTint;vHeat=aHeat;vUp=position.y;vLocal=position;vec4 w=modelMatrix*instanceMatrix*vec4(position,1.);vWorld=w.xyz;vNormalW=normalize(mat3(modelMatrix)*normal);gl_Position=projectionMatrix*viewMatrix*w;}`,
+      fragmentShader: `${PAINT}${SWEEP} uniform float uFrom,uTo; varying vec4 vTint; varying float vHeat; varying float vUp; void main(){if(edge()<0.)discard;float lit=.55+.45*dot(normalize(vNormalW),normalize(vec3(.4,1.,.3)));vec3 base=mix(paint(mix(uFrom,uTo,min(1.,vHeat))),vTint.rgb,vTint.a);vec3 c=base*(.10+vHeat*.75)*(.25+.75*vUp*vUp)*lit;c+=base*step(.97,vUp)*(.06+vHeat*.55)+paint(.9)*ring();gl_FragColor=vec4(c,1.);}` }), count);
+    this.tints = new T.InstancedBufferAttribute(new Float32Array(count * 4), 4); g.setAttribute('aTint', this.tints); this.foot = 0; this.flat = false; // flat: as high lit as dark, like a lamp
     this.mesh.frustumCulled = false;
     const rows = Math.ceil(count / columns), m = new T.Matrix4();
     this.place = Array.from({ length: count }, (_, n) => ({ x: ((n % columns) + .5) / columns * w - w / 2, z: (Math.floor(n / columns) + .5) / rows * d - d / 2, w: w / columns * gap * slim(n), d: d / rows * gap * slim(n) }));
     this.matrix = m;
     this.move(1);
   }
+  /** Colors of their own: [r, g, b] for each. */
+  dye(colors) { colors.forEach((c, n) => this.tints.array.set([...c, 1], n * 4)); this.tints.needsUpdate = true; }
   set(values) { for (let n = 0; n < this.count; n++) this.goals[n] = values[n] || 0; }
   move(share) {
     for (let n = 0; n < this.count; n++) {
       const v = this.values[n] += (this.goals[n] - this.values[n]) * share, p = this.place[n];
-      this.matrix.makeScale(p.w, .012 + v * this.tall, p.d); this.matrix.setPosition(p.x, 0, p.z);
+      this.matrix.makeScale(p.w, .012 + this.foot + (this.flat ? 1 : v) * this.tall, p.d); this.matrix.setPosition(p.x, 0, p.z);
       this.mesh.setMatrixAt(n, this.matrix); this.heat.array[n] = v;
     }
     this.mesh.instanceMatrix.needsUpdate = this.heat.needsUpdate = true;
@@ -116,15 +119,37 @@ class Stream {
     const g = new T.BufferGeometry(), a = new Float32Array(count), s = new Float32Array(count * 3);
     for (let n = 0; n < count; n++) { a[n] = (n + Math.random() * .6) / count; for (let i = 0; i < 3; i++) s[n * 3 + i] = (Math.random() - .5) * 2; }
     g.setAttribute('position', new T.BufferAttribute(s, 3)); g.setAttribute('aAt', new T.BufferAttribute(a, 1));
-    this.u = { ...shared, uA: { value: V(0, 0, 0) }, uB: { value: V(0, 0, 0) }, uC: { value: V(0, 0, 0) }, uFlow: { value: 0 }, uHeat: { value: .6 }, uPower: { value: .4 }, uSize: { value: size }, uSpread: { value: spread }, uScale: { value: 1 }, uTint: { value: V(0, 0, 0) }, uOwn: { value: 0 } };
+    this.u = { ...shared, uA: { value: V(0, 0, 0) }, uB: { value: V(0, 0, 0) }, uC: { value: V(0, 0, 0) }, uFlow: { value: 0 }, uHeat: { value: .6 }, uPower: { value: .4 }, uSize: { value: size }, uSpread: { value: spread }, uScale: { value: 1 }, uTint: { value: V(0, 0, 0) }, uOwn: { value: 0 }, uOnce: { value: 0 } };
     this.points = new T.Points(g, new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, uniforms: this.u,
-      vertexShader: `attribute float aAt; uniform vec3 uA,uB,uC; uniform float uFlow,uSize,uSpread,uScale; varying float vT; void main(){float t=fract(aAt+uFlow);vT=t;vec3 p=mix(mix(uA,uC,t),mix(uC,uB,t),t)+position*uSpread*(.25+t);vec4 v=viewMatrix*vec4(p,1.);gl_Position=projectionMatrix*v;gl_PointSize=uSize*uScale*(.7+.6*fract(aAt*37.))/-v.z;}`,
+      vertexShader: `attribute float aAt; uniform vec3 uA,uB,uC; uniform float uFlow,uSize,uSpread,uScale,uOnce; varying float vT; void main(){float t=uOnce>.5?clamp(aAt*.3+uFlow,0.,1.):fract(aAt+uFlow);vT=t;vec3 p=mix(mix(uA,uC,t),mix(uC,uB,t),t)+position*uSpread*(.25+t);vec4 v=viewMatrix*vec4(p,1.);gl_Position=projectionMatrix*v;gl_PointSize=uSize*uScale*(.7+.6*fract(aAt*37.))/-v.z;}`,
       fragmentShader: `${PAINT} uniform float uHeat,uPower,uSpread,uReveal,uOwn; uniform vec3 uTint; varying float vT; void main(){float d=length(gl_PointCoord-.5);float f=smoothstep(.5,.0,d);f*=f;float ends=smoothstep(0.,.08,vT)*smoothstep(1.,uSpread>0.?.2:.9,vT);gl_FragColor=vec4(mix(paint(uHeat),uTint,uOwn)*f*ends*uPower*smoothstep(.5,2.5,uReveal),1.);}` }));
     this.points.frustumCulled = false;
     scene.add(this.points);
     this.load = 0; this.goal = 0;
   }
   move(dt) { this.load += (this.goal - this.load) * Math.min(1, dt * 3); this.u.uFlow.value = (this.u.uFlow.value + dt * (.05 + .75 * this.load)) % 1; this.u.uPower.value = .28 + 1.1 * this.load; }
+}
+
+/** Who has the memory: the programs, the graphics card that borrows from it, what is kept just in case, and what is free. */
+export function share(now) {
+  const m = now.memory, card = Math.min(m.used, now.graphics.reduce((t, g) => t + (g.shared || 0), 0)), kept = Math.min(m.cached || 0, m.total - m.used);
+  return [['ram_programs', m.used - card, [.04, .42, 1.1], 1], ['ram_graphics', card, [1.15, .34, .03], 1], ['cached', kept, [.34, .16, .85], .42], ['free', m.total - m.used - kept, [.30, .42, .52], .13]].map(([words, size, color, lit]) => ({ words, size, part: size / m.total, color, lit }));
+}
+
+/** What a graphics card does, seen: a picture made block by block, as fast as the card works. */
+class Easel {
+  constructor(w, h) {
+    this.u = { ...shared, uPhase: { value: 0 }, uOn: { value: 0 } };
+    this.mesh = new T.Mesh(new T.PlaneGeometry(w, h), new T.ShaderMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending, uniforms: this.u, vertexShader: `varying vec2 vAt; void main(){vAt=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+      fragmentShader: `${PAINT} uniform float uPhase,uOn,uTime; varying vec2 vAt;
+        float hash(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5);}
+        vec3 land(vec2 p,float t){float x=(p.x-.5)*1.6,y=p.y-.42;vec3 c;if(y<0.){float z=.16/(-y+.012);float a=abs(fract(z*1.4+t)-.5),b=abs(fract(x*z*1.5)-.5);float w=.04+z*.012;c=paint(.35)*(smoothstep(w,0.,a)+smoothstep(w,0.,b))*smoothstep(9.,1.,z)+paint(.2)*.06;}
+          else{float hill=.10+.05*sin(x*7.+1.)+.03*sin(x*17.)+.02*sin(x*31.);float r=length(vec2(x-.12,y-.24));c=paint(.22)*(.10+.25*(1.-y));float sun=smoothstep(.17,.163,r)*step(.35,fract(y*26.)+smoothstep(.1,.3,y));c+=paint(.8)*sun*1.1+paint(.7)*exp(-r*7.)*.35;if(y<hill){c=paint(.28)*(.10+smoothstep(.012,0.,abs(y-hill))*1.2+.35*smoothstep(.03,0.,abs(fract(x*9.+y*7.)-.5)));}}return c;}
+        void main(){vec2 grid=vec2(16.,10.),tile=floor(vAt*grid),in1=fract(vAt*grid);float turn=hash(tile)*.28+.72*(1.-tile.y/9.)*.9,at=fract(uPhase)*1.15,frame=floor(uPhase);float done=step(turn,at),fresh=done*smoothstep(.14,0.,at-turn);
+          vec3 c=land(vAt,(frame-1.+done)*.22)*(.62+.38*done);vec2 e=min(in1,1.-in1);float rim=smoothstep(.09,0.,min(e.x,e.y));c+=paint(.9)*fresh*(.22+rim*.9);c+=paint(.3)*rim*.035;vec2 b=min(vAt,1.-vAt);c+=paint(.45)*smoothstep(.012,0.,min(b.x*1.6,b.y))*1.3;gl_FragColor=vec4(c*uOn,1.);}` }));
+    this.mesh.raycast = () => {}; this.mesh.visible = false;
+  }
+  move(dt, on, load) { this.u.uOn.value += ((on ? 1 : 0) - this.u.uOn.value) * Math.min(1, dt * 2.5); this.mesh.visible = this.u.uOn.value > .01; this.u.uPhase.value = (this.u.uPhase.value + dt * (.25 + 2.2 * load)) % 4096; }
 }
 
 // ---- the kinds of machines -------------------------------------------------
@@ -149,7 +174,7 @@ const PRODUCTS = {
   // Legion Go 8APU1: gamepad 210 × 131 × 20.1 mm, 298.83 × 131 × 40.7 mm with the controllers; 8.8" 16:10 screen
   // ROG Flow Z13 2022 (GZ301): tablet 302 × 204 × 12–15.9 mm, 13.4" 16:10; keyboard cover 302 × 220 × 5.6 mm
   'flow-z13-2022': { kind: 'tablet', size: [2.8, 1.86], cpu: [-.42, -.34, .52], gpu: [.42, -.34, .44], memory: [-.42, .12, .7, .16], disk: [.5, .1, .5, .16], battery: [0, .56, 2.4, .42], net: [-1.15, -.2, .24, .22], fans: [[-1.12, -.62, .3], [1.12, -.62, .3]], build: 'flowZ13', far: 9.6, tilt: .86, rise: .2 },
-  'legion-go': { kind: 'handheld', size: [2.0, 1.22], cpu: [-.22, -.12, .46], gpu: [.397, .02, .28], memory: [-.22, .26, .5, .12], disk: [.397, .26, .42, .12], battery: [0, .44, 1.7, .26], net: [-.78, -.3, .2, .18], fans: [[.495, -.33, .19]], build: 'legionGo', quiet: true, far: 6.5, tilt: 1.14, rise: .03, shift: -.075, back: true },
+  'legion-go': { kind: 'handheld', size: [2.0, 1.22], cpu: [-.38, -.34, .36], gpu: [.0, -.34, .25], memory: [-.14, .0, .6, .17], disk: [-.82, .26, .45, .236], battery: [.22, .33, 1.54, .36], net: [-.84, -.12, .2, .14], drive: 'M.2 2242', slot: [-.37, -.585], ram: 'LPDDR5X', fans: [[.495, -.33, .19]], build: 'legionGo', quiet: true, far: 6.5, tilt: 1.14, rise: .03, shift: -.075, back: true },
 };
 
 export class Scene {
@@ -161,7 +186,7 @@ export class Scene {
     this.camera = new T.PerspectiveCamera(34, 1, .1, 60);
     this.look = V(0, 0, 0); this.eye = { turn: -.55, tilt: .62, far: 8.4 }; this.goal = { look: V(0, 0, 0), turn: -.55, tilt: .62, far: 7.2, shift: 0, rise: 0 }; this.shift = 0; this.rise = 0;
     this.spin = new T.Quaternion(); this.upright = true; // how the machine was turned by a hand: to any side, with no end
-    this.hand = { x: 0, y: 0 };
+    this.slide = [0, 0]; this.hand = { x: 0, y: 0 };
     this.open = 0; this.openGoal = .5; this.parts = {}; this.links = []; this.layers = []; this.fans = []; this.motion = true; this.started = 0; this.revealed = 0; this.calm = 0;
     const context = this.gl.getContext(), about = context.getExtension('WEBGL_debug_renderer_info'), soft = /swiftshader|llvmpipe|softpipe|software|basic render/i.test(about ? context.getParameter(about.UNMASKED_RENDERER_WEBGL) : ''); // no graphics card: the processor draws
     this.composer = new EffectComposer(this.gl, new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType, samples: soft ? 0 : 4 }));
@@ -193,9 +218,9 @@ export class Scene {
   }
 
   _hand() {
-    // one finger turns it; two bring it near or far, twist it, and turn it too when they go together
+    // one finger turns it; two bring it near or far, twist it, and take it to another place of the screen
     const c = this.canvas, fingers = new Map(); let moved = 0, many = false, pinch = null, last = 0, at = 0;
-    const near = k => { this.zoom = Math.min(1.8, Math.max(.4, (this.zoom || 1) * k)); };
+    const near = k => { this.zoom = Math.min(1.8, Math.max(.3, (this.zoom || 1) * k)); };
     const pair = () => { const [a, b] = [...fingers.values()]; return { d: Math.max(1, Math.hypot(a[0] - b[0], a[1] - b[1])), way: Math.atan2(b[1] - a[1], b[0] - a[0]), x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2 }; };
     c.addEventListener('pointerdown', e => {
       if (!fingers.size) { moved = 0; many = false; }
@@ -209,7 +234,7 @@ export class Scene {
       fingers.set(e.pointerId, [e.clientX, e.clientY]); moved += Math.abs(dx) + Math.abs(dy);
       if (fingers.size === 2 && pinch) {
         const now = pair(), twist = Math.atan2(Math.sin(now.way - pinch.way), Math.cos(now.way - pinch.way));
-        near(pinch.d / now.d); this.roll((now.x - pinch.x) * this.grasp(), (now.y - pinch.y) * this.grasp(), -twist);
+        near(pinch.d / now.d); this.roll(0, 0, -twist); this.slide[0] += (now.x - pinch.x) / c.clientWidth; this.slide[1] += (now.y - pinch.y) / c.clientHeight; this.slide = this.slide.map(v => Math.min(.6, Math.max(-.6, v)));
         const from = pinch.from; pinch = { ...now, from }; if (this.aim && this.zoom >= 1.8 && now.d < from * .5) { pinch = null; this.back?.(); } return;
       }
       if (fingers.size !== 1 || many && moved < 24) return;
@@ -233,9 +258,9 @@ export class Scene {
   /** Turns the machine as if a hand held it: about the up and the right of whoever looks, so it never gets to an end. */
   roll(x, y, twist = 0) {
     const m = this.camera.matrixWorld, up = V(0, 0, 0).setFromMatrixColumn(m, 1), right = V(0, 0, 0).setFromMatrixColumn(m, 0), q = new T.Quaternion();
-    this.spin.premultiply(q.setFromAxisAngle(up, x)).premultiply(q.setFromAxisAngle(right, y)).premultiply(q.setFromAxisAngle(V(0, 0, 0).setFromMatrixColumn(m, 2), twist)).normalize(); this.upright = false; this.calm = 0;
+    this.spin.premultiply(q.setFromAxisAngle(up, x)).premultiply(q.setFromAxisAngle(right, y)).premultiply(q.setFromAxisAngle(V(0, 0, 0).setFromMatrixColumn(m, 2), twist)).normalize(); this.upright = this.home = false; this.calm = 0;
   }
-  settle() { this.upright = true; this.hand.x = this.hand.y = 0; }
+  settle() { this.upright = true; this.home = true; this.hand.x = this.hand.y = 0; }
   /** By itself, after a while with nobody touching: a whole turn, slow, nodding so that the top and the bottom are seen too. */
   _show(dt) {
     const m = this.camera.matrixWorld, up = V(0, 0, 0).setFromMatrixColumn(m, 1), right = V(0, 0, 0).setFromMatrixColumn(m, 0), q = new T.Quaternion();
@@ -257,11 +282,11 @@ export class Scene {
   build(kind, info) {
     if (this.body) this.world.remove(this.body);
     this.links.forEach(l => this.world.remove(l.stream.points));
-    this.parts = {}; this.links = []; this.layers = []; this.fans = []; this.air = []; this.breath = [];
+    this.parts = {}; this.links = []; this.layers = []; this.fans = []; this.air = []; this.breath = []; this.work = []; this.easel = null;
     const P = PRODUCTS[info.product], K = P || KINDS[kind] || KINDS.laptop, body = this.body = new T.Group(), _ = this.stance = null, board = this.board = new T.Group(), line = rim(.3, .8), hot = rim(.62, .8);
     if (P) kind = P.kind;
     this.kind = KINDS[kind] ? kind : 'laptop'; this.product = P || null; this.stand = !!K.stand; const box = kind === 'desktop' || kind === 'tower';
-    this.world.add(body); body.add(board);
+    this.world.add(body); body.add(board); this.board = board;
     const [W, D] = K.size;
     const layer = (object, y, gap) => { object.userData = { y, gap }; body.add(object); this.layers.push(object); return object; };
     // the board itself, with its traces
@@ -274,7 +299,7 @@ export class Scene {
     // processor: the threads are a skyline on it
     const c = K.cpu, cpu = new T.Group(), threads = Math.max(1, info.threads), columns = Math.max(1, Math.round(Math.sqrt(threads * 1.25))), small = new Set(info.efficient);
     cpu.add(at(solid(plate(c[2], .05, c[2], .03), chip(), hot), 0, 0, 0), at(solid(plate(c[2] * .8, .03, c[2] * .8, .02), chip(), null), 0, .04, 0));
-    const towers = new Towers(threads, columns, c[2] * .72, c[2] * .72, .52, .74, n => small.has(n) ? .66 : 1); towers.mesh.position.y = .055; cpu.add(towers.mesh);
+    const towers = new Towers(threads, columns, c[2] * .72, c[2] * .72, .52, .74, n => small.has(n) ? .66 : 1); towers.mesh.position.y = .055; towers.foot = .05; cpu.add(towers.mesh); // a core at rest is still there
     Object.assign(put('cpu', cpu, c[0], c[1]), { towers });
     // graphics
     info.graphics.slice(0, 2).forEach((id, n) => {
@@ -283,7 +308,7 @@ export class Scene {
         const w = p[2], d = p[3] || p[2];
         g.add(solid(plate(w, .05, d, .03), chip(), hot));
         const grid = new Towers(96, box ? 24 : 12, w * (box ? .9 : .66), d * .66, .22, .8); grid.mesh.position.y = .03; g.add(grid.mesh);
-        if (!box) for (let i = 0; i < 4; i++) g.add(at(solid(plate(.1, .035, .16, .01), chip(.35), null), (i % 2 ? 1 : -1) * (w / 2 + .09), 0, (i < 2 ? -1 : 1) * w * .24));
+        if (!box && !P?.quiet) for (let i = 0; i < 4; i++) g.add(at(solid(plate(.1, .035, .16, .01), chip(.35), null), (i % 2 ? 1 : -1) * (w / 2 + .09), 0, (i < 2 ? -1 : 1) * w * .24));
         Object.assign(put('gpu.' + id, g, p[0], p[1]), { grid, wave: 0 });
       } else {
         g.add(solid(plate(.2, .05, .2, .02), chip(), hot));
@@ -292,21 +317,38 @@ export class Scene {
     });
     // memory
     const m = K.memory, mem = new T.Group(), tall = m[3] > m[2];
-    mem.add(solid(plate(m[2], .02, m[3], .02), chip(.3), line));
-    const cells = new Towers(8, tall ? 2 : 8, m[2] * .92, m[3] * .86, .1, .78, () => 1, .3, .6); cells.mesh.position.y = .01; mem.add(cells.mesh);
+    // a module: its black chips, its golden contacts with the notch; or, where it is soldered, only the chips. On them 32 lamps, lit what is in use
+    const long = tall ? m[3] : m[2], deep = tall ? m[2] : m[3], lay = new T.Group(), n8 = P?.ram ? 2 : 8; if (tall) lay.rotation.y = Math.PI / 2; mem.add(lay);
+    if (!P?.ram) lay.add(solid(plate(long, .016, deep, .008), chip(.22), line), at(this._teeth(long * .9, deep * .13, 34, 14, hot), 0, .011, deep * .41));
+    for (let i = 0; i < n8; i++) { const a = ((i + .5) / n8 - .5) * long * .96, one = at(solid(plate(long * .96 / n8 * .94, .026, deep * (P?.ram ? .96 : .66), .006), ink(1, .7), line), a, .012, P?.ram ? 0 : -deep * .1); lay.add(one); if (P?.ram) one.add(at(this._stamp(P.ram, .2, .038), 0, .015, deep * .36)); }
+    const cells = new Towers(32, 8, long * .92, deep * (P?.ram ? .62 : .5), .008, .7); cells.flat = true; cells.mesh.position.set(0, .026, P?.ram ? -deep * .12 : -deep * .1); lay.add(cells.mesh);
     Object.assign(put('memory', mem, m[0], m[1]), { cells });
     // disks
-    info.disks.slice(0, box ? 4 : 2).forEach((id, n) => {
+    info.disks.filter((id, n) => !P?.drive || !n || id.startsWith('mmc')).slice(0, box ? 4 : 2).forEach((id, n) => {
+      if (P?.slot && id.startsWith('mmc')) { // a microSD card, 11 x 15 mm, in its slot of the top edge, with its contacts inwards
+        const w = .118, l = .16, g = new T.Group(), s = new T.Shape([[-w / 2, -l / 2], [w / 2, -l / 2], [w / 2, l * .16], [w * .36, l * .24], [w * .36, l / 2], [-w / 2, l / 2]].map(p => new T.Vector2(...p))), body3 = new T.ExtrudeGeometry(s, { depth: .014, bevelEnabled: false }); body3.rotateX(Math.PI / 2); body3.translate(0, .007, 0);
+        g.add(solid(body3, ink(1, .8), line), at(this._stamp('microSD', w * .86, .026), 0, .010, -l * .30), at(this._teeth(w * .74, l * .13, 8, -1, hot), -w * .05, .010, l * .40));
+        const blocks = new Towers(10, 10, w * .84, l * .13, .005, .74, () => 1, .26, .56); blocks.flat = true; blocks.mesh.position.set(0, .009, -l * .04); g.add(blocks.mesh); Object.assign(put('disk.' + id, g, P.slot[0], P.slot[1]), { blocks }); return;
+      }
       const bay = box && n > 0, d = bay ? [1.02, .98 + (n - 1) * (K.tall ? .34 : .28), .5, .22] : K.disk, g = new T.Group(); // the first on the board, the others in the bays
-      g.add(solid(plate(d[2], .03, d[3], .02), chip(.3), line));
-      const blocks = new Towers(5, 5, d[2] * .9, d[3] * .7, .07, .82, () => 1, .26, .56); blocks.mesh.position.y = .015; g.add(blocks.mesh);
+      let blocks;
+      if (bay) { g.add(solid(plate(d[2], .03, d[3], .02), chip(.3), line)); blocks = new Towers(10, 10, d[2] * .9, d[3] * .7, .03, .82, () => 1, .26, .56); blocks.mesh.position.y = .015; g.add(blocks.mesh); }
+      else { // an M.2 card: the contacts and their notch at one end, the controller, two chips of flash under the label, the half hole of the screw at the other
+        const card = new T.Group(), L = d[2], D2 = d[3]; if (P?.drive) card.rotation.y = Math.PI / 2; g.add(card);
+        card.add(solid(plate(L, .014, D2, .006), chip(.2), line)); const teeth = this._teeth(D2 * .92, L * .07, 20, 14, hot); teeth.rotation.y = Math.PI / 2; card.add(at(teeth, L * .465, .01, 0));
+        card.add(at(solid(new T.TorusGeometry(D2 * .1, .006, 6, 28, Math.PI).rotateX(Math.PI / 2).rotateY(Math.PI / 2), hot, null), -L / 2, .012, 0));
+        card.add(at(solid(plate(L * .17, .026, D2 * .5, .006), ink(1, .7), line), L * .30, .016, 0)); for (const x of [-.31, -.02]) card.add(at(solid(plate(L * .25, .03, D2 * .8, .006), ink(1, .7), line), L * x, .018, 0));
+        const label = at(this._stamp('SSD NVMe', L * .5, D2 * .24), -L * .165, .036, -D2 * .2), kind = at(this._stamp((P?.drive || 'M.2') + '  PCIe', L * .46, D2 * .13), -L * .165, .036, D2 * .04); card.add(label, kind);
+        blocks = new Towers(10, 10, L * .52, D2 * .16, .008, .74, () => 1, .26, .56); blocks.mesh.position.set(-L * .165, .034, D2 * .25); card.add(blocks.mesh);
+      }
+      blocks.flat = true;
       Object.assign(put('disk.' + id, g, d[0], d[1] + (bay ? 0 : n * (d[3] + .09))), { blocks });
     });
     // battery
     if (K.battery && info.battery) {
       const b = K.battery, g = new T.Group(), n = 6;
       g.add(solid(plate(b[2], .07, b[3], .05), shell(.45, .8), line));
-      const charge = new Towers(n, n, b[2] * .95, b[3] * .82, .05, .92, () => 1, .16, .3); charge.mesh.position.y = -.03; g.add(charge.mesh);
+      const charge = new Towers(n, n, b[2] * .95, b[3] * .82, .05, .92, () => 1, .16, .3); charge.mesh.position.y = -.03; charge.flat = true; g.add(charge.mesh);
       Object.assign(put('battery', g, b[0], b[1]), { charge });
     }
     // network
@@ -327,9 +369,60 @@ export class Scene {
     if (info.net) link('net.' + info.net, 'cpu', 26, 26, .3);
     link('battery', 'cpu', 40, 46, .26); if (gpu) link('battery', gpu, 40, 40, .26);
 
+    this._work(info);
     if (P) this['_' + P.build](layer, line); else this._case(this.kind, W, D, layer, line, K);
+    this._stage();
     shared.uReveal.value = -3.2; this.revealed = 0;
     this.focus(null);
+  }
+
+  /** The part that is looked at stays lit and the rest of the machine goes dark around it: every material learns to be dimmed, each mesh by its own measure. */
+  _stage() {
+    this.lit = { rest: 1 }; const owner = new Map();
+    for (const [name, p] of Object.entries(this.parts)) {
+      this.lit[name] = 1; p.base = p.group.position.y; const box = new T.Box3(); p.group.updateMatrixWorld(true); const back = p.group.matrixWorld.clone().invert(); p.group.traverse(o => { if (o.geometry && !o.isInstancedMesh && o !== this.easel?.mesh) { o.geometry.computeBoundingBox(); box.union(o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld).applyMatrix4(back)); } });
+      if (name !== 'fans') { // a frame that leaves the part again and again, as a sign: this one
+        const w = box.max.x + .035, d = box.max.z + .035, c = .04; p.frames = [0, .5].map(from => { const m = new T.Mesh(pen([[-w + c, -d], [w - c, -d], [w, -d + c], [w, d - c], [w - c, d], [-w + c, d], [-w, d - c], [-w, -d + c]], .011, true), rim(.72, 1.9)); m.material.side = T.DoubleSide; m.raycast = () => {}; m.visible = false; m.userData = { from, frame: true }; p.group.add(m); return m; });
+      }
+      for (const t of p.touch) t.traverse(o => owner.set(o, name));
+    }
+    this.world.traverse(o => {
+      const m = o.material; if (!m?.uniforms || o.isPoints || o === this.easel?.mesh) return; const name = owner.get(o) || 'rest';
+      if (!m.uniforms.uDim) { m.uniforms.uDim = { value: 1 }; const end = m.fragmentShader.lastIndexOf('}'); m.fragmentShader = 'uniform float uDim;' + m.fragmentShader.slice(0, end) + ';gl_FragColor.rgb*=uDim;}'; m.needsUpdate = true; }
+      o.onBeforeRender = () => { m.uniforms.uDim.value = o.userData.frame ? o.userData.glow || 0 : this.lit[name]; m.uniformsNeedUpdate = true; };
+    });
+  }
+
+  /** What each part does, seen only while that part is being looked at: packets that go from core to core, in and out. */
+  _work(info) {
+    const top = (towers, n) => { const v = V(towers.place[n].x, .012 + towers.foot + (towers.flat ? 1 : towers.values[n]) * towers.tall, towers.place[n].z); for (let o = towers.mesh; o && o.parent !== this.board; o = o.parent) if (o.parent?.parent) { o.updateMatrix(); v.applyMatrix4(o.matrix); if (o.parent.parent === this.board) break; } return v; }, any = n => Math.floor(Math.random() * n);
+    const busy = towers => { let all = 0; for (const v of towers.values) all += v + .03; let at = Math.random() * all; for (let n = 0; n < towers.count; n++) if ((at -= towers.values[n] + .03) <= 0) return n; return 0; };
+    const add = (name, count, speed, pick, size = 22) => { if (!this.parts[name]) return; for (let n = 0; n < count; n++) { const stream = new Stream(this.world, 26, size); stream.u.uOnce.value = 1; stream.points.visible = false; this.work.push({ name, stream, speed, pick, turn: (n + 1) / count, at: -Math.random() * 2, way: null }); } };
+    const arc = (a, b, up) => [a, a.clone().add(b).multiplyScalar(.5).setY(Math.max(a.y, b.y) + up), b];
+    const cpu = this.parts.cpu, t = cpu.towers, half = t.place.reduce((m, p) => Math.max(m, Math.abs(p.x) + p.w), 0) * 1.45;
+    const pin = () => { const s = (Math.random() - .5) * 1.8 * half, side = any(4); return V(side < 2 ? s : side === 2 ? half : -half, .03, side < 2 ? (side ? half : -half) : s); };
+    add('cpu', 30, 1.0, () => { const a = busy(t), from = top(t, a), r = Math.random(); if (r < .6) { const b = any(t.count), to = top(t, b === a ? (b + 1) % t.count : b); return { way: arc(from, to, .05 + from.distanceTo(to) * .45), heat: .45 + t.values[a] * .5 }; } return r < .8 ? { way: arc(pin(), from, .05), heat: .3 } : { way: arc(from, pin(), .05), heat: .85 }; });
+    const gpu = info.graphics[0] && 'gpu.' + info.graphics[0], card = this.parts[gpu];
+    if (card) {
+      const g = card.grid, wide = Math.max(.5, g.place.reduce((m, p) => Math.max(m, Math.abs(p.x)), 0) * 4.4); this.easel = new Easel(wide, wide * .625); const m = this.easel.mesh; m.position.set(0, wide * .74, -wide * .16); m.rotation.set(-.28, -.5, 0, 'YXZ'); card.group.add(m); this.easelOf = gpu;
+      add(gpu, 26, 1.1, () => { const from = top(g, any(g.count)); if (Math.random() < .45) { const to = top(g, any(g.count)); return { way: arc(from, to, .08), heat: .55 }; } m.updateMatrix(); const to = V((Math.random() - .5) * wide * .94, (Math.random() - .5) * wide * .58, 0).applyMatrix4(m.matrix); return { way: [from, from.clone().lerp(to, .5).add(V(0, .06, .05)), to], heat: .4 + Math.random() * .5 }; }, 18);
+    }
+    // what is what, pointed at: [words, where, how far up the label stands]
+    const N = this.notes = {}, c = this.product ? 1 : 1.3, size = name => { const b = this.parts[name] && new T.Box3().setFromObject(this.parts[name].touch[0]); return b ? b.getSize(V(0, 0, 0)).multiplyScalar(.5) : V(.2, .1, .2); };
+    { const s = t.place[t.columns] || t.place[0]; N.cpu = [['processor', V(half * .6, .1, -half * .7), 74, 1], ['n_cores', V(s.x, .2, s.z), 58]]; }
+    if (card) N[gpu] = [['graphics', V(size(gpu).x * .5, .03, size(gpu).z * .9), -46, 1], ['n_picture', this.easel.mesh.position.clone().add(V(-.1, .16, 0)), 34]];
+    { const s = size('memory'); N.memory = [['ram', V(s.x * .75, .04, -s.z * .5), 60, 1], ['n_chips', V(-s.x * .8, .04, 0), 44]]; }
+    for (const name of Object.keys(this.parts).filter(n => n.startsWith('disk.'))) { const s = size(name); N[name] = name.startsWith('disk.mmc') ? [['@ssd', V(s.x, .01, 0), 84, 1], ['n_pins', V(-s.x * .3, .012, s.z * .8), -34]] : this.product?.drive ? [['@ssd', V(s.x, .03, 0), 92, 1], ['n_pins', V(0, .03, -s.z * .93), 40], ['n_control', V(s.x * .3, .04, -s.z * .6), 22], ['n_flash', V(-s.x * .5, .04, s.z * .62), -34]] : [['@ssd', V(0, .03, -s.z), 60, 1]]; }
+    if (this.parts.battery) { const s = size('battery'); N.battery = [['battery', V(s.x * .3, .05, -s.z), 62, 1], ['n_cells', V(-s.x * .5, .05, 0), 54]]; }
+    N.fans = [['fan', V(0, .06, 0), 92, 1], ...this.product?.quiet ? [['n_cold', V(0, -1.0, .15), -20], ['n_hot', V(-.12, -.06, -.62), -44]] : []];
+    // the others give and take: towards the processor when they are read, from it when they are written
+    for (const [name, p] of Object.entries(this.parts)) {
+      const towers = p.cells || p.blocks || p.charge; if (!towers) continue;
+      const way = V(0, 0, 0).subVectors(cpu.group.position, p.group.position).setY(0).normalize();
+      add(name, name === 'battery' ? 22 : 18, .9, () => { const a = busy(towers), near = top(towers, a); near.x += (Math.random() - .5) * towers.place[a].w * .8; near.z += (Math.random() - .5) * towers.place[a].d * .8; const far = near.clone().addScaledVector(way, .5 + Math.random() * .25).setY(.05);
+        if (name === 'memory' && Math.random() < .4) { const to = top(towers, any(towers.count)); return { way: arc(near, to, .08), heat: .5 }; }
+        const n = this.now, d = name.startsWith('disk.') && n?.disks.find(d => 'disk.' + d.name === name), out = name === 'battery' ? n?.battery?.state !== 'charging' : d ? Math.random() * (d.read + d.write + 2) < d.read + 1 : Math.random() < .5; return { way: out ? arc(near, far, .14) : arc(far, near, .14), heat: out ? .8 : .35 }; }, name === 'battery' ? 26 : 20);
+    }
   }
 
   _case(kind, W, D, layer, line, K) {
@@ -434,7 +527,7 @@ export class Scene {
     if (this.fans[0]) { const fins = new T.Group(); for (let i = 0; i < 18; i++) fins.add(at(solid(plate(.006, .07, .075, .002), chip(.4), null), -.319 + i * .026, 0, -.27)); for (const z of [-.23, -.31]) fins.add(at(solid(plate(.46, .012, .008, .003), chip(.5), null), -.098, .035, z));
       const housing = new T.Mesh(pen([[.135, -.225], ...Array.from({ length: 20 }, (_, i) => { const a = (-40 + i * 160 / 19) * Math.PI / 180; return [.215 * Math.cos(a), .215 * Math.sin(a)]; }), [-.327, .06], [-.327, -.225]], .008, true), fine); housing.position.y = .04; fins.add(housing); this.fans[0].group.add(fins);
       // only while the fan is being looked at: cold air in through the grille of the back, blue, and hot air out of the four holes of the top edge, red
-      const breath = (hot, ...way) => { const stream = new Stream(this.world, hot ? 190 : 170, hot ? 46 : 50, hot ? .06 : .13); stream.u.uOwn.value = 1; stream.u.uTint.value.set(...(hot ? [2.2, .16, .04] : [.06, .55, 2.6])); stream.points.visible = false; this.breath.push({ hot, stream, way: way.map(([x, y, z]) => V(x, y, z)) }); };
+      const breath = (hot, ...way) => { const stream = new Stream(this.world, hot ? 190 : 170, hot ? 46 : 50, hot ? .06 : .13); stream.u.uOwn.value = 1; stream.u.uTint.value.set(...(hot ? [1.35, .05, .015] : [.06, .55, 2.6])); stream.points.visible = false; this.breath.push({ hot, stream, way: way.map(([x, y, z]) => V(x, y, z)) }); };
       for (const x of [.28, .514]) for (const y of [-.003, -.089]) breath(true, [x, y, -.56], [x, y, -.75], [x * 1.12 - .04, y * 2 + .42, -1.5]);
       for (const x of [.37, .62]) for (const z of [-.42, -.24]) breath(false, [.495 + (x - .495) * .5, -.02, -.33 + (z + .33) * .5], [x, -.45, z], [x * 1.3 - .15, -1.45, z * 1.5 + .15]); // written from the fan outwards, and run backwards
     }
@@ -596,6 +689,19 @@ export class Scene {
     return p;
   }
 
+  /** Golden contacts in a row, one missing for the notch. */
+  _teeth(w, d, count, notch, material) {
+    const s = w / count, shapes = Array.from({ length: count }, (_, n) => n).filter(n => n !== notch).map(n => { const x = (n + .5) * s - w / 2, r = s * .34; return new T.Shape([[x - r, -d / 2], [x + r, -d / 2], [x + r, d / 2], [x - r, d / 2]].map(p => new T.Vector2(...p))); });
+    const g = new T.ShapeGeometry(shapes); g.rotateX(-Math.PI / 2); return new T.Mesh(g, material);
+  }
+  /** Words printed on a part, as on the real ones. */
+  _stamp(words, w, h) {
+    const c = document.createElement('canvas'); c.height = 64; c.width = Math.round(64 * w / h); const g = c.getContext('2d'); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; let size = 56; do g.font = `650 ${size--}px Saira, sans-serif`; while (g.measureText(words).width > c.width * .96 && size > 8); g.fillText(words, c.width / 2, 34);
+    const map = new T.CanvasTexture(c); map.anisotropy = 8;
+    const m = new T.Mesh(new T.PlaneGeometry(w, h).rotateX(-Math.PI / 2), new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, uniforms: { ...shared, uMap: { value: map } }, vertexShader: 'varying vec2 vAt; void main(){vAt=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'uniform sampler2D uMap; uniform float uReveal; varying vec2 vAt; void main(){gl_FragColor=vec4(vec3(.62,.8,.95)*texture2D(uMap,vAt).a*smoothstep(.5,2.5,uReveal),1.);}' }));
+    return m;
+  }
+
   /** Copper lines between the places of the parts, with their corners at 45 degrees. */
   _traces(w, d, K) {
     const c = document.createElement('canvas'), s = 360; c.width = w * s; c.height = d * s;
@@ -619,8 +725,8 @@ export class Scene {
     const P = this.parts, cpu = heatOf(now.cpu.temperature);
     if (P.cpu) { P.cpu.goal = now.cpu.temperature == null ? .3 + now.cpu.load / 180 : cpu; P.cpu.load = now.cpu.load / 100; P.cpu.towers.set(now.cpu.threads.map(v => v / 100)); }
     for (const one of now.graphics) { const p = P['gpu.' + one.card]; if (p) { p.goal = one.state !== 'awake' ? .12 : one.temperature == null ? .3 + (one.load || 0) / 180 : heatOf(one.temperature); p.load = (one.load || 0) / 100; } }
-    if (P.memory) { P.memory.goal = .3 + now.memory.load / 300; P.memory.load = now.memory.load / 100; P.memory.cells.set(Array.from({ length: 8 }, (_, n) => Math.min(1, Math.max(0, now.memory.load / 100 * 8 - n)))); }
-    for (const one of now.disks) { const p = P['disk.' + one.name]; if (p) { p.goal = one.temperature == null ? .35 : heatOf(one.temperature); p.load = one.load / 100; p.busy = Math.min(1, Math.log10(1 + (one.read + one.write) / 1e5) / 4); const full = one.room ? one.used / one.room : .2; p.blocks.set(Array.from({ length: 5 }, (_, n) => .15 + .85 * Math.min(1, Math.max(0, full * 5 - n)))); } }
+    if (P.memory) { P.memory.goal = .3 + now.memory.load / 300; P.memory.load = now.memory.load / 100; this.ram = share(now); let at = 0; const ends = this.ram.map(r => at += r.part * 32), which = Array.from({ length: 32 }, (_, n) => Math.max(0, ends.findIndex(e => n + .5 < e))); P.memory.cells.set(which.map(n => this.ram[n].lit)); P.memory.cells.dye(which.map(n => this.ram[n].color)); }
+    for (const one of now.disks) { const p = P['disk.' + one.name]; if (p) { p.goal = one.temperature == null ? .35 : heatOf(one.temperature); p.load = one.load / 100; p.busy = Math.min(1, Math.log10(1 + (one.read + one.write) / 1e5) / 4); const full = one.room ? one.used / one.room : .2; p.blocks.set(Array.from({ length: 10 }, (_, n) => .12 + .88 * Math.min(1, Math.max(0, full * 10 - n)))); } }
     if (P.battery && now.battery) { P.battery.goal = .5; P.battery.load = Math.min(1, (now.battery.watts || 0) / 60); P.battery.charge.set(Array.from({ length: 6 }, (_, n) => Math.min(1, Math.max(0, now.battery.level / 100 * 6 - n)))); }
     for (const one of now.network) { const p = P['net.' + one.name]; if (p) { p.goal = .4; p.load = Math.min(1, Math.log10(1 + (one.received + one.sent) / 1e4) / 4); } }
     this.fans.forEach((f, n) => { f.speed = now.fans[n]?.[1] ?? 0; });
@@ -631,13 +737,20 @@ export class Scene {
   focus(name, view) {
     const p = name && this.parts[name], wide = this.gl.domElement.clientWidth / Math.max(1, this.gl.domElement.clientHeight), narrow = wide < 1 ? 1.5 : wide < 1.3 ? 1.18 : 1, stand = this.stand;
     this.aim = p ? name : null; this.settle(); this.calm = 0; this.whole = !p && !view; this.zoom = 1;
-    if (p) { this.openGoal = 1; this.goal = { turn: stand ? -.3 : -.7, tilt: stand ? .12 : .5, far: (name === 'battery' || name === 'fans' ? 3.8 : 2.7) * narrow, shift: wide < 1 ? 0 : .2, rise: wide < 1 ? .2 : 0 }; if (name === 'fans' && this.product?.quiet) { this.openGoal = .4; Object.assign(this.goal, { turn: 2.78, tilt: .34, far: 4.5 * narrow }); } }
+    if (p) { this.openGoal = 1; this.goal = { turn: stand ? -.3 : -.7, tilt: stand ? .12 : .5, far: (name === 'battery' || name === 'fans' ? 3.8 : 2.7) * narrow, shift: wide < 1 ? 0 : .2, rise: wide < 1 ? .2 : 0 }; if (name === 'fans' && this.product?.quiet) { this.openGoal = .4; Object.assign(this.goal, { turn: 2.78, tilt: .34, far: 3.9 * narrow }); }
+      else if (this.product?.quiet) { this.openGoal = .4; Object.assign(this.goal, { cpu: { turn: -.6, tilt: .62, far: 1.9 }, battery: { turn: -.3, tilt: .75, far: 3.5 }, memory: { turn: -.45, tilt: .7, far: 1.7 } }[name] || (name.startsWith('disk.mmc') ? { turn: -.45, tilt: .8, far: 1.05 } : null) || (name.startsWith('gpu') ? { turn: -.5, tilt: .4, far: 1.9 } : { turn: -.45, tilt: .7, far: 1.7 })); this.goal.far *= narrow; }
+      if (wide >= 1) this.goal.shift = .13; }
     else if (view) { this.openGoal = view === 'computer' ? 1 : this.product ? .12 : .35; this.goal = { turn: view === 'processes' ? .6 : .5, tilt: stand ? .18 : view === 'sensors' ? 1.2 : .7, far: (view === 'computer' ? 10 : 9) * narrow, shift: wide < 1 ? 0 : .24, rise: wide < 1 ? .26 : 0 }; }
     else if (this.product) { this.openGoal = .03; this.goal = { turn: 0, tilt: this.product.tilt, far: this.product.far * narrow, shift: wide < 1 ? 0 : this.product.shift || 0, rise: this.product.rise }; } // a real machine: whole, from the front, as in the maker's photo
     else { this.openGoal = .55; this.goal = { turn: this.kind === 'laptop' ? -.42 : -.5, tilt: stand ? .16 : .56, far: ({ desktop: 9.6, tower: 11.6, allinone: 9.6, mini: 7.2 }[this.kind] || (this.kind === 'laptop' ? 10.2 : this.kind === 'tablet' ? 9.4 : 8.8)) * narrow, shift: 0, rise: .085 }; }
   }
   /** Energy goes through the whole machine: a change of mode. */
   pulse(name = 'cpu') { const p = this.parts[name] || this.parts.cpu; p.anchor.getWorldPosition(shared.uPulseFrom.value); shared.uPulse.value = 0; }
+  /** Where the words about the part in sight go: [words, x, y, height, main]. */
+  labels() {
+    const p = this.parts[this.aim], list = this.notes?.[this.aim]; if (!p || !list) return [];
+    const w = this.canvas.clientWidth, h = this.canvas.clientHeight; return list.map(([words, at, up, main]) => { const v = p.group.localToWorld(at.clone()).project(this.camera); return [words, (v.x + 1) / 2 * w, (1 - v.y) / 2 * h, up, main]; });
+  }
   where(name) { const p = this.parts[name]; if (!p) return null; const v = p.anchor.getWorldPosition(V(0, 0, 0)).project(this.camera), w = this.canvas.clientWidth, h = this.canvas.clientHeight; return [(v.x + 1) / 2 * w, (1 - v.y) / 2 * h]; }
 
   resize() {
@@ -646,7 +759,7 @@ export class Scene {
     this.sized = [w, h, ratio].join();
     this.gl.setPixelRatio(ratio); this.gl.setSize(w, h, false); this.composer.setPixelRatio(ratio); this.composer.setSize(w, h);
     this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
-    this.dust.material.uniforms.uScale.value = h * ratio / 800; this.links.forEach(l => { l.stream.u.uScale.value = h * ratio / 800; }); this.breath?.forEach(one => { one.stream.u.uScale.value = h * ratio / 800; });
+    this.dust.material.uniforms.uScale.value = h * ratio / 800; this.links.forEach(l => { l.stream.u.uScale.value = h * ratio / 800; }); [...this.breath || [], ...this.work || []].forEach(one => { one.stream.u.uScale.value = h * ratio / 800; });
   }
 
   /** For a modest card: fewer points, then no glow and no smoothing. */
@@ -670,7 +783,7 @@ export class Scene {
     if (this.aim && this.parts[this.aim]) this.parts[this.aim].anchor.getWorldPosition(pivot); else pivot.set(0, { laptop: .62, tower: .5, desktop: .25, allinone: .35 }[this.kind] ?? (this.product?.back ? body.position.y : .08), this.kind === 'tablet' ? .4 : 0);
     const shows = this.motion && this.whole && this.product?.back && this.calm > 10; if (!shows) this.turning = null;
     if (shows) this._show(dt);
-    else if (this.upright || this.calm > 16) this.spin.slerp(new T.Quaternion(), soft(3));
+    else if (this.upright || this.calm > 16 && !this.product?.back) this.spin.slerp(new T.Quaternion(), soft(3));
     else if (!this.held && Math.abs(this.hand.x) + Math.abs(this.hand.y) > .02) { const quiet = this.calm, slow = Math.exp(-dt * 4); this.roll(this.hand.x * dt, this.hand.y * dt); this.hand.x *= slow; this.hand.y *= slow; this.calm = quiet; } // it goes on a little after the finger
     body.quaternion.premultiply(this.spin); body.position.sub(pivot).applyQuaternion(this.spin).add(pivot); body.updateMatrixWorld(true);
     for (const p of Object.values(this.parts)) {
@@ -678,7 +791,7 @@ export class Scene {
       p.heat += (p.goal - p.heat) * soft(2); p.shown = (p.shown || 0) + ((p.load || 0) - (p.shown || 0)) * soft(3);
       p.group.children.forEach(one => one.traverse?.(o => { const u = o.material?.uniforms; if (u?.uGlow) { u.uHeat.value = p.heat; u.uGlow.value = .25 + p.shown; } }));
       p.towers?.move(soft(5)); p.cells?.move(soft(3)); p.charge?.move(soft(3));
-      if (p.blocks) { if (this.motion && Math.random() < p.busy * .5) p.blocks.values[Math.floor(Math.random() * 5)] = 1.6; p.blocks.move(soft(6)); }
+      if (p.blocks) { if (this.motion && Math.random() < p.busy * .5) p.blocks.values[Math.floor(Math.random() * 10)] = 1.6; p.blocks.move(soft(6)); }
       if (p.grid) { p.wave += dt * (1 + 7 * p.shown); p.grid.set(Array.from({ length: p.grid.count }, (_, n) => { const x = n % 12, y = Math.floor(n / 12); return .04 + p.shown * (.5 + .5 * Math.sin(x * .9 + p.wave) * Math.cos(y * .8 - p.wave * .7)); })); p.grid.move(soft(9)); }
     }
     this.fans.forEach(f => { if (this.motion) f.move(dt); const s = Math.min(1, f.speed / 6000); f.material.uniforms.uHeat.value = .22 + s * .4; f.material.uniforms.uGlow.value = .25 + s; f.ring.material.uniforms.uHeat.value = .26 + s * .45; });
@@ -692,10 +805,23 @@ export class Scene {
         s.u.uC.value.copy(a).add(b).multiplyScalar(.5).add((this.stand ? V(0, 0, l.arc) : V(0, l.arc, 0)).applyQuaternion(this.spin)); s.goal = Math.max(from.shown || 0, from.busy || 0) * .5 + (to.shown || 0) * .5; s.u.uHeat.value = .35 + .6 * Math.max(from.heat, to.heat) * .8;
       }
       if (this.motion) s.move(dt);
+      if (this.aim && l.a !== this.aim && l.b !== this.aim) s.u.uPower.value *= this.lit.rest * .6;
     }
+    for (const name in this.lit) this.lit[name] += ((!this.aim ? 1 : name === this.aim ? (name === 'cpu' ? 1.9 : 1.3) : name === 'rest' ? .2 : .16) - this.lit[name]) * soft(3);
+    for (const [name, p] of Object.entries(this.parts)) {
+      const on = name === this.aim; if (!p.frames) continue;
+      p.up = (p.up || 0) + ((on ? 1 : 0) - (p.up || 0)) * soft(2.4); p.group.position.y = p.base + p.up * .13;
+      for (const m of p.frames) { const at = this.motion ? (t * .42 + m.userData.from) % 1 : .1; m.visible = p.up > .05; m.position.y = -.02 - .11 * p.up; m.scale.set(1 + at * .3, 1, 1 + at * .3); m.userData.glow = p.up * (1 - at) ** 1.5; }
+    }
+    for (const w of this.work) {
+      const p = this.parts[w.name], s = w.stream, load = Math.max(p.shown || 0, p.busy || 0), on = this.aim === w.name && this.motion && w.turn <= .4 + .6 * load; s.load += ((on ? 1 : 0) - s.load) * soft(3); s.points.visible = s.load > .02 && this.aim === w.name; if (!s.points.visible) continue;
+      w.at += dt * w.speed * (.7 + .9 * load); if (w.at > 1 || !w.way) { if (w.way) w.at = -.3 - Math.random() * .3; Object.assign(w, w.pick()); }
+      [s.u.uA, s.u.uC, s.u.uB].forEach((u, n) => p.group.localToWorld(u.value.copy(w.way[n]))); s.u.uFlow.value = w.at; s.u.uHeat.value = w.heat; s.u.uPower.value = 2.3 * s.load;
+    }
+    this.easel?.move(this.motion ? dt : 0, this.aim === this.easelOf, this.parts[this.easelOf].shown || 0);
     for (const { hot, stream, way } of this.breath) {
       const s = stream, turning = this.aim === 'fans' && this.fans[0]?.speed > 0; s.load += ((turning ? 1 : 0) - s.load) * soft(2.2); s.points.visible = s.load > .01; if (!s.points.visible) continue;
-      [s.u.uA, s.u.uC, s.u.uB].forEach((u, n) => body.localToWorld(u.value.copy(way[n]))); s.u.uPower.value = (hot ? 1.5 : 1.7) * s.load;
+      [s.u.uA, s.u.uC, s.u.uB].forEach((u, n) => body.localToWorld(u.value.copy(way[n]))); s.u.uPower.value = (hot ? 1.0 : 1.6) * s.load;
       if (this.motion) s.u.uFlow.value = (s.u.uFlow.value + (hot ? 1 : -1) * dt * Math.min(.75, .12 + this.fans[0].speed / 18000) + 1) % 1;
     }
     let n = 0;
@@ -703,14 +829,14 @@ export class Scene {
     // the camera flies, and a hand can turn the machine while it does
     const e = this.eye, g = this.goal, k = soft(2.4);
     const drift = this.motion && this.calm > 4 && !shows ? Math.sin(t * .16) * .16 : 0;
-    e.turn += (g.turn + drift - e.turn) * k * 1.4; e.tilt += (g.tilt - e.tilt) * k * 1.4; e.far += (g.far * (this.zoom || 1) - e.far) * k; this.shift += (g.shift - this.shift) * k; this.rise += (g.rise - this.rise) * k;
+    e.turn += (g.turn + drift - e.turn) * k * 1.4; e.tilt += (g.tilt - e.tilt) * k * 1.4; e.far += (g.far * (this.zoom || 1) - e.far) * k; const room = this.side == null || !this.product?.quiet ? g.shift : this.aim ? (.31 - this.side) / 2 : this.whole ? .013 - this.side / 2 : g.shift; this.shift += (room - this.shift) * k; // the middle of what the bar and the words leave free this.rise += (g.rise - this.rise) * k;
     this.look.lerp(pivot, k);
     this.camera.position.set(this.look.x + Math.sin(e.turn) * Math.cos(e.tilt) * e.far, this.look.y + Math.sin(e.tilt) * e.far, this.look.z + Math.cos(e.turn) * Math.cos(e.tilt) * e.far);
     this.camera.lookAt(this.look);
     const away = !!this.product?.back && !!this.whole && V(0, 1, 0).applyQuaternion(body.quaternion).dot(V(0, 0, 0).subVectors(this.camera.position, this.look).normalize()) < .25;
     const near = !!this.whole && (this.zoom || 1) < .78; if (near !== this.close) { this.close = near; this.approached?.(near); }
     if (away !== this.away) { this.away = away; this.turned?.(away); } // its front is not seen: nothing to point at
-    const w = this.canvas.clientWidth, h = this.canvas.clientHeight; this.camera.setViewOffset(w, h, this.shift * w, this.rise * h, w, h);
+    const w = this.canvas.clientWidth, h = this.canvas.clientHeight; if (this.home) this.slide = this.slide.map(v => v * (1 - k)); this.camera.setViewOffset(w, h, (this.shift - this.slide[0]) * w, (this.rise - this.slide[1]) * h, w, h);
     this.composer.render(dt);
   }
 }

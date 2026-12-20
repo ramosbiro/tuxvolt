@@ -46,7 +46,7 @@ class Graphics:
     def read(self):
         found, theirs = [], None
         for card in self.cards:
-            empty = {"load": None, "memory_used": None, "memory": None, "temperature": None, "clock": None, "watts": None, "limit": None, "fan": None, "driver": "", "state": "awake"}
+            empty = {"load": None, "memory_used": None, "memory": None, "shared": None, "temperature": None, "clock": None, "watts": None, "limit": None, "fan": None, "driver": "", "state": "awake"}
             if self._asleep(card):
                 if card["vendor"] == "NVIDIA":
                     self._nvidia.close()
@@ -80,7 +80,7 @@ class Graphics:
             result.update(temperature=heat / 1000 if heat else None, watts=power / 1e6 if power else None, clock=clock / 1e9 if clock else None)
         busy = number(base + "device/gpu_busy_percent")
         if busy is not None:
-            result.update(load=float(busy), memory=number(base + "device/mem_info_vram_total"), memory_used=number(base + "device/mem_info_vram_used"))
+            result.update(load=float(busy), memory=number(base + "device/mem_info_vram_total"), memory_used=number(base + "device/mem_info_vram_used"), shared=number(base + "device/mem_info_gtt_used"))  # shared: what it borrows from the memory of the computer
         else:
             for clock in ("gt_act_freq_mhz", "gt/gt0/rps_act_freq_mhz", "device/tile0/gt0/freq0/act_freq"):
                 speed = number(base + clock)

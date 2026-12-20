@@ -1,5 +1,5 @@
 // What floats over the hologram, and what goes between it and the program.
-import { Scene } from './scene.js';
+import { share, Scene } from './scene.js';
 import { hands } from './hands.js';
 import { PALETTES, color, css, forMaker, heatOf, pick } from './palette.js';
 
@@ -40,15 +40,18 @@ let fastest = 6000;  // the bar of the fans is full at the fastest they were see
 const tags = new Map(), lines = $('#lines'), NS = 'http://www.w3.org/2000/svg';
 function wanted() {
   const gpu = now.graphics[0] && 'gpu.' + now.graphics[0].card, disk = now.disks[0] && 'disk.' + now.disks[0].name, net = now.network[0] && 'net.' + now.network[0].name, fans = now.fans.length && 'fans', power = now.battery ? 'battery' : net;
-  const [left, right] = (['desktop', 'tower', 'allinone'].includes(form()) ? [['cpu', net, disk], ['memory', fans, gpu]] : [['cpu', 'memory', power], scene.product?.quiet ? [fans, gpu, disk] : [gpu, fans, disk]]).map(side => side.filter(Boolean)); // on the side where the part is, so that the lines do not cross
+  if (scene.product?.quiet) return { left: [now.disks.map(d => 'disk.' + d.name).find(id => id.startsWith('disk.mmc')), 'cpu', disk, 'memory'].filter(Boolean), right: [fans, gpu, power].filter(Boolean) };
+  const [left, right] = (['desktop', 'tower', 'allinone'].includes(form()) ? [['cpu', net, disk], ['memory', fans, gpu]] : [['cpu', 'memory', power], [gpu, fans, disk]]).map(side => side.filter(Boolean)); // on the side where the part is, so that the lines do not cross
   return { left, right };
 }
+/** What kind of disk it is, in the words printed on its box. */
+const driveName = d => d.name?.startsWith('mmcblk') ? _('sd_card') : d.kind === 'nvme' ? `SSD ${d === now.disks[0] && scene.product?.drive || 'M.2'} NVMe` : { hdd: 'HDD', ssd: 'SSD SATA', usb: 'USB', flash: 'Flash' }[d.kind] || _('disk');
 function tell(id) {
   const [kind, ...rest] = id.split('.'), name = rest.join('.');
-  if (kind === 'cpu') return { title: hello.cpu.name || _('processor'), n: now.cpu.load, unit: '%', sub: [warm(now.cpu.temperature), now.cpu.clock && `${num(now.cpu.clock, 2)} GHz`], heat: now.cpu.temperature };
-  if (kind === 'memory') return { title: _('memory'), n: now.memory.load, unit: '%', sub: ['', `${size(now.memory.used)} / ${size(now.memory.total, 0)}`] };
-  if (kind === 'gpu') { const g = now.graphics.find(g => g.card === name); if (!g) return null; return g.load == null ? { title: g.name, words: _(g.state === 'awake' ? 'no_reading' : g.state), share: 0, sub: ['', ''] } : { title: g.name, n: g.load, unit: '%', sub: [warm(g.temperature), g.watts && `${num(g.watts)} W`], heat: g.temperature }; }
-  if (kind === 'disk') { const d = now.disks.find(d => d.name === name); if (!d) return null; return { title: d.model, n: d.load, unit: '%', sub: [warm(d.temperature), `${size(d.read + d.write)}/s`], heat: d.temperature }; }
+  if (kind === 'cpu') return { title: _('processor'), model: hello.cpu.name, n: now.cpu.load, unit: '%', sub: [warm(now.cpu.temperature), now.cpu.clock && `${num(now.cpu.clock, 2)} GHz`], heat: now.cpu.temperature };
+  if (kind === 'memory') return { title: _('ram'), model: scene.product?.ram, n: now.memory.load, unit: '%', sub: ['', `${size(now.memory.used)} / ${size(now.memory.total, 0)}`] };
+  if (kind === 'gpu') { const g = now.graphics.find(g => g.card === name); if (!g) return null; return g.load == null ? { title: _('graphics'), model: g.name, words: _(g.state === 'awake' ? 'no_reading' : g.state), share: 0, sub: ['', ''] } : { title: _('graphics'), model: g.name, n: g.load, unit: '%', sub: [warm(g.temperature), g.watts && `${num(g.watts)} W`], heat: g.temperature }; }
+  if (kind === 'disk') { const d = now.disks.find(d => d.name === name); if (!d) return null; return { title: driveName(d), model: d.model, n: d.load, unit: '%', sub: [warm(d.temperature), `${size(d.read + d.write)}/s`], heat: d.temperature }; }
   if (kind === 'fans') { const top = Math.max(...now.fans.map(f => f[1])); return { title: _('fans'), n: top, unit: 'rpm', share: top / (fastest = Math.max(fastest, top)), sub: ['', now.fans.length > 1 ? now.fans.slice(0, 3).map(f => num(f[1])).join('  ') : ''] }; }
   if (kind === 'battery') { const b = now.battery; if (!b) return null; return { title: _('battery'), n: b.level, unit: '%', sub: ['', [b.watts > .5 && `${num(b.watts, 1)} W`, _({ discharging: 'on_battery', charging: 'charging', full: 'full' }[b.state] || 'plugged')].filter(Boolean).join('  ')] }; }
   const n = now.network.find(n => n.name === name); if (!n) return null;
@@ -76,14 +79,23 @@ function tagAll() {
   for (const [id, t] of tags) {
     const says = tell(id); if (!says) continue;
     const [title, n, sub, bar] = t.node.children, share = says.share ?? says.n / 100;
-    if (title.textContent !== says.title) title.textContent = says.title;
+    if (title.textContent !== says.title) title.textContent = says.title; if ((title.dataset.model || '') !== (says.model || '')) title.dataset.model = says.model || '';
     if (says.words) { gliding.delete(n); n.textContent = says.words; n.style.fontWeight = 350; n.style.fontStretch = '80%'; } else glide(n, says.n, says.unit, share, says.d);
     sub.children[0].textContent = says.sub[0] || ''; sub.children[1].textContent = says.sub[1] || ''; sub.children[0].style.color = says.heat > 62 ? css(heatOf(says.heat)) : '';
     bar.style.setProperty('--v', Math.max(.02, share)); t.node.setAttribute('aria-label', `${says.title}: ${says.words || num(says.n) + says.unit}`);
   }
 }
+/** Inside a part, each thing says what it is. */
+const notes = $('#notes');
+function point() {
+  const list = view === 'part' ? scene.labels() : []; while (notes.childElementCount > list.length) notes.lastChild.remove(); while (notes.childElementCount < list.length) notes.append(el('div', {}, el('span')));
+  const edge = list.length && panel.getBoundingClientRect().left, side = list.length && $('#dock').offsetWidth;
+  list.forEach(([words, x, y, up, main], n) => { const node = notes.children[n], text = words === '@ssd' ? driveName(now.disks.find(d => 'disk.' + d.name === part) || {}) : _(words); if (node.firstChild.textContent !== text) node.firstChild.textContent = text;
+    node.className = (main ? 'main' : '') + (up < 0 ? ' under' : ''); node.style.setProperty('--h', Math.abs(up) + 'px'); node.style.transform = `translate(${x}px,${y}px)`; node.style.opacity = x > side + 30 && x < edge - 10 && y > 70 && y < innerHeight - 20 ? 1 : 0; });
+}
 /** A line from each label to the place of its part in the machine, at every frame. */
 function connect() {
+  point();
   if (view !== 'machine') return;
   for (const [id, t] of tags) {
     const p = scene.where(id); if (!p || !t.node.classList.contains('in')) { t.line.setAttribute('d', ''); continue; }
@@ -130,26 +142,39 @@ const order = () => [...tags.keys(), ...now.network.slice(0, 2).map(n => 'net.' 
 function partPage(id) {
   const [kind, ...rest] = id.split('.'), name = rest.join('.'), n = el('span', { className: 'n' }), side = el('div', {}, el('b'), el('span')), line = el('canvas', { className: 'chart' }), dl = facts(), title = el('h2'), what = el('p'), turn = el('div', { className: 'turn' }, el('button', { textContent: '‹', ariaLabel: _('previous'), onclick: () => jump(-1) }), el('button', { textContent: '›', ariaLabel: _('next'), onclick: () => jump(1) }));
   const jump = by => { const all = order(); go('part', all[(all.indexOf(id) + by + all.length) % all.length]); };
-  title.textContent = (kind === 'cpu' ? hello.cpu.full || hello.cpu.name : tell(id)?.title ?? '').replace(/\((R|TM)\)/g, '');
+  title.textContent = tell(id)?.title ?? '';
   const grid = kind === 'cpu' && el('div', { className: 'threads' }, ...now.cpu.threads.map((v, i) => el('i', {}, el('span', { textContent: hello.cpu.efficient.includes(i) ? `${i} E` : i }))));
   panel.replaceChildren(turn, title, what, el('div', { className: 'big' }, n, side), line, ...(grid ? [grid] : []), dl);
-  keep = {}; what.textContent = _({ cpu: 'processor', gpu: 'graphics', disk: 'disk', net: 'network', fans: 'fans', battery: 'battery', memory: 'memory' }[kind]);
+  keep = {}; what.textContent = ((kind === 'cpu' ? hello.cpu.full || hello.cpu.name : tell(id)?.model) || '').replace(/\((R|TM)\)/g, '');
+  const split = kind === 'memory' && el('div', { className: 'split' }, el('div', { className: 'bar4' }, ...[1, 2, 3, 4].map(() => el('i'))), el('ul', {}, ...[1, 2, 3, 4].map(() => el('li', {}, el('i'), el('span'), el('b')))));
+  if (split) line.after(split);
+  const plate = hello.profile?.find(one => one[2] === id)?.[1], about = plate && facts(); if (about) { about.classList.add('more'); panel.append(about); }
   const series = { cpu: ['cpu'], memory: ['memory'], battery: ['battery'], fans: now.fans.slice(0, 2).map((f, i) => 'fan.' + i) }[kind] || (kind === 'net' ? [`${id}.received`, `${id}.sent`] : [id]);
   const top = ['net', 'battery', 'fans'].includes(kind) ? null : 100, unit = { net: v => `${size(v)}/s`, battery: v => `${num(v)} W`, fans: v => `${num(v)} rpm` }[kind] || (v => `${num(v)}%`);
+  const pieces = kind === 'disk' && el('div', { className: 'pieces' }); if (pieces) line.after(pieces);
+  let drawn = '';
+  const divide = () => {
+    const found = hello.profile?.find(one => one[2] === id)?.[3], same = JSON.stringify(found); if (!found?.parts.length || same === drawn) return; drawn = same; const all = found.parts.reduce((t, p) => t + p.size, 0);
+    pieces.replaceChildren(el('h4', { textContent: `${_('partitions')}  ${found.table}` }), el('div', { className: 'bar4' }, ...found.parts.map(p => { const i = el('i', {}, el('u')); i.style.flex = Math.max(.02, p.size / all); i.firstChild.style.width = `${p.room ? 100 * p.used / p.room : 0}%`; return i; })),
+      ...found.parts.map(p => { const full = p.room ? p.used / p.room : 0, one = el('div', { className: 'piece' + (full > .9 ? ' full' : '') }, el('b', { textContent: p.label || p.name }), el('span', { textContent: p.room ? `${size(p.used)} / ${size(p.room)}  ${num(100 * full)}%` : size(p.size) }), el('small', { textContent: [p.name, p.system, p.where].filter(Boolean).join('  ·  ') })); return one; }));
+  };
+  const tellMore = () => { if (pieces) divide(); if (about) { const said = new Set([...dl.querySelectorAll('dt')].map(t => t.textContent)); about.fill(plate.filter(r => !said.has(r[0]) && r[1] !== what.textContent)); } };
   return { frame: () => line.hidden || chart(line, series, top, unit), now() {
     const says = tell(id); if (!says) return go('machine');
     line.hidden = !!says.words;
     says.words ? (gliding.delete(n), n.textContent = says.words, n.style.fontWeight = 350, n.style.fontSize = '54px') : glide(n, says.n, says.unit, says.share ?? says.n / 100, says.d);
     side.children[0].textContent = says.sub[0] || says.sub[1]; side.children[1].textContent = says.sub[0] ? says.sub[1] : ''; side.children[0].style.color = says.heat > 62 ? css(heatOf(says.heat)) : '';
     if (grid) [...grid.children].forEach((c, i) => { const v = now.cpu.threads[i] / 100; c.style.setProperty('--v', v); c.style.setProperty('--c', css(.3 + v * .6)); });
+    if (split) share(now).forEach((r, n) => { const [bar4, list] = split.children, paint = `rgb(${r.color.map(v => Math.round(255 * Math.min(1, v) ** .4545 * (r.lit < .2 ? .45 : 1))).join(' ')})`; bar4.children[n].style.cssText = `flex:${r.part};background:${paint}`; const [dot, words, amount] = list.children[n].children; dot.style.background = paint; words.textContent = _(r.words); amount.textContent = size(r.size); });
     const c = now.cpu, m = now.memory, b = now.battery, g = now.graphics.find(g => g.card === name), d = now.disks.find(d => d.name === name), w = now.network.find(w => w.name === name), hours = b?.hours && b.hours < 48 ? `${Math.floor(b.hours)} h ${String(Math.floor(b.hours % 1 * 60)).padStart(2, '0')} min` : '';
     dl.fill(kind === 'cpu' ? [[_('top_clock'), hello.cpu.top && `${num(hello.cpu.top, 2)} GHz`], [_('cores'), `${hello.cpu.cores} / ${hello.cpu.threads}`], [_('average'), c.average.map(v => num(+v, 2)).join('  ')], [_('governor'), now.governor?.governor], [_('preference'), now.governor?.preference?.replaceAll('_', ' ')], [_('driver'), now.governor?.driver]]
-      : kind === 'memory' ? [[_('used'), size(m.used)], [_('free'), size(m.total - m.used)], [_('total'), size(m.total)], [_('cached'), size(m.cached)], [_('swap'), m.swap && `${size(m.swap_used)} / ${size(m.swap, 0)}`]]
+      : kind === 'memory' ? [[_('used'), size(m.used)], [_('total'), size(m.total)], [_('ram_reserved'), (g => g && size(g.memory, 0))(now.graphics.find(g => g.shared != null && g.memory && g.memory <= 4 * 1024 ** 3))], [_('swap'), m.swap && `${size(m.swap_used)} / ${size(m.swap, 0)}`]]
       : kind === 'battery' ? [[_('power'), b.watts != null && `${num(b.watts, 1)} W`], [_(b.state === 'discharging' ? 'time_to_empty' : 'time_to_full'), hours], [_('health'), b.health && `${num(b.health)}%`], [_('cycles'), b.cycles && num(b.cycles)], [_('capacity'), b.capacity && `${num(b.capacity, 1)} Wh`], [_('when_new'), b.design && `${num(b.design, 1)} Wh`], [_('charge_limit'), b.limit && b.limit < 100 && `${b.limit}%`]]
-      : kind === 'gpu' ? [[_('video_memory'), g.memory && g.memory_used != null && `${size(g.memory_used)} / ${size(g.memory, 0)}`], [_('clock'), g.clock && `${num(g.clock, 2)} GHz`], [_('power'), g.watts && `${num(g.watts)} W${g.limit ? ` / ${num(g.limit)} W` : ''}`], [_('driver'), g.driver], [_('state'), _(g.state)], ['', '']]
-      : kind === 'disk' ? [...(h => h ? [[_('disk_worn'), h.worn != null && `${h.worn}%`], [_('disk_hours'), h.hours && num(h.hours)], [_('disk_state'), _(h.healthy ? 'disk_ok' : 'disk_warning')]] : [])(hello.disk_health?.[d.name]), [_('reading'), `${size(d.read)}/s`], [_('writing'), `${size(d.write)}/s`], [_('used'), d.room && `${size(d.used)} / ${size(d.room)}`], [_('capacity'), disk(d.size)], [_('kind'), { nvme: 'NVMe', hdd: 'HDD', ssd: 'SSD', usb: 'USB', flash: 'Flash' }[d.kind]]]
+      : kind === 'gpu' ? [[_('video_memory'), g.memory && g.memory_used != null && `${size(g.memory_used)} / ${size(g.memory, 0)}`], [_('ram'), g.shared && size(g.shared)], [_('clock'), g.clock && `${num(g.clock, 2)} GHz`], [_('power'), g.watts && `${num(g.watts)} W${g.limit ? ` / ${num(g.limit)} W` : ''}`], [_('driver'), g.driver], [_('state'), _(g.state)], ['', '']]
+      : kind === 'disk' ? [...(h => h ? [[_('disk_worn'), h.worn != null && `${h.worn}%`], [_('disk_hours'), h.hours && num(h.hours)], [_('disk_state'), _(h.healthy ? 'disk_ok' : 'disk_warning')]] : [])(hello.disk_health?.[d.name]), [_('reading'), `${size(d.read)}/s`], [_('writing'), `${size(d.write)}/s`], [_('used'), d.room && `${size(d.used)} / ${size(d.room)}  (${num(100 * d.used / d.room)}%)`], [_('capacity'), `${disk(d.size)} (${size(d.size)})`], [_('kind'), { nvme: 'NVMe', hdd: 'HDD', ssd: 'SSD', usb: 'USB', flash: 'Flash' }[d.kind]]]
       : kind === 'fans' ? now.fans.map((f, i) => [fanName(f[0], i), `${num(f[1])} rpm`])
       : [[_('received'), `${size(w.received)}/s`], [_('sent'), `${size(w.sent)}/s`], [_('total_received'), size(w.total_down)], [_('total_sent'), size(w.total_up)], [_('link'), w.speed && `${num(w.speed)} Mb/s`]]);
+    tellMore();
   } };
 }
 const fanName = (label, n) => /cpu/i.test(label) ? _('processor') : /gpu/i.test(label) ? _('graphics') : `${_('fan')} ${label.replaceAll('_', ' ') || n + 1}`;
@@ -336,9 +361,9 @@ function batteryPage() {
 function lightsPage() { return page('screen_lights', made('lights')); }
 let tab = 'sensors';
 function monitor() {
-  const pick = choice(['sensors', 'processes', 'computer'], tab, v => { tab = v; rerender(); }, _);
+  const pick = choice(['sensors', 'processes'], tab, v => { tab = v; rerender(); }, _);
   pick.classList.add('tabs');
-  const inner = { sensors, processes, computer }[tab]();
+  const inner = { sensors, processes }[tab]();
   panel.prepend(pick);
   return inner;
 }
@@ -374,10 +399,9 @@ function firmwareBlocks() {
 }
 
 function computer() {
-  const dl = facts(), copy = el('button', { className: 'key', textContent: _('copy'), onclick: () => { send({ do: 'copy', text: [hello.machine.name, ...hello.facts.map(f => f.join(': '))].join('\n') }); toast(_('copied')); } });
-  panel.replaceChildren(el('h2', { textContent: hello.machine.name || _('computer') }, el('div', { className: 'turn' })), dl, el('div', { className: 'tools', style: 'margin-top:24px' }, copy), ...firmwareBlocks());
-  dl.style.gridTemplateColumns = 'repeat(auto-fill,minmax(230px,1fr))'; dl.fill(hello.facts); dl.querySelectorAll('dd').forEach(d => { d.style.whiteSpace = 'normal'; });
-  return {};
+  const sheet = hello.profile?.length ? hello.profile : [[_('computer'), hello.facts]];
+  const copy = el('button', { className: 'key', textContent: _('copy'), onclick: () => { send({ do: 'copy', text: [hello.machine.name, ...sheet.flatMap(([title, rows]) => ['', title, ...rows.map(r => '  ' + r.join(': '))])].join('\n') }); toast(_('copied')); } });
+  panel.replaceChildren(el('h2', { textContent: hello.machine.name || _('computer') }), ...sheet.map(([title, rows]) => { const dl = facts(); dl.classList.add('sheet'); dl.fill(rows); return block(title, null, dl); }), el('div', { className: 'tools', style: 'margin-top:24px' }, copy), ...firmwareBlocks());
 }
 
 function settings() {
@@ -392,8 +416,8 @@ function settings() {
 
 // ---- moving between them ---------------------------------------------------
 
-const PAGES = { machine: null, performance: performancePage, fans: fansPage, battery: batteryPage, lights: lightsPage, monitor, settings };
-const ICONS = { machine: '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>', performance: '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>', fans: '<circle cx="12" cy="12" r="2"/><path d="M12 10c0-4 1-7 4-7 2 0 3 2 2 4l-4 4M14 12c4 0 7 1 7 4 0 2-2 3-4 2l-4-4M12 14c0 4-1 7-4 7-2 0-3-2-2-4l4-4M10 12c-4 0-7-1-7-4 0-2 2-3 4-2l4 4"/>', battery: '<rect x="2" y="7" width="17" height="10" rx="2"/><path d="M22 11v2M6 10v4M10 10v4"/>', lights: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.900 4.900l1.400 1.400M17.700 17.700l1.400 1.400M19.100 4.900l-1.400 1.400M6.300 17.700l-1.400 1.400"/>', monitor: '<path d="M3 12h4l3-8 4 16 3-8h4"/>', settings: '<circle cx="12" cy="12" r="3.200"/><path d="M12 3v2.500M12 18.500V21M3 12h2.500M18.500 12H21M5.600 5.600l1.800 1.800M16.600 16.600l1.800 1.800M18.400 5.600l-1.800 1.800M7.400 16.600l-1.800 1.800"/>' };
+const PAGES = { machine: null, performance: performancePage, fans: fansPage, battery: batteryPage, lights: lightsPage, monitor, computer, settings };
+const ICONS = { computer: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 7.6v.1"/>', machine: '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>', performance: '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>', fans: '<circle cx="12" cy="12" r="2"/><path d="M12 10c0-4 1-7 4-7 2 0 3 2 2 4l-4 4M14 12c4 0 7 1 7 4 0 2-2 3-4 2l-4-4M12 14c0 4-1 7-4 7-2 0-3-2-2-4l4-4M10 12c-4 0-7-1-7-4 0-2 2-3 4-2l4 4"/>', battery: '<rect x="2" y="7" width="17" height="10" rx="2"/><path d="M22 11v2M6 10v4M10 10v4"/>', lights: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.900 4.900l1.400 1.400M17.700 17.700l1.400 1.400M19.100 4.900l-1.400 1.400M6.300 17.700l-1.400 1.400"/>', monitor: '<path d="M3 12h4l3-8 4 16 3-8h4"/>', settings: '<circle cx="12" cy="12" r="3.200"/><path d="M12 3v2.500M12 18.500V21M3 12h2.500M18.500 12H21M5.600 5.600l1.800 1.800M16.600 16.600l1.800 1.800M18.400 5.600l-1.800 1.800M7.400 16.600l-1.800 1.800"/>' };
 /** A page only shows up when this machine has something for it. */
 const HAS = { fans: () => now?.fans?.length || hello.controls.some(c => c.kind === 'asus' && Object.keys(c.value.fans).length), battery: () => now?.battery || hello.controls.some(c => ['switch', 'care'].includes(c.kind)), lights: () => hello.controls.some(c => c.kind === 'range' || c.kind === 'asus' && (c.value.lights.length || Object.keys(c.value.settings).some(n => SCREEN.includes(n)))) };
 function go(where, id = null) {
@@ -410,6 +434,14 @@ scene.back = () => go('machine');
 addEventListener('mouseup', e => { if (e.button === 3) go('machine'); });
 for (const kind of ['touchmove', 'gesturestart', 'gesturechange']) addEventListener(kind, e => { if (kind !== 'touchmove' || e.touches.length > 1) e.preventDefault(); }, { passive: false });  // a pinch never zooms the page: only the 3D
 addEventListener('wheel', e => { if (e.ctrlKey) e.preventDefault(); }, { passive: false });
+/** The bar at the side, whole or only its icons: two taps on it, or the arrow at its foot. */
+function slim() { config = { ...config, slim: !config.slim }; body.classList.toggle('slim', config.slim); send({ do: 'config', values: { slim: config.slim } }); resized = true; setTimeout(() => { resized = true; }, 380); }
+let tapped = 0, pressed = null; // the presses themselves are counted: the clicks of a finger come late, or not at all
+$('#dock').addEventListener('pointerdown', e => { pressed = e.target.closest('.fold') ? null : [e.clientX, e.clientY]; });
+addEventListener('pointerup', e => {
+  if (!pressed) return; const still = Math.hypot(e.clientX - pressed[0], e.clientY - pressed[1]) < 24; pressed = null; if (!still) { tapped = 0; return; }
+  const when = performance.now(), twice = when - tapped < 650; tapped = twice ? 0 : when; if (twice) slim();
+}, true);
 function light() { const b = $(`#dock button[data-page=${view === 'part' ? 'machine' : view}]`), i = $('#dock>i'); if (!b) return; document.querySelectorAll('#dock button').forEach(o => o.toggleAttribute('aria-current', o === b)); requestAnimationFrame(() => { i.style.transform = `translateY(${b.offsetTop}px)`; }); }
 let gone; const toast = words => { const t = $('#toast'); t.textContent = words; t.classList.add('on'); clearTimeout(gone); gone = setTimeout(() => t.classList.remove('on'), 2600); };
 
@@ -433,6 +465,7 @@ function receive(message) {
     hello = message.hello; config = hello.config; texts = hello.texts; digits = {}; body.classList.toggle('fingers', !!hello.fingers); if (hello.fingers) { hand.bare(); scene.budget = 1.7e6; scene.resize(); } document.documentElement.lang = hello.language.replace('_', '-'); document.documentElement.dir = /^(ar|fa|he|ur)/.test(hello.language) ? 'rtl' : 'ltr';
     $('#who h1').textContent = hello.machine.name || hello.system.host || _('computer'); $('#who p').textContent = [hello.system.system, hello.system.kernel].filter(Boolean).join('   ');
     $('#dock').append(...Object.keys(PAGES).filter(p => !HAS[p] || HAS[p]()).map(p => { const b = el('button', { onclick: () => go(p), ariaLabel: _(p === 'machine' ? 'home' : p === 'lights' ? 'screen_lights' : p) }); b.dataset.page = p; b.innerHTML = `<svg viewBox="0 0 24 24">${ICONS[p]}</svg>`; b.append(el('span', { textContent: _(p === 'machine' ? 'home' : p === 'lights' ? 'screen_lights' : p) })); return b; }));
+    const fold = el('button', { className: 'fold', ariaLabel: _('side_bar'), onclick: e => { e.stopPropagation(); slim(); } }); fold.innerHTML = '<svg viewBox="0 0 24 24"><path d="M14 6l-6 6 6 6"/></svg>'; $('#dock').append(fold); body.classList.toggle('slim', !!config.slim);
     dress(); modes(); light();
   }
   if (message.now) {
@@ -445,7 +478,8 @@ function receive(message) {
   if (message.control) { const c = hello.controls.find(c => c.id === message.control.id); if (c) { const changed = c.value !== message.control.value; Object.assign(c, { value: message.control.value, said: ['asus', 'hhd', 'powerstation'].includes(c.kind) && message.control.worked ? _('asus_done') : message.control.worked === false ? _('did_not_take') : message.control.note ? _('holding_back', message.control.note) : '' }); if (message.control.worked === false) toast(_('did_not_take')); modes(); if (['performance', 'fans', 'battery', 'lights'].includes(view) && (changed || c.said || ['asus', 'hhd', 'powerstation'].includes(c.kind)) && c.kind !== 'range') rerender(); } }
   if (message.pads) hand.pads(message.pads);
   if (message.config) config = message.config;
-  if ('firmware' in message && hello) { hello.firmware = message.firmware; if (view === 'monitor' && tab === 'computer') rerender(); }
+  if ('firmware' in message && hello) { hello.firmware = message.firmware; if (view === 'computer') rerender(); }
+  if ('profile' in message && hello) { const first = !hello.profile; hello.profile = message.profile; if (view === 'computer' || first && view === 'part') rerender(); }
   if (message.update && view === 'settings') refresh?.update?.(message.update);
   if (message.stopped) toast(_(message.stopped.worked ? 'asked_to_end' : 'could_not_end', message.stopped.name));
 }
@@ -453,7 +487,7 @@ function receive(message) {
 let last = performance.now(), slow = 0, skip = 0, resized = false, shape = 0;
 /** In the same frame that draws: a canvas that changes size is empty until the next drawing, and the page would blink. */
 function fit() {
-  resized = false; scene.resize(); if (!now) return;
+  resized = false; scene.side = innerWidth > 760 && innerWidth > innerHeight ? parseFloat(getComputedStyle(body).getPropertyValue('--side')) / innerWidth : null; scene.resize(); if (!now) return;
   tagAll(); light();
   const is = Math.round(innerWidth / innerHeight * 4); if (is !== shape) { shape = is; scene.focus(part, ['part', 'machine'].includes(view) ? null : view); } // the bar of a phone that comes and goes does not move the camera
 }
@@ -476,7 +510,7 @@ scene.over = id => { $('#scene').classList.toggle('over', !!id); for (const [k, 
 
 const hand = hands({
   go, view: () => view, back: () => go('machine'),
-  step(by) { const all = [...document.querySelectorAll('#dock button')].map(b => b.dataset.page); go(all[(all.indexOf(view === 'part' ? 'machine' : view) + by + all.length) % all.length]); },
+  step(by) { const all = [...document.querySelectorAll('#dock [data-page]')].map(b => b.dataset.page); go(all[(all.indexOf(view === 'part' ? 'machine' : view) + by + all.length) % all.length]); },
   turn(x, y, near) { if (x || y) { scene.roll(x * .003, y * .003); } if (near) scene.zoom = Math.min(1.6, Math.max(.55, (scene.zoom || 1) * Math.exp(-near * .0012))); },
 });
 window.tuxvolt = { receive, go, scene };

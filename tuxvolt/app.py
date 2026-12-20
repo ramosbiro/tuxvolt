@@ -21,7 +21,7 @@ for version in ("4.1", "4.0"):
         continue
 from gi.repository import WebKit2  # noqa: E402
 
-from . import APP_ID, __version__, controls as system_controls, display, fwupd, health, i18n, peripherals, rules  # noqa: E402
+from . import APP_ID, __version__, controls as system_controls, display, fwupd, health, i18n, peripherals, profile, rules  # noqa: E402
 from .hardware import firmware  # noqa: E402
 from .history import History  # noqa: E402
 from .config import Config  # noqa: E402
@@ -65,7 +65,7 @@ class App(Gtk.Application):
         self.add_action(install)
         self.updater.start()
         self.history = History()
-        self._firmware = None
+        self._firmware = self._profile = None
         threading.Thread(target=lambda: GLib.idle_add(self._found_firmware, fwupd.read()), daemon=True).start()
         profile = next((one for one in self.controls if one.id == "profile"), None)
         self._rules = rules.Rules(self.sampler.files, self.config, profile)
@@ -167,9 +167,19 @@ class App(Gtk.Application):
         cpu, machine = self.sampler.cpu, self.sampler.machine
         self.tell(hello={"version": __version__, "fingers": machine.kind == "handheld" or bool(os.environ.get("GAMESCOPE_WAYLAND_DISPLAY")), "language": i18n.language(), "texts": i18n.texts(), "config": self._page_config(), "controls": [self._control(one) for one in self.controls], "system": machine.system(), "facts": facts(self.sampler, self.window.get_display()),
                          "machine": {"name": machine.name, "maker": machine.maker, "kind": machine.kind, "virtual": machine.virtual, "product": machine.product}, "cpu": {"name": cpu.name, "full": cpu.full_name, "cores": cpu.cores, "threads": cpu.threads, "efficient": sorted(cpu.efficient), "top": cpu.top_clock},
-                         "bios": _safe(lambda: firmware.attributes(self.sampler.files), []), "firmware": self._firmware, "battery_days": self.history.days, "peripherals": _safe(peripherals.read, []), "disk_health": _safe(health.disks, {}), "panel": _safe(lambda: display.Panel().rates, [])})
+                         "bios": _safe(lambda: firmware.attributes(self.sampler.files), []), "firmware": self._firmware, "profile": self._profile, "battery_days": self.history.days, "peripherals": _safe(peripherals.read, []), "disk_health": _safe(health.disks, {}), "panel": _safe(lambda: display.Panel().rates, [])})
         if self.sampler.now:
             self._heard(self.sampler.now)
+        threading.Thread(target=self._read_profile, daemon=True).start()
+
+    def _read_profile(self):
+        found = _safe(lambda: profile.read(self.sampler), [])
+        GLib.idle_add(self._found_profile, found)
+
+    def _found_profile(self, found):
+        self._profile = found
+        if self._heard:
+            self.tell(profile=found)
 
     def _found_firmware(self, found):
         self._firmware = found
@@ -178,7 +188,7 @@ class App(Gtk.Application):
         return False
 
     def _page_config(self):
-        return {name: self.config[name] for name in ("palette", "form", "fahrenheit", "every", "motion", "updates", "auto_ac", "auto_battery", "auto_game", "auto_notify", "auto_background", "auto_refresh", "accent", "test_builds")}
+        return {name: self.config[name] for name in ("palette", "form", "fahrenheit", "every", "motion", "updates", "auto_ac", "auto_battery", "auto_game", "auto_notify", "auto_background", "auto_refresh", "accent", "test_builds", "slim")}
 
     @staticmethod
     def _control(one):
@@ -229,6 +239,8 @@ class App(Gtk.Application):
             subprocess.Popen(["xdg-open", LINKS[what["link"]]], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
 
     def _do_page(self, what):
+        if what.get("page") in ("part", "computer"):  # how full the disks are may have changed
+            threading.Thread(target=self._read_profile, daemon=True).start()
         if what.get("page") == "settings":
             self._updating()
 

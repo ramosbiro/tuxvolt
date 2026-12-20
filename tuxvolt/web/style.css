@@ -122,3 +122,26 @@ body:not([data-view=machine]) #who{opacity:0;pointer-events:none}
 .tag,#who{transition:opacity .4s}.near[data-view=machine] :is(.tag,#lines,#who){opacity:0;pointer-events:none}
 /* only hands.js moves a slider where there are fingers */
 :is(.fingers,.direct) #panel input[type=range]{pointer-events:none}
+/* the bar at the side, only its icons */
+#dock{transition:width .35s cubic-bezier(.2,.8,.2,1)}#who,#back{transition:left .35s cubic-bezier(.2,.8,.2,1),opacity .4s}
+body.slim{--side:76px}.slim #dock button span{display:none}.slim #dock button{justify-content:center;padding:0}
+#dock .fold{margin-top:auto;flex:none}#dock .fold svg{transition:transform .35s}.slim #dock .fold svg{transform:scaleX(-1)}
+@media (max-width:1080px),(max-height:520px),(max-aspect-ratio:1/1){#dock .fold{display:none}}
+/* inside a part the machine has the room, the words stand small at the right */
+@media (min-width:761px) and (min-aspect-ratio:1/1){
+[data-view=part] #panel{width:min(31vw,430px);padding-left:8px}[data-view=part] #panel h2{font-size:21px;gap:8px}[data-view=part] #panel p{font-size:13px}
+[data-view=part] .big{gap:14px;margin:8px 0 2px}[data-view=part] .big .n{font-size:clamp(40px,4.6vw,64px)}[data-view=part] .big div{padding-bottom:2px}[data-view=part] .big div b{font-size:20px}[data-view=part] .big div span{font-size:12px}
+[data-view=part] canvas.chart:not([hidden]){height:clamp(90px,17vh,150px);margin:10px 0 2px}[data-view=part] .threads{grid-template-columns:repeat(8,1fr);gap:4px}[data-view=part] .threads i{height:30px;line-height:30px;padding-left:5px;font-size:11px}
+[data-view=part] .facts{grid-template-columns:1fr 1fr;gap:9px 14px;margin-top:12px}[data-view=part] .facts dt{font-size:11.5px}[data-view=part] .facts dd{font-size:15px}}
+[data-view=part] #panel h2{overflow-wrap:anywhere}
+/* what each thing is, beside it */
+.tag b[data-model]:not([data-model=""])::after{content:attr(data-model);display:block;font-size:11px;font-weight:400;color:var(--faint);overflow:hidden;text-overflow:ellipsis}
+#notes{position:fixed;inset:0;pointer-events:none;z-index:5}#notes div{position:absolute;left:0;top:0;transition:opacity .4s}#notes div::before{content:"";position:absolute;left:-3px;top:-3px;width:6px;height:6px;border-radius:50%;background:var(--light)}
+#notes div::after{content:"";position:absolute;left:-.5px;bottom:3px;width:1px;height:var(--h);background:linear-gradient(0deg,var(--light),rgb(255 255 255/.5))}#notes span{position:absolute;left:-12px;bottom:calc(var(--h) + 3px);white-space:nowrap;font-size:12.5px;font-weight:550;color:var(--ink);background:rgb(10 9 22/.78);border:1px solid rgb(255 255 255/.16);border-radius:9px;padding:3px 9px}
+#notes .main span{font-size:16px;font-weight:650;border-color:var(--light);padding:5px 12px}#notes .under::after{bottom:auto;top:3px}#notes .under span{bottom:auto;top:calc(var(--h) + 3px)}
+.split{margin:12px 0 4px}.bar4{display:flex;gap:2px;height:14px;border-radius:7px;overflow:hidden}.bar4 i{transition:flex .6s;min-width:2px}.split ul{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:7px}.split li{display:flex;align-items:center;gap:9px;font-size:13.5px;color:var(--soft)}.split li i{width:11px;height:11px;border-radius:3px;flex:none}.split li b{margin-inline-start:auto;color:var(--ink);font-size:15px;font-weight:550;font-variant-numeric:tabular-nums}
+#panel .facts.sheet{grid-template-columns:repeat(auto-fill,minmax(190px,1fr));margin-top:8px}.facts.sheet dd{white-space:normal;font-size:16.5px;overflow-wrap:anywhere}
+#panel .facts.more{border-top:1px solid rgb(255 255 255/.1);padding-top:12px}
+/* how a disk is divided */
+.pieces{margin:12px 0 4px}.pieces h4{margin:0 0 7px;font-size:13px;font-weight:550;color:var(--soft)}.pieces .bar4 i{background:rgb(255 255 255/.12)}.pieces .bar4 u{display:block;height:100%;background:var(--light)}
+.piece{display:grid;grid-template-columns:1fr auto;gap:0 10px;margin-top:9px;font-size:13.5px}.piece b{font-weight:550;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.piece span{font-variant-numeric:tabular-nums}.piece small{grid-column:1/-1;color:var(--soft);font-size:11.5px;overflow-wrap:anywhere}.piece.full span{color:#ff7a66}
