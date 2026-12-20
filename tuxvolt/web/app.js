@@ -40,7 +40,7 @@ let fastest = 6000;  // the bar of the fans is full at the fastest they were see
 const tags = new Map(), lines = $('#lines'), NS = 'http://www.w3.org/2000/svg';
 function wanted() {
   const gpu = now.graphics[0] && 'gpu.' + now.graphics[0].card, disk = now.disks[0] && 'disk.' + now.disks[0].name, net = now.network[0] && 'net.' + now.network[0].name, fans = now.fans.length && 'fans', power = now.battery ? 'battery' : net;
-  const [left, right] = (['desktop', 'tower', 'allinone'].includes(form()) ? [['cpu', net, disk], ['memory', fans, gpu]] : [['cpu', 'memory', power], [gpu, fans, disk]]).map(side => side.filter(Boolean)); // on the side where the part is, so that the lines do not cross
+  const [left, right] = (['desktop', 'tower', 'allinone'].includes(form()) ? [['cpu', net, disk], ['memory', fans, gpu]] : [['cpu', 'memory', power], scene.product?.quiet ? [fans, gpu, disk] : [gpu, fans, disk]]).map(side => side.filter(Boolean)); // on the side where the part is, so that the lines do not cross
   return { left, right };
 }
 function tell(id) {

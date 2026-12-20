@@ -15,6 +15,8 @@ export function hands(does) {
   // the engine moves a slider as soon as a finger lands on it, whatever the page says: where there are fingers it never hears of them
   // (style.css) and the slider is looked for by its place
   if (matchMedia('(any-pointer: coarse)').matches) body.classList.add('direct');
+  // two fingers belong to the machine on the screen: the engine would enlarge the whole page with them
+  for (const kind of ['touchstart', 'touchmove']) addEventListener(kind, e => { if (e.touches.length > 1 && e.cancelable) e.preventDefault(); }, { capture: true, passive: false });
   const direct = () => body.classList.contains('direct') || body.classList.contains('fingers');
   const under = e => e.target.closest?.('input[type=range]') || direct() && [...panel.querySelectorAll('input[type=range]:not(:disabled)')].find(one => { const b = one.getBoundingClientRect(); return b.width && e.clientX >= b.left && e.clientX <= b.right && e.clientY >= b.top && e.clientY <= b.bottom; }) || null;
   const box = t => t.closest?.('#panel,#dock');

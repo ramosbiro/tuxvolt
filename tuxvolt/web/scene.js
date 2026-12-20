@@ -116,10 +116,10 @@ class Stream {
     const g = new T.BufferGeometry(), a = new Float32Array(count), s = new Float32Array(count * 3);
     for (let n = 0; n < count; n++) { a[n] = (n + Math.random() * .6) / count; for (let i = 0; i < 3; i++) s[n * 3 + i] = (Math.random() - .5) * 2; }
     g.setAttribute('position', new T.BufferAttribute(s, 3)); g.setAttribute('aAt', new T.BufferAttribute(a, 1));
-    this.u = { ...shared, uA: { value: V(0, 0, 0) }, uB: { value: V(0, 0, 0) }, uC: { value: V(0, 0, 0) }, uFlow: { value: 0 }, uHeat: { value: .6 }, uPower: { value: .4 }, uSize: { value: size }, uSpread: { value: spread }, uScale: { value: 1 } };
+    this.u = { ...shared, uA: { value: V(0, 0, 0) }, uB: { value: V(0, 0, 0) }, uC: { value: V(0, 0, 0) }, uFlow: { value: 0 }, uHeat: { value: .6 }, uPower: { value: .4 }, uSize: { value: size }, uSpread: { value: spread }, uScale: { value: 1 }, uTint: { value: V(0, 0, 0) }, uOwn: { value: 0 } };
     this.points = new T.Points(g, new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, uniforms: this.u,
       vertexShader: `attribute float aAt; uniform vec3 uA,uB,uC; uniform float uFlow,uSize,uSpread,uScale; varying float vT; void main(){float t=fract(aAt+uFlow);vT=t;vec3 p=mix(mix(uA,uC,t),mix(uC,uB,t),t)+position*uSpread*(.25+t);vec4 v=viewMatrix*vec4(p,1.);gl_Position=projectionMatrix*v;gl_PointSize=uSize*uScale*(.7+.6*fract(aAt*37.))/-v.z;}`,
-      fragmentShader: `${PAINT} uniform float uHeat,uPower,uSpread,uReveal; varying float vT; void main(){float d=length(gl_PointCoord-.5);float f=smoothstep(.5,.0,d);f*=f;float ends=smoothstep(0.,.08,vT)*smoothstep(1.,uSpread>0.?.2:.9,vT);gl_FragColor=vec4(paint(uHeat)*f*ends*uPower*smoothstep(.5,2.5,uReveal),1.);}` }));
+      fragmentShader: `${PAINT} uniform float uHeat,uPower,uSpread,uReveal,uOwn; uniform vec3 uTint; varying float vT; void main(){float d=length(gl_PointCoord-.5);float f=smoothstep(.5,.0,d);f*=f;float ends=smoothstep(0.,.08,vT)*smoothstep(1.,uSpread>0.?.2:.9,vT);gl_FragColor=vec4(mix(paint(uHeat),uTint,uOwn)*f*ends*uPower*smoothstep(.5,2.5,uReveal),1.);}` }));
     this.points.frustumCulled = false;
     scene.add(this.points);
     this.load = 0; this.goal = 0;
@@ -149,7 +149,7 @@ const PRODUCTS = {
   // Legion Go 8APU1: gamepad 210 × 131 × 20.1 mm, 298.83 × 131 × 40.7 mm with the controllers; 8.8" 16:10 screen
   // ROG Flow Z13 2022 (GZ301): tablet 302 × 204 × 12–15.9 mm, 13.4" 16:10; keyboard cover 302 × 220 × 5.6 mm
   'flow-z13-2022': { kind: 'tablet', size: [2.8, 1.86], cpu: [-.42, -.34, .52], gpu: [.42, -.34, .44], memory: [-.42, .12, .7, .16], disk: [.5, .1, .5, .16], battery: [0, .56, 2.4, .42], net: [-1.15, -.2, .24, .22], fans: [[-1.12, -.62, .3], [1.12, -.62, .3]], build: 'flowZ13', far: 9.6, tilt: .86, rise: .2 },
-  'legion-go': { kind: 'handheld', size: [2.0, 1.22], cpu: [-.22, -.12, .46], gpu: [.3, -.12, .3], memory: [-.22, .26, .5, .12], disk: [.42, .26, .42, .14], battery: [0, .44, 1.7, .26], net: [-.78, -.3, .2, .18], fans: [[.72, -.3, .26]], build: 'legionGo', far: 6.5, tilt: 1.14, rise: .03, shift: -.075, back: true },
+  'legion-go': { kind: 'handheld', size: [2.0, 1.22], cpu: [-.22, -.12, .46], gpu: [.397, .02, .28], memory: [-.22, .26, .5, .12], disk: [.397, .26, .42, .12], battery: [0, .44, 1.7, .26], net: [-.78, -.3, .2, .18], fans: [[.495, -.33, .19]], build: 'legionGo', quiet: true, far: 6.5, tilt: 1.14, rise: .03, shift: -.075, back: true },
 };
 
 export class Scene {
@@ -257,7 +257,7 @@ export class Scene {
   build(kind, info) {
     if (this.body) this.world.remove(this.body);
     this.links.forEach(l => this.world.remove(l.stream.points));
-    this.parts = {}; this.links = []; this.layers = []; this.fans = []; this.air = [];
+    this.parts = {}; this.links = []; this.layers = []; this.fans = []; this.air = []; this.breath = [];
     const P = PRODUCTS[info.product], K = P || KINDS[kind] || KINDS.laptop, body = this.body = new T.Group(), _ = this.stance = null, board = this.board = new T.Group(), line = rim(.3, .8), hot = rim(.62, .8);
     if (P) kind = P.kind;
     this.kind = KINDS[kind] ? kind : 'laptop'; this.product = P || null; this.stand = !!K.stand; const box = kind === 'desktop' || kind === 'tower';
@@ -315,6 +315,7 @@ export class Scene {
     const turning = [];
     K.fans.slice(0, Math.max(info.fans ? 1 : 0, Math.min(K.fans.length, info.fans))).forEach(([x, z, r], n) => {
       const fan = new Fan(r); board.add(at(fan.group, x, .02, z)); this.fans.push(fan); turning.push(fan.group);
+      if (P?.quiet) return; // this one keeps its air to itself
       const air = new Stream(this.world, 110, 34, .16); air.from = fan.group; air.fan = n; this.air.push(air); this.links.push({ stream: air });
     });
     if (turning.length) { const anchor = new T.Object3D(); anchor.position.y = .1; turning[Math.min(1, turning.length - 1)].add(anchor); this.parts.fans = { group: turning[0], touch: turning, anchor, heat: .5 }; }
@@ -429,6 +430,14 @@ export class Scene {
     write(low(stand, 500, -.012, 321), 'LEGION', 2.7, 0, 0, .010);
 
     // the top edge, from the maker's own view of it: volume, USB-C, the card; the air, the headphones and the power button
+    // where the maintenance manual of the 83E1 has it (figures 18 to 20): the blower in its housing, the fins of the cooler, the outlet of the top edge
+    if (this.fans[0]) { const fins = new T.Group(); for (let i = 0; i < 18; i++) fins.add(at(solid(plate(.006, .07, .075, .002), chip(.4), null), -.319 + i * .026, 0, -.27)); for (const z of [-.23, -.31]) fins.add(at(solid(plate(.46, .012, .008, .003), chip(.5), null), -.098, .035, z));
+      const housing = new T.Mesh(pen([[.135, -.225], ...Array.from({ length: 20 }, (_, i) => { const a = (-40 + i * 160 / 19) * Math.PI / 180; return [.215 * Math.cos(a), .215 * Math.sin(a)]; }), [-.327, .06], [-.327, -.225]], .008, true), fine); housing.position.y = .04; fins.add(housing); this.fans[0].group.add(fins);
+      // only while the fan is being looked at: cold air in through the grille of the back, blue, and hot air out of the four holes of the top edge, red
+      const breath = (hot, ...way) => { const stream = new Stream(this.world, hot ? 190 : 170, hot ? 46 : 50, hot ? .06 : .13); stream.u.uOwn.value = 1; stream.u.uTint.value.set(...(hot ? [2.2, .16, .04] : [.06, .55, 2.6])); stream.points.visible = false; this.breath.push({ hot, stream, way: way.map(([x, y, z]) => V(x, y, z)) }); };
+      for (const x of [.28, .514]) for (const y of [-.003, -.089]) breath(true, [x, y, -.56], [x, y, -.75], [x * 1.12 - .04, y * 2 + .42, -1.5]);
+      for (const x of [.37, .62]) for (const z of [-.42, -.24]) breath(false, [.495 + (x - .495) * .5, -.02, -.33 + (z + .33) * .5], [x, -.45, z], [x * 1.3 - .15, -1.45, z * 1.5 + .15]); // written from the fan outwards, and run backwards
+    }
     const top = face(side, 499.5, -.025, 19.8, [-1, 0, 0], [0, 0, -1]), along = x => 499.5 - x;
     for (const x of [209, 253]) { { const f = new T.Group(); f.position.set(along(x) * S, 0, -14 * S); top.add(f); knob(f, circle(0, 0, 10.5, 32), .018, .007, 2); } const sign3 = new T.Group(); sign3.position.y = .022; top.add(sign3); mark(sign3, [[along(x) - 5, -14], [along(x) + 5, -14]], .006, false); if (x === 253) mark(sign3, [[along(x), -19], [along(x), -9]], .006, false); }
     mark(top, round(along(305) - 14, -19, 28, 10, 5), .008); mark(top, round(along(384) - 19, -14, 38, 4, 2), .006);
@@ -463,7 +472,17 @@ export class Scene {
       g.on = (list, height = .03, name = '', size = 1, width = .008) => {
         const xs = list.map(p => p[0]), ys = list.map(p => p[1]), cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2, lean = (curve(cx + 2, cy) - curve(cx - 2, cy)) / (4 * S), wide = Math.min(1.35, Math.hypot(1, lean));
         const f = face(g, cx, curve(cx, cy), cy, [-1, -lean, 0], [lean, -1, 0]), flat = list.map(([x, y]) => [(cx - x) * wide, y - cy]);
-        if (height > .01) knob(f, flat, height, width, 2.4, .04);
+        // low, with two borders of the same size, and bent as the palm rest is bent there
+        if (height > .01) {
+          const rimmed = list.flatMap(([x, y], i) => { const [p, q] = list[(i + 1) % list.length], n = Math.max(1, Math.ceil(Math.hypot(p - x, q - y) / 4)); return Array.from({ length: n }, (_, k) => [x + (p - x) * k / n, y + (q - y) * k / n]); });
+          const lift = (x, y, by) => { const l = (curve(x + 1, y) - curve(x - 1, y)) / (2 * S), d = Math.hypot(1, l); return V(X(x) + l / d * by, curve(x, y) - by / d, Z(y)); }, spots = [], faces = [];
+          for (let i = 0; i <= rimmed.length; i++) { const [x, y] = rimmed[i % rimmed.length]; spots.push(...lift(x, y, -.004).toArray(), ...lift(x, y, height).toArray()); if (i) faces.push(i * 2 - 2, i * 2 - 1, i * 2, i * 2, i * 2 - 1, i * 2 + 1); }
+          const skin = new T.BufferGeometry(); skin.setAttribute('position', new T.Float32BufferAttribute(spots, 3)); skin.setIndex(faces); skin.computeVertexNormals(); g.add(new T.Mesh(skin, round3));
+          for (const [by, thick] of [[height, width * .38], [.001, width * .26]]) { // the border of the top and, the same size, the one at the foot
+            const edge = new T.CurvePath(); rimmed.forEach(([x, y], i) => edge.add(new T.LineCurve3(lift(x, y, by), lift(...rimmed[(i + 1) % rimmed.length], by))));
+            g.add(new T.Mesh(new T.TubeGeometry(edge, rimmed.length * 2, thick, 6, true), strong));
+          }
+        }
         const over = new T.Group(); over.position.y = height + .003; f.add(over); if (height <= .01) mark(over, flat, width); if (name) write(over, name, size); return over;
       };
       return layer(g, 0, .3);
@@ -530,8 +549,8 @@ export class Scene {
     mark(under, [[0, -6], [0, 6]], .012, false); write(under, 'FPS', .42, -19, 0, .005); write(under, 'OFF', .42, 19, 0, .005);
 
     // behind: Y1 and Y2 on the left; the wheel, Y3 and M3 on the right; the latches that let the controllers go
-    left.on(round(132, 175, 35, 73, 9), .03, 'Y1', .85); left.on(round(132, 260, 35, 70, 9), .03, 'Y2', .85);
-    right.on(round(832, 178, 35, 70, 10), .03, 'Y3', .85); right.on(round(879, 178, 52, 70, 9), .03, 'M3', 1.1);
+    left.on(round(132, 175, 35, 73, 9), .02, 'Y1', .85); left.on(round(132, 260, 35, 70, 9), .02, 'Y2', .85);
+    right.on(round(832, 178, 35, 70, 10), .02, 'Y3', .85); right.on(round(879, 178, 52, 70, 9), .02, 'M3', 1.1);
     // the wheel: round, ribbed, half out of its slot
     const slot = right.on(turned(round(833, 101, 20, 42, 7), 843, 122, -28), .004, '', 1, .007), tilt = new T.Group(), roller = new T.Group(), R = 17 * S, HW = 6.5 * S;
     tilt.rotation.y = -28 * Math.PI / 180; tilt.position.y = -.012; slot.add(tilt); tilt.add(roller);
@@ -612,7 +631,7 @@ export class Scene {
   focus(name, view) {
     const p = name && this.parts[name], wide = this.gl.domElement.clientWidth / Math.max(1, this.gl.domElement.clientHeight), narrow = wide < 1 ? 1.5 : wide < 1.3 ? 1.18 : 1, stand = this.stand;
     this.aim = p ? name : null; this.settle(); this.calm = 0; this.whole = !p && !view; this.zoom = 1;
-    if (p) { this.openGoal = 1; this.goal = { turn: stand ? -.3 : -.7, tilt: stand ? .12 : .5, far: (name === 'battery' || name === 'fans' ? 3.8 : 2.7) * narrow, shift: wide < 1 ? 0 : .2, rise: wide < 1 ? .2 : 0 }; }
+    if (p) { this.openGoal = 1; this.goal = { turn: stand ? -.3 : -.7, tilt: stand ? .12 : .5, far: (name === 'battery' || name === 'fans' ? 3.8 : 2.7) * narrow, shift: wide < 1 ? 0 : .2, rise: wide < 1 ? .2 : 0 }; if (name === 'fans' && this.product?.quiet) { this.openGoal = .4; Object.assign(this.goal, { turn: 2.78, tilt: .34, far: 4.5 * narrow }); } }
     else if (view) { this.openGoal = view === 'computer' ? 1 : this.product ? .12 : .35; this.goal = { turn: view === 'processes' ? .6 : .5, tilt: stand ? .18 : view === 'sensors' ? 1.2 : .7, far: (view === 'computer' ? 10 : 9) * narrow, shift: wide < 1 ? 0 : .24, rise: wide < 1 ? .26 : 0 }; }
     else if (this.product) { this.openGoal = .03; this.goal = { turn: 0, tilt: this.product.tilt, far: this.product.far * narrow, shift: wide < 1 ? 0 : this.product.shift || 0, rise: this.product.rise }; } // a real machine: whole, from the front, as in the maker's photo
     else { this.openGoal = .55; this.goal = { turn: this.kind === 'laptop' ? -.42 : -.5, tilt: stand ? .16 : .56, far: ({ desktop: 9.6, tower: 11.6, allinone: 9.6, mini: 7.2 }[this.kind] || (this.kind === 'laptop' ? 10.2 : this.kind === 'tablet' ? 9.4 : 8.8)) * narrow, shift: 0, rise: .085 }; }
@@ -627,7 +646,7 @@ export class Scene {
     this.sized = [w, h, ratio].join();
     this.gl.setPixelRatio(ratio); this.gl.setSize(w, h, false); this.composer.setPixelRatio(ratio); this.composer.setSize(w, h);
     this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
-    this.dust.material.uniforms.uScale.value = h * ratio / 800; this.links.forEach(l => { l.stream.u.uScale.value = h * ratio / 800; });
+    this.dust.material.uniforms.uScale.value = h * ratio / 800; this.links.forEach(l => { l.stream.u.uScale.value = h * ratio / 800; }); this.breath?.forEach(one => { one.stream.u.uScale.value = h * ratio / 800; });
   }
 
   /** For a modest card: fewer points, then no glow and no smoothing. */
@@ -673,6 +692,11 @@ export class Scene {
         s.u.uC.value.copy(a).add(b).multiplyScalar(.5).add((this.stand ? V(0, 0, l.arc) : V(0, l.arc, 0)).applyQuaternion(this.spin)); s.goal = Math.max(from.shown || 0, from.busy || 0) * .5 + (to.shown || 0) * .5; s.u.uHeat.value = .35 + .6 * Math.max(from.heat, to.heat) * .8;
       }
       if (this.motion) s.move(dt);
+    }
+    for (const { hot, stream, way } of this.breath) {
+      const s = stream, turning = this.aim === 'fans' && this.fans[0]?.speed > 0; s.load += ((turning ? 1 : 0) - s.load) * soft(2.2); s.points.visible = s.load > .01; if (!s.points.visible) continue;
+      [s.u.uA, s.u.uC, s.u.uB].forEach((u, n) => body.localToWorld(u.value.copy(way[n]))); s.u.uPower.value = (hot ? 1.5 : 1.7) * s.load;
+      if (this.motion) s.u.uFlow.value = (s.u.uFlow.value + (hot ? 1 : -1) * dt * Math.min(.75, .12 + this.fans[0].speed / 18000) + 1) % 1;
     }
     let n = 0;
     for (const [name, p] of Object.entries(this.parts)) if (n < 6 && name !== 'fans') { p.anchor.getWorldPosition(a); this.warm[n++].set(a.x, a.z, .10 + p.heat * .42 * (name === 'cpu' || name.startsWith('gpu') ? 1 : .4), name === 'battery' ? 1.6 : .9); }
