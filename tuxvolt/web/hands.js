@@ -148,16 +148,18 @@ export function hands(does) {
   const press = {
     ok() { const a = here(); if (!a) return inside(); if (a.matches('.dot')) { held = held === a ? null : a; a.classList.toggle('held', !!held); return; } if (a.type === 'range') return; a.click(); if (dock.contains(a) && does.view() !== 'machine') inside(); },
     back() { const a = here(); if (held) { held.classList.remove('held'); held = null; return; } if (does.view() === 'part') return does.back(); if (a && !dock.contains(a) || !a) return toDock(); if (!home()) { does.back(); toDock(); } },
+    center() { does.center(); },
     left() { does.step(-1); toDock(); }, right() { does.step(1); toDock(); },
   };
 
   // ---- the controller ----
 
   // the numbers of the standard layout: https://w3c.github.io/gamepad/#remapping
-  const BUTTONS = { 0: 'ok', 1: 'back', 4: 'left', 5: 'right' }, MOVES = { 12: [0, -1], 13: [0, 1], 14: [-1, 0], 15: [1, 0] };
+  const BUTTONS = { 0: 'ok', 1: 'back', 4: 'left', 5: 'right', 11: 'center' }, MOVES = { 12: [0, -1], 13: [0, 1], 14: [-1, 0], 15: [1, 0] };
   let down = new Set(), walk = null, polling = false, then = 0;
   let told = null;  // what the program reads by itself (pad.py); in a browser, the browser knows
-  const pads = () => told || [...(navigator.getGamepads?.() || [])].filter(p => p && p.connected);
+  let quiet = false;  // the controller is being tested: it walks nowhere
+  const pads = () => quiet ? [] : told || [...(navigator.getGamepads?.() || [])].filter(p => p && p.connected);
   const amount = b => typeof b === 'number' ? b : b?.value || 0;
   const idle = p => !p.buttons.some(b => amount(b) > .05) && !p.axes.some(a => Math.abs(a) > .15);
   function poll(now) {
@@ -185,7 +187,7 @@ export function hands(does) {
   }
   const start = () => { if (!polling) { polling = true; then = performance.now(); requestAnimationFrame(poll); } };
   const tell = list => {  // a button pressed and let go between two frames still counts
-    const was = told || []; told = list;
+    const was = told || []; told = list; if (quiet) return;
     list.forEach((p, i) => p.buttons.forEach((b, n) => { if (b > .5 && !(was[i]?.buttons[n] > .5) && !polling && BUTTONS[n]) { body.classList.add('pad'); bare(); press[BUTTONS[n]](); down.add(n); } }));
     if (list.length) start();
   };
@@ -199,7 +201,7 @@ export function hands(does) {
   });
 
   return {
-    pads: tell, bare,
+    pads: tell, bare, quiet: on => { quiet = on; down = new Set([0, 1, 4, 5]); if (!on) start(); },
     /** Before the page is made again; what it gives back puts the focus and the scroll where they were. */
     keep() {
       const a = here(), n = a && panel.contains(a) ? [...panel.querySelectorAll(REACH)].indexOf(a) : -1, top = panel.scrollTop;

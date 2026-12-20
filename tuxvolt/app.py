@@ -21,7 +21,7 @@ for version in ("4.1", "4.0"):
         continue
 from gi.repository import WebKit2  # noqa: E402
 
-from . import APP_ID, __version__, controls as system_controls, display, fwupd, health, i18n, peripherals, profile, rules  # noqa: E402
+from . import APP_ID, __version__, controls as system_controls, display, fwupd, health, i18n, items, peripherals, profile, rules  # noqa: E402
 from .hardware import firmware  # noqa: E402
 from .history import History  # noqa: E402
 from .config import Config  # noqa: E402
@@ -58,6 +58,9 @@ class App(Gtk.Application):
         self.sampler = Sampler(self._root, self.config["every"], self._nvidia)
         self.sampler.heard.append(self._heard)
         self.controls = self._find(self.sampler.files, lambda: GLib.idle_add(self._changed), chosen=self.config["asus_lights"])
+        self.items, self._page, self._reader = items.find(self.sampler.files) if self._root == "/" else [], "machine", None
+        self.controls = [*self.controls, *self.items]
+        GLib.timeout_add_seconds(3, self._look_again)
         self.updater = Updater(self.config, lambda: False, self._update_ready, self._restart)
         self.updater.watch = self._updating
         install = Gio.SimpleAction.new("update", None)
@@ -171,6 +174,7 @@ class App(Gtk.Application):
         if self.sampler.now:
             self._heard(self.sampler.now)
         threading.Thread(target=self._read_profile, daemon=True).start()
+        self._look_again(everything=True)
 
     def _read_profile(self):
         found = _safe(lambda: profile.read(self.sampler), [])
@@ -197,7 +201,7 @@ class App(Gtk.Application):
     def _do_control(self, what):
         one = next((one for one in self.controls if one.id == what.get("id")), None)
         value = what.get("value")
-        if one and (one.kind == "choice" and value in one.options or one.kind == "switch" and isinstance(value, bool) or one.kind == "range" and type(value) is int or one.kind == "asus" and isinstance(value, dict) or one.kind in ("care", "hhd", "powerstation") and isinstance(value, dict)):
+        if one and (one.kind == "choice" and value in one.options or one.kind == "switch" and isinstance(value, bool) or one.kind == "range" and type(value) is int or one.kind == "asus" and isinstance(value, dict) or one.kind in ("care", "hhd", "powerstation", "items") and isinstance(value, dict)):
             def done(worked):
                 if one.kind == "asus":
                     self.config.change(asus_lights=self.config["asus_lights"])
@@ -238,7 +242,60 @@ class App(Gtk.Application):
         if what.get("link") in LINKS:
             subprocess.Popen(["xdg-open", LINKS[what["link"]]], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
 
+    # ---- the settings that belong to somebody else (items.py) -------------
+
+    def _look_again(self, everything=False):
+        """They may be changed elsewhere meanwhile: in the menu of Steam, in the settings of the desktop."""
+        if self._ready and (everything or self._page in ("lights", "performance", "pad", "part") and self.window.is_active()):
+            threading.Thread(target=self._look, args=(everything,), daemon=True).start()
+        return True
+
+    def _look(self, everything):
+        for one in self.items:
+            if one.look() or everything:
+                GLib.idle_add(lambda one=one: self.tell(control={"id": one.id, "value": one.value, "note": ""}) and False)
+
+    def _do_touch_stays_off(self, _what):
+        for one in self.items:
+            if one.id == "finger":
+                one.keep()
+
+    def _do_pad(self, what):
+        """The test of the controllers: on, off, or the way it is held now as the new level."""
+        if what.get("zero") and self._reader:
+            self._reader.stdin.write(b"zero\n")
+            self._reader.stdin.flush()
+        elif what.get("on") and not self._reader and any(one.id == "controller" for one in self.items):
+            self._reader = subprocess.Popen(["sudo", "-n", "/usr/bin/python3", os.path.join(os.path.dirname(os.path.abspath(__file__)), "legion_pad.py")], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+            threading.Thread(target=self._read_pad, args=(self._reader,), daemon=True).start()
+        elif what.get("on") is False:
+            self._pad_rest()
+
+    def _pad_rest(self):
+        if self._reader:
+            self._reader.stdin.close()  # it ends by itself
+            self._reader = None
+
+    def _read_pad(self, reader):
+        for line in reader.stdout:
+            try:
+                said = json.loads(line)
+            except ValueError:
+                continue
+            if reader is not self._reader:
+                break
+            GLib.idle_add(lambda said=said: self.tell(raw=said) and False)
+        reader.wait()
+
+    def do_shutdown(self):
+        self._pad_rest()
+        for one in self.items:
+            if one.id == "finger":
+                one.rest()
+        Gtk.Application.do_shutdown(self)
+
     def _do_page(self, what):
+        self._page = what.get("page")
         if what.get("page") in ("part", "computer"):  # how full the disks are may have changed
             threading.Thread(target=self._read_profile, daemon=True).start()
         if what.get("page") == "settings":

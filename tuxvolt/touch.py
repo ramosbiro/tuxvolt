@@ -11,7 +11,7 @@ NAME, NATIVE = b"STEAM_TOUCH_CLICK_MODE", 4
 
 class Root:
     """The root window that has the property, or nothing at all: `get` and `set`."""
-    def __init__(self):
+    def __init__(self, name=NAME):
         self._x = self._display = None
         try:
             x = ctypes.CDLL("libX11.so.6")
@@ -29,7 +29,7 @@ class Root:
         for number in range(3):
             self._display = x.XOpenDisplay(b":%d" % number)
             if self._display:
-                self._atom = x.XInternAtom(self._display, NAME, 1)
+                self._atom = x.XInternAtom(self._display, name, 1)
                 if self._atom and self.get() is not None:
                     return
                 self.close()

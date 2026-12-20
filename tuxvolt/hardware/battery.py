@@ -32,4 +32,4 @@ class Battery:
         return {"level": number(base + "capacity"), "state": state, "online": online, "watts": abs(watts) if watts is not None else None, "health": min(100.0, 100 * full / design) if full and design else None,
                 "cycles": max(0, number(base + "cycle_count") or 0) or None, "hours": hours, "capacity": full * scale / 1e6 if full else None, "design": design * scale / 1e6 if design else None,
                 "limit": number(base + "charge_control_end_threshold"), "name": " ".join(one for one in (self.files.text(base + "manufacturer"), self.files.text(base + "model_name")) if one),
-                "technology": self.files.text(base + "technology")}
+                "technology": self.files.text(base + "technology"), "volts": volts or None, "energy": now * scale / 1e6 if now is not None else None, "serial": self.files.text(base + "serial_number")}

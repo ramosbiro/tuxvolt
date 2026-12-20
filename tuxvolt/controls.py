@@ -8,7 +8,7 @@ import subprocess
 
 from gi.repository import Gio, GLib
 
-from .hardware import asus, firmware
+from .hardware import Files, asus, firmware
 
 PROFILES = ("power-saver", "balanced", "performance")
 
@@ -81,8 +81,10 @@ class Profile:
 class ChargeLimit:
     """Stops charging before the battery is full, so that it lasts more years."""
     id, kind = "charge", "switch"
+    KNOWN = {"83E1": 80}  # where it stops, when the maker says it and the kernel does not
 
     def __init__(self, changed):
+        self._product = Files().text("/sys/class/dmi/id/product_name")
         power, self._service = _Service("org.freedesktop.UPower", "/org/freedesktop/UPower", "org.freedesktop.UPower"), None
         for path in (power.call("EnumerateDevices") or [[]])[0] if power else []:
             one = _Service("org.freedesktop.UPower", path, "org.freedesktop.UPower.Device", changed)
@@ -100,7 +102,7 @@ class ChargeLimit:
     @property
     def limit(self):
         end = self._service.get("ChargeEndThreshold")
-        return end if end and end <= 100 else None
+        return end if end and end <= 100 else self.KNOWN.get(self._product)
 
     def set(self, value):
         return self._service.call("EnableChargeThreshold", GLib.Variant("(b)", (value,))) is not None and self.value == value

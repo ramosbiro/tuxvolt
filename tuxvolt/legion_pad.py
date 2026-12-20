@@ -1,0 +1,110 @@
+"""The controllers of a Legion Go as they speak (report 0x04 of their own interface), with the buttons behind and the sensors of movement, which
+no ordinary controller has. Runs apart, only while the test is open, because only root may read there; it reads and never writes.
+One line of JSON for each change. `zero` on its input: the way it is held now is the new level. It ends when its input ends."""
+import glob
+import json
+import math
+import os
+import select
+import struct
+import sys
+import time
+
+# the bits of each byte, from the lowest (InputPlumber, src/drivers/legion_go/hid_report.rs)
+BITS = {18: ("RIGHT", "LEFT", "DOWN", "UP", "R3", "L3", "LR", "LL"), 19: ("RT_END", "RB", "LT_END", "LB", "Y", "X", "B", "A"),
+        20: ("MENU", "VIEW", "M3", "M2", "M1", "Y3", "Y2", "Y1"), 21: ("", "", "", "", "", "", "", "WHEEL")}
+TURN, PULL, STILL = .07 * math.pi / 180, .8, .8  # rad/s per unit; how much gravity corrects it; seconds to learn the drift
+
+
+def find():
+    for one in sorted(glob.glob("/sys/class/hidraw/hidraw*")):
+        place = os.path.realpath(one + "/device")
+        try:
+            with open(place + "/uevent", encoding="ascii") as file:
+                if "000017EF" not in file.read().upper():
+                    continue
+            with open(os.path.dirname(place) + "/bInterfaceNumber", encoding="ascii") as file:
+                if file.read().strip() == "02":
+                    return "/dev/" + os.path.basename(one)
+        except OSError:
+            pass
+    return None
+
+
+def buttons(data):
+    """{on: [names], axes: [lx, ly, rx, ry], lt, rt, touch: [x, y] or None, wheel} of one report."""
+    axis = lambda v: 0.0 if abs((v - 128) / 127) < .03 else round(max(-1, (v - 128) / 127), 3)  # noqa: E731
+    on = [name for at, names in BITS.items() for bit, name in enumerate(names) if name and data[at] >> bit & 1]
+    wheel = data[25] - 128 if data[25] else 0
+    x, y = struct.unpack_from(">HH", data, 26)
+    return {"on": on, "axes": [axis(v) for v in data[14:18]], "lt": round(data[22] / 255, 3), "rt": round(data[23] / 255, 3), "touch": [round(min(1, x / 1000), 3), round(min(1, y / 1000), 3)] if x or y else None, "wheel": wheel - 128 if 64 <= wheel <= 127 else wheel}
+
+
+class Level:
+    """How it is held, from the gyroscope corrected by gravity (Mahony). Axes: x right, y into the screen, z up."""
+
+    def __init__(self):
+        self.zero()
+
+    def zero(self):
+        self._turned, self._up, self._drift, self._still, self._since = [[1, 0, 0], [0, 1, 0], [0, 0, 1]], None, [0.0] * 3, [], None
+
+    def step(self, pull, turn, dt, now):
+        self._since = self._since or now
+        size = math.sqrt(sum(v * v for v in pull)) or 1
+        if now - self._since < STILL:
+            self._still.append(turn)
+            self._up = [v / size for v in pull]
+            return None
+        if self._still:
+            self._drift, self._still = [sum(one[i] for one in self._still) / len(self._still) for i in range(3)], []
+        if max(abs(turn[i] - self._drift[i]) for i in range(3)) < 12:  # still: the drift goes on being learned
+            self._drift = [self._drift[i] * .995 + turn[i] * .005 for i in range(3)]
+        r, w = self._turned, [(turn[i] - self._drift[i]) * TURN for i in range(3)]
+        if abs(size / 4096 - 1) < .35:
+            a, v = [one / size for one in pull], [sum(r[k][i] * self._up[k] for k in range(3)) for i in range(3)]
+            w = [w[0] + PULL * (a[1] * v[2] - a[2] * v[1]), w[1] + PULL * (a[2] * v[0] - a[0] * v[2]), w[2] + PULL * (a[0] * v[1] - a[1] * v[0])]
+        x, y, z = (one * dt for one in w)
+        small = [[1, -z, y], [z, 1, -x], [-y, x, 1]]
+        m = [[sum(r[i][k] * small[k][j] for k in range(3)) for j in range(3)] for i in range(3)]
+        unit = lambda one: [v / (math.sqrt(sum(u * u for u in one)) or 1) for v in one]  # noqa: E731
+        a = unit([m[i][0] for i in range(3)])
+        along = sum(m[i][1] * a[i] for i in range(3))
+        b = unit([m[i][1] - along * a[i] for i in range(3)])
+        c = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
+        self._turned = r = [[a[i], b[i], c[i]] for i in range(3)]
+        return [round(math.degrees(v), 1) for v in (math.atan2(r[1][2], r[2][2]), math.atan2(-r[0][2], r[2][2]), math.atan2(r[1][0], r[0][0]))]  # forward, to the side, around
+
+
+def main():
+    place = find()
+    if not place:
+        print('{"error": 1}', flush=True)
+        return 1
+    wire, level, last, told, before = os.open(place, os.O_RDONLY), Level(), None, 0.0, None
+    while True:
+        ready, _w, _x = select.select([wire, sys.stdin], [], [], 5)
+        if sys.stdin in ready:
+            words = os.read(sys.stdin.fileno(), 100)
+            if not words:
+                return 0
+            level.zero()
+        if wire not in ready:
+            continue
+        data = os.read(wire, 64)
+        if len(data) < 60 or data[0] != 4 or data[2] != 0x74:
+            continue
+        now = time.monotonic()
+        pull_x, pull_z, pull_y, turn_x, turn_z, turn_y = struct.unpack_from(">hhhhhh", data, 35)
+        held = level.step((-pull_x, pull_y, pull_z), (-turn_x, turn_y, turn_z), min(.05, now - before) if before else .008, now)
+        before = now
+        if data[18:22] != (last or b"")[4:8] or data[14:30] != last and now - told > .015 or now - told > .04:
+            last, told = data[14:30], now
+            try:
+                print(json.dumps({**buttons(data), "held": held}, separators=(",", ":")), flush=True)
+            except BrokenPipeError:
+                return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

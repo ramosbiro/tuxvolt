@@ -260,6 +260,9 @@ export class Scene {
     const m = this.camera.matrixWorld, up = V(0, 0, 0).setFromMatrixColumn(m, 1), right = V(0, 0, 0).setFromMatrixColumn(m, 0), q = new T.Quaternion();
     this.spin.premultiply(q.setFromAxisAngle(up, x)).premultiply(q.setFromAxisAngle(right, y)).premultiply(q.setFromAxisAngle(V(0, 0, 0).setFromMatrixColumn(m, 2), twist)).normalize(); this.upright = this.home = false; this.calm = 0;
   }
+  /** Always straight: its front, or its back, as somebody would hold it to look. */
+  get straight() { return this.flipped || this.behind ? new T.Quaternion().setFromAxisAngle(V(0, Math.cos(this.goal.tilt), -Math.sin(this.goal.tilt)), Math.PI) : new T.Quaternion(); }
+  flip(to = !this.flipped) { this.flipped = to; this.settle(); this.calm = 0; }
   settle() { this.upright = true; this.home = true; this.hand.x = this.hand.y = 0; }
   /** By itself, after a while with nobody touching: a whole turn, slow, nodding so that the top and the bottom are seen too. */
   _show(dt) {
@@ -286,7 +289,7 @@ export class Scene {
     const P = PRODUCTS[info.product], K = P || KINDS[kind] || KINDS.laptop, body = this.body = new T.Group(), _ = this.stance = null, board = this.board = new T.Group(), line = rim(.3, .8), hot = rim(.62, .8);
     if (P) kind = P.kind;
     this.kind = KINDS[kind] ? kind : 'laptop'; this.product = P || null; this.stand = !!K.stand; const box = kind === 'desktop' || kind === 'tower';
-    this.world.add(body); body.add(board); this.board = board;
+    this.world.add(body); body.add(board); this.board = board; this.keys = {}; this.rings = []; this.sticks = {}; this.finger = this.wheel = this.glass = null;
     const [W, D] = K.size;
     const layer = (object, y, gap) => { object.userData = { y, gap }; body.add(object); this.layers.push(object); return object; };
     // the board itself, with its traces
@@ -582,7 +585,7 @@ export class Scene {
     };
     /** LB / RB: the band along the slope of the top. Behind it LT / RT, one large piece that goes down to the back, round as a finger wants it. */
     const shoulder = (g, edge, sign, name) => {
-      const over = (by, list = edge) => list.map(([x, y], i) => { const a = list[Math.max(0, i - 1)], b = list[Math.min(list.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]); return [x + sign * (b[1] - a[1]) / l * -by, y - Math.abs(b[0] - a[0]) / l * by]; });
+      const first = g.children.length, over = (by, list = edge) => list.map(([x, y], i) => { const a = list[Math.max(0, i - 1)], b = list[Math.min(list.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]); return [x + sign * (b[1] - a[1]) / l * -by, y - Math.abs(b[0] - a[0]) / l * by]; });
       const shape = [...edge, ...over(11.5).reverse()], HIGH = TOP - .008, LOW = RIM + .004; g.add(new T.Mesh(block(shape, LOW, HIGH), dark));
       for (const y of [LOW - .002, HIGH + .002]) draw(g, shape, y, .009, true, strong);
       // around the face that is pressed, and once more inside it
@@ -592,6 +595,7 @@ export class Scene {
       belt(over(12.2, inner), HIGH - .020, LOW + .020, .0026);
       for (const end of [0, edge.length - 1]) for (const y of [LOW, HIGH]) wire(g, [edge, over(11.5)].map(l => V(X(l[end][0]), y, Z(l[end][1]))), .0036);
       write(face(g, sign > 0 ? 121.5 : 877.5, .022, 20, [-75, 0, 24.2 * sign], [-24.2 * sign, 0, -75]), name + 'B', 1.8, 0, 0, .009);
+      const second = g.children.length;
       // a hollow for the finger: it leaves from the top of the band, sinks, and comes out again along the whole rim of the grip
       const middle = sign > 0 ? 103.5 : 896, BACK = DEEP - .004, N = 48, M = 18, spots = [], faces = [], tip = [], mouth = [];
       const top = x => { let y = 102; for (let i = 1; i < edge.length; i++) { const [a, b] = [edge[i - 1], edge[i]]; if ((x - a[0]) * (x - b[0]) <= 0 && a[0] !== b[0]) { y = a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0]); break; } } if (y === 102 && Math.abs(x - 499.5) < 340) y = 21; const d = sign > 0 ? x - 31 : 968 - x; return Math.min(y, 102 - Math.min(24, d * 2.2)) - 7 * Math.min(1, d / 40); };
@@ -607,33 +611,44 @@ export class Scene {
       for (const line of [tip, mouth]) g.add(new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(line), 96, .0052, 6), strong));
       const at = .3 * sign, o = V(...spot(at, .5)), along = V(...spot(at + .1, .5)).sub(V(...spot(at - .1, .5))).normalize().negate(), down = V(...spot(at, .65)).sub(V(...spot(at, .35))).normalize(), out = V(0, 0, 0).crossVectors(down, along).normalize();
       const words = face(g, 0, 0, 0, along.toArray(), out.toArray()); words.position.copy(o).addScaledVector(out, .012); write(words, name + 'T', 1.6, 0, 0, .009);
+      const third = g.children.length; hot(name + 'B', g, first, second); hot(name + 'T', g, second, third);
     };
-    const stick = (g, x, y) => {
+    // what lights up while it is pressed: a copy of the piece itself, in the warm color
+    const hot = (name, g, from = 0, to = g.children.length, given = null) => {
+      const m = new T.MeshBasicMaterial({ color: new T.Color(2.2, .75, .12), transparent: true, opacity: 0, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide }), copy = new T.Group();
+      for (const one of given || g.children.slice(from, to)) if (!one.userData.hot) copy.add(given ? one : one.clone(true));
+      copy.traverse(o => { if (o.isMesh) { o.material = m; o.raycast = () => {}; } }); copy.userData.hot = true; copy.visible = false; g.add(copy); this.keys[name] = { copy, material: m, value: 0, goal: 0 };
+    }, named = (name, g, make) => { const from = g.children.length, made = make(); hot(name, g, from); return made; };
+    const stick = (g, x, y, name) => {
       draw(g, circle(x, y, 33), up, .016, true, glow);  // the ring of light
-      draw(g, circle(x, y, 28), up, .006, true, fine);
-      g.add(at(new T.Mesh(new T.CylinderGeometry(13 * S, 15 * S, .07, 32), dark), X(x), TOP + .035, Z(y)), at(new T.Mesh(new T.CylinderGeometry(21 * S, 20 * S, .03, 40), dark), X(x), TOP + .085, Z(y)));
-      draw(g, circle(x, y, 21), TOP + .104, .010, true, strong); draw(g, circle(x, y, 20), TOP + .068, .006, true, strong); draw(g, circle(x, y, 15.5), up + .002, .006, true, strong); draw(g, circle(x, y, 14), TOP + .104, .006, true, fine);
+      const halo = new T.MeshBasicMaterial({ transparent: true, blending: T.AdditiveBlending, depthWrite: false, opacity: 0, side: T.DoubleSide }); for (const [r0, w0] of [[33, .020], [33, .05]]) draw(g, circle(x, y, r0), up + .004, w0, true, halo); this.rings.push(halo);
+      draw(g, circle(x, y, 28), up, .006, true, fine); draw(g, circle(x, y, 15.5), up + .002, .006, true, strong);
+      const cap = new T.Group(); g.add(cap); this.sticks[name] = { cap, x: 0, y: 0 };
+      cap.add(at(new T.Mesh(new T.CylinderGeometry(13 * S, 15 * S, .07, 32), dark), X(x), TOP + .035, Z(y)), at(new T.Mesh(new T.CylinderGeometry(21 * S, 20 * S, .03, 40), dark), X(x), TOP + .085, Z(y)));
+      draw(cap, circle(x, y, 21), TOP + .104, .010, true, strong); draw(cap, circle(x, y, 20), TOP + .068, .006, true, strong); draw(cap, circle(x, y, 14), TOP + .104, .006, true, fine); hot(name, cap);
     };
     const key = (g, list, high = .020, width = .007) => { const xs = list.map(p => p[0]), ys = list.map(p => p[1]), cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2; knob(face(g, cx, TOP, cy, [1, 0, 0], [0, 1, 0]), list.map(([x, y]) => [x - cx, y - cy]), high, width); };
 
     // left: the stick, the Legion button, the cross, Menu and View below it
     const left = pad(LEFT, 103.5); shoulder(left, [[164, 22.4], [130, 32], [89, 46.6], [61, 59.6], [50, 68], [42, 78], [36, 90], [31, 104]], 1, 'L');
-    stick(left, 78, 113);
-    key(left, turned([[116, 69.5], [121.5, 64], [142.5, 64], [148, 69.5], [142.5, 75], [121.5, 75]], 132, 69.5, 45));
+    stick(left, 78, 113, 'L3');
+    named('LL', left, () => key(left, turned([[116, 69.5], [121.5, 64], [142.5, 64], [148, 69.5], [142.5, 75], [121.5, 75]], 132, 69.5, 45)));
     draw(left, circle(149, 54, 4.2, 20), up, .006);
     const W = 12, L = 38, bend = (cx, cy, r, from, to) => Array.from({ length: 5 }, (_, i) => { const a = (from + (to - from) * i / 4) * Math.PI / 180; return [cx + r * Math.cos(a), cy + r * Math.sin(a)]; });
     const arm = [...bend(-W - 3, -W - 3, 3, 90, 0), ...bend(-W + 4, -L + 4, 4, 180, 270), ...bend(W - 4, -L + 4, 4, 270, 360)], cross = [0, 90, 180, 270].flatMap(turn => turned(arm, 0, 0, turn)).map(([x, y]) => [x + 118, y + 193]);
     key(left, cross, .026); draw(left, circle(118, 193, 8, 28), TOP + .029, .005, true, fine);
-    for (const y of [285, 330]) key(left, [[108, y - 6], [132, y - 6], [138, y], [132, y + 6], [108, y + 6], [102, y]], .018);
+    for (const [name, turn] of [['UP', 0], ['RIGHT', 90], ['DOWN', 180], ['LEFT', 270]]) hot(name, left, 0, 0, [new T.Mesh(block(turned([[-W, -W], [-W, -L], [W, -L], [W, -W], [0, -4]], 0, 0, turn).map(([x, y]) => [x + 118, y + 193]), TOP, TOP + .03), dark)]);
+    for (const y of [285, 330]) named(y === 285 ? 'MENU' : 'VIEW', left, () => key(left, [[108, y - 6], [132, y - 6], [138, y], [132, y + 6], [108, y + 6], [102, y]], .018));
     for (const y of [281.5, 285, 288.5]) draw(left, [[147.5, y], [155.5, y]], up, .005, false);
     draw(left, [[146.5, 328], [153, 328], [153, 333.5], [146.5, 333.5]], up, .005); draw(left, [[149.5, 328], [149.5, 325], [156, 325], [156, 330.5], [153, 330.5]], up, .005, false);
 
     // right: the quick access button, A B X Y with their letters, the stick, the touchpad
     const right = pad(RIGHT, 896); shoulder(right, [[836, 21.2], [846, 24], [905, 43.9], [940, 59.3], [950, 66.4], [957, 74], [962, 82], [966, 95], [968, 110], [968, 166]], -1, 'R');
-    key(right, turned([[847, 66.5], [852.5, 61], [873.5, 61], [879, 66.5], [873.5, 72], [852.5, 72]], 863, 66.5, -45));
+    named('LR', right, () => key(right, turned([[847, 66.5], [852.5, 61], [873.5, 61], [879, 66.5], [873.5, 72], [852.5, 72]], 863, 66.5, -45)));
     draw(right, [[842, 49], [856, 49]], up, .005, false); draw(right, [[842, 56], [856, 56]], up, .005, false); draw(right, circle(852, 49, 2, 12), up, .005); draw(right, circle(846, 56, 2, 12), up, .005);
-    for (const [name, x, y] of [['Y', 914, 87], ['X', 886, 114], ['B', 941, 114], ['A', 914, 142]]) { key(right, circle(x, y, 13, 32), .018); for (const stroke of ABC[name]) draw(right, stroke.map(([a, b]) => [x + a, y + b]), TOP + .024, .007, false, strong); }
-    stick(right, 873, 193);
+    for (const [name, x, y] of [['Y', 914, 87], ['X', 886, 114], ['B', 941, 114], ['A', 914, 142]]) named(name, right, () => { key(right, circle(x, y, 13, 32), .018); for (const stroke of ABC[name]) draw(right, stroke.map(([a, b]) => [x + a, y + b]), TOP + .024, .007, false, strong); });
+    stick(right, 873, 193, 'R3');
+    const dot = new T.Mesh(new T.SphereGeometry(.028, 16, 12), new T.MeshBasicMaterial({ color: new T.Color(2.4, .9, .15) })); dot.visible = false; right.add(dot); this.finger = { dot, put: (x, y) => dot.position.set(X(834 + 91 * x), TOP + .03, Z(245 + 90 * y)) };
     draw(right, round(834, 245, 91, 90, 4), up, .010, true, strong); draw(right, round(837.5, 248.5, 84, 83, 3), up, .005, true, fine);
 
     // under the right one: the switch between OFF and FPS, and the eye of the laser below it
@@ -642,22 +657,24 @@ export class Scene {
     mark(under, [[0, -6], [0, 6]], .012, false); write(under, 'FPS', .42, -19, 0, .005); write(under, 'OFF', .42, 19, 0, .005);
 
     // behind: Y1 and Y2 on the left; the wheel, Y3 and M3 on the right; the latches that let the controllers go
-    left.on(round(132, 175, 35, 73, 9), .02, 'Y1', .85); left.on(round(132, 260, 35, 70, 9), .02, 'Y2', .85);
-    right.on(round(832, 178, 35, 70, 10), .02, 'Y3', .85); right.on(round(879, 178, 52, 70, 9), .02, 'M3', 1.1);
+    for (const [name, g, shape, size] of [['Y1', left, [132, 175, 35, 73, 9], .85], ['Y2', left, [132, 260, 35, 70, 9], .85], ['Y3', right, [832, 178, 35, 70, 10], .85], ['M3', right, [879, 178, 52, 70, 9], 1.1]]) named(name, g, () => g.on(round(...shape), .02, name, size));
     // the wheel: round, ribbed, half out of its slot
     const slot = right.on(turned(round(833, 101, 20, 42, 7), 843, 122, -28), .004, '', 1, .007), tilt = new T.Group(), roller = new T.Group(), R = 17 * S, HW = 6.5 * S;
     tilt.rotation.y = -28 * Math.PI / 180; tilt.position.y = -.012; slot.add(tilt); tilt.add(roller);
     const tyre = new T.CylinderGeometry(R, R, HW * 2, 40); tyre.rotateZ(Math.PI / 2); roller.add(new T.Mesh(tyre, round3));
     for (const x of [-HW, HW]) { const hoop = new T.TorusGeometry(R, .0034, 6, 48); hoop.rotateY(Math.PI / 2); roller.add(at3(new T.Mesh(hoop, strong), x)); }
     for (let i = 0; i < 22; i++) { const a = i / 22 * 2 * Math.PI; wire(roller, [V(-HW, R * Math.cos(a), R * Math.sin(a)), V(HW, R * Math.cos(a), R * Math.sin(a))], .0024, false, fine); }
+    hot('WHEEL', roller); this.wheel = roller;
     left.on(round(149, 350, 13, 28, 5), .004, '', 1, .006); right.on(round(838, 350, 13, 28, 5), .004, '', 1, .006);
     // on the outer side: M1, where RB comes down around the corner, all one piece; and M2 below it
     const WIDE = -.088, side3 = (list, name, y) => { // seen from the side: [depth, place]
       const base = face(right, 968.3, 0, 224, [0, 0, -1], [1, 0, 0]), f = new T.Group(), flat = list.map(([h, at]) => [-Z(at) / S, -h / S]); f.position.y = 11.6 * S; base.add(f);
       knob(base, flat, 11.2 * S, .009, 1.6, .02); mark(f, swell(flat, -4), .005); write(f, name, 1.7, -Z(y) / S, 0, .009);
     };
-    side3([[TOP - .01, 112], [TOP - .01, 168], [WIDE, 168], [WIDE, 120], [RIM, 112]], 'M1', 140);
-    side3([[TOP - .01, 173], [TOP - .01, 240], [.02, 252], [WIDE, 240], [WIDE, 173]], 'M2', 206);
+    named('M1', right, () => side3([[TOP - .01, 112], [TOP - .01, 168], [WIDE, 168], [WIDE, 120], [RIM, 112]], 'M1', 140));
+    named('M2', right, () => side3([[TOP - .01, 173], [TOP - .01, 240], [.02, 252], [WIDE, 240], [WIDE, 173]], 'M2', 206));
+    // what the screen gives: as bright and as warm as it is
+    const lit = new T.Mesh(new T.PlaneGeometry(612 * S, 383 * S).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ transparent: true, opacity: 0, blending: T.AdditiveBlending, depthWrite: false, depthTest: false })); lit.raycast = () => {}; layer(lit, TOP + .02, .3); lit.position.x = X(500); lit.position.z = Z(224); this.glass = lit.material;
   }
 
   /** ASUS ROG Flow Z13 (2022): the tablet with its kickstand, and the keyboard cover lying in front of it (ASUS spec sheet). */
@@ -736,16 +753,38 @@ export class Scene {
   /** Flies to a part, or back to the whole machine. `view` is one of the pages that are not a part. */
   focus(name, view) {
     const p = name && this.parts[name], wide = this.gl.domElement.clientWidth / Math.max(1, this.gl.domElement.clientHeight), narrow = wide < 1 ? 1.5 : wide < 1.3 ? 1.18 : 1, stand = this.stand;
-    this.aim = p ? name : null; this.settle(); this.calm = 0; this.whole = !p && !view; this.zoom = 1;
+    this.aim = p ? name : null; this.star = !p && this.product?.back && ['lights', 'pad'].includes(view) ? view : null; this.behind = this.flipped = false; this.settle(); this.calm = 0; this.whole = !p && !view; this.zoom = 1;
     if (p) { this.openGoal = 1; this.goal = { turn: stand ? -.3 : -.7, tilt: stand ? .12 : .5, far: (name === 'battery' || name === 'fans' ? 3.8 : 2.7) * narrow, shift: wide < 1 ? 0 : .2, rise: wide < 1 ? .2 : 0 }; if (name === 'fans' && this.product?.quiet) { this.openGoal = .4; Object.assign(this.goal, { turn: 2.78, tilt: .34, far: 3.9 * narrow }); }
       else if (this.product?.quiet) { this.openGoal = .4; Object.assign(this.goal, { cpu: { turn: -.6, tilt: .62, far: 1.9 }, battery: { turn: -.3, tilt: .75, far: 3.5 }, memory: { turn: -.45, tilt: .7, far: 1.7 } }[name] || (name.startsWith('disk.mmc') ? { turn: -.45, tilt: .8, far: 1.05 } : null) || (name.startsWith('gpu') ? { turn: -.5, tilt: .4, far: 1.9 } : { turn: -.45, tilt: .7, far: 1.7 })); this.goal.far *= narrow; }
-      if (wide >= 1) this.goal.shift = .13; }
+      if (wide >= 1) this.goal.shift = .13; if (view) { this.goal.far *= 1.3; } }
+    else if (this.star) { this.openGoal = 0; this.goal = { turn: 0, tilt: view === 'pad' ? 1.0 : 1.14, far: 9.2, shift: .115, rise: .02 }; }
     else if (view) { this.openGoal = view === 'computer' ? 1 : this.product ? .12 : .35; this.goal = { turn: view === 'processes' ? .6 : .5, tilt: stand ? .18 : view === 'sensors' ? 1.2 : .7, far: (view === 'computer' ? 10 : 9) * narrow, shift: wide < 1 ? 0 : .24, rise: wide < 1 ? .26 : 0 }; }
     else if (this.product) { this.openGoal = .03; this.goal = { turn: 0, tilt: this.product.tilt, far: this.product.far * narrow, shift: wide < 1 ? 0 : this.product.shift || 0, rise: this.product.rise }; } // a real machine: whole, from the front, as in the maker's photo
     else { this.openGoal = .55; this.goal = { turn: this.kind === 'laptop' ? -.42 : -.5, tilt: stand ? .16 : .56, far: ({ desktop: 9.6, tower: 11.6, allinone: 9.6, mini: 7.2 }[this.kind] || (this.kind === 'laptop' ? 10.2 : this.kind === 'tablet' ? 9.4 : 8.8)) * narrow, shift: 0, rise: .085 }; }
   }
   /** Energy goes through the whole machine: a change of mode. */
   pulse(name = 'cpu') { const p = this.parts[name] || this.parts.cpu; p.anchor.getWorldPosition(shared.uPulseFrom.value); shared.uPulse.value = 0; }
+  /** The light of the sticks and of the screen, and what the hands do to the controllers. */
+  _held(t, dt, soft) {
+    const L = this.lamp, shown = this.star === 'lights' ? 1 : this.star === 'pad' ? .7 : this.aim ? .1 : .4;
+    for (const ring of this.rings) {
+      const speed = .15 + (L?.speed ?? 50) / 100 * 1.4; let on = L?.on ? (L.light / 100) ** .6 * shown : 0; const move = this.motion ? t * speed : 0;
+      if (L?.effect === 'rainbow' || L?.effect === 'chroma') ring.color.setHSL(move * .35 % 1, 1, .5); else { ring.color.setRGB(...(L?.color || [0, 0, 0]).map(v => (v / 100) ** 1.6)); if (L?.effect === 'breathe') on *= .5 + .5 * Math.sin(move * 2.4); }
+      ring.color.multiplyScalar(1.7); ring.opacity += (on - ring.opacity) * soft(8);
+    }
+    if (this.glass) { const l = this.light || { share: 1, warm: 0 }, w = l.warm; this.glass.color.setRGB(1, 1 - .45 * Math.max(0, w) - .12 * Math.max(0, -w), 1 - .85 * Math.max(0, w)); if (w < 0) this.glass.color.r = 1 + .35 * w; this.glass.opacity += ((this.star === 'lights' ? .03 + .20 * l.share : 0) - this.glass.opacity) * soft(5); }
+    const test = this.star === 'pad' && this.hands;
+    for (const [name, k] of Object.entries(this.keys)) { k.goal = !test ? 0 : name === 'LT' ? test.lt : name === 'RT' ? test.rt : +test.on.includes(name); k.value += (k.goal - k.value) * soft(k.goal > k.value ? 45 : 10); k.copy.visible = k.value > .02; k.material.opacity = k.value * .9; }
+    for (const [name, one] of Object.entries(this.sticks)) { const at = test ? test.axes.slice(name === 'L3' ? 0 : 2) : [0, 0]; one.x += (at[0] - one.x) * soft(30); one.y += (at[1] - one.y) * soft(30); one.cap.position.set(one.x * 10 * .0032, 0, one.y * 10 * .0032); }
+    if (this.finger) { this.finger.dot.visible = !!(test && test.touch); if (test && test.touch) this.finger.put(...test.touch); }
+    if (this.wheel && test && test.wheel) this.wheel.rotation.x -= Math.sign(test.wheel) * dt * 9;
+    // the buttons behind are pressed: it turns around to show them, and comes back
+    const was = this.behind;
+    if (test && ['Y1', 'Y2', 'Y3', 'M3', 'WHEEL'].some(n => test.on.includes(n))) { this.behind = true; this.until = t + 1.8; } else if (test && test.on.length || t > (this.until || 0)) this.behind = false;
+    if (was !== this.behind) this.settle();
+    const held = test && test.held; this.lean = (this.lean || [0, 0, 0]).map((v, n) => v + ((held && this.follow ? held[n] * Math.PI / 180 : 0) - v) * soft(12));
+    if (this.lean.some(v => Math.abs(v) > .002)) { const q = new T.Quaternion().setFromEuler(new T.Euler(-this.lean[0], this.lean[2], -this.lean[1], 'YXZ')); this.body.quaternion.multiply(q); this.body.updateMatrixWorld(true); }
+  }
   /** Where the words about the part in sight go: [words, x, y, height, main]. */
   labels() {
     const p = this.parts[this.aim], list = this.notes?.[this.aim]; if (!p || !list) return [];
@@ -783,7 +822,7 @@ export class Scene {
     if (this.aim && this.parts[this.aim]) this.parts[this.aim].anchor.getWorldPosition(pivot); else pivot.set(0, { laptop: .62, tower: .5, desktop: .25, allinone: .35 }[this.kind] ?? (this.product?.back ? body.position.y : .08), this.kind === 'tablet' ? .4 : 0);
     const shows = this.motion && this.whole && this.product?.back && this.calm > 10; if (!shows) this.turning = null;
     if (shows) this._show(dt);
-    else if (this.upright || this.calm > 16 && !this.product?.back) this.spin.slerp(new T.Quaternion(), soft(3));
+    else if (this.upright || this.calm > 16 && !this.product?.back) this.spin.slerp(this.straight, soft(3));
     else if (!this.held && Math.abs(this.hand.x) + Math.abs(this.hand.y) > .02) { const quiet = this.calm, slow = Math.exp(-dt * 4); this.roll(this.hand.x * dt, this.hand.y * dt); this.hand.x *= slow; this.hand.y *= slow; this.calm = quiet; } // it goes on a little after the finger
     body.quaternion.premultiply(this.spin); body.position.sub(pivot).applyQuaternion(this.spin).add(pivot); body.updateMatrixWorld(true);
     for (const p of Object.values(this.parts)) {
@@ -805,9 +844,9 @@ export class Scene {
         s.u.uC.value.copy(a).add(b).multiplyScalar(.5).add((this.stand ? V(0, 0, l.arc) : V(0, l.arc, 0)).applyQuaternion(this.spin)); s.goal = Math.max(from.shown || 0, from.busy || 0) * .5 + (to.shown || 0) * .5; s.u.uHeat.value = .35 + .6 * Math.max(from.heat, to.heat) * .8;
       }
       if (this.motion) s.move(dt);
-      if (this.aim && l.a !== this.aim && l.b !== this.aim) s.u.uPower.value *= this.lit.rest * .6;
+      if (this.star) s.u.uPower.value = 0; else if (this.aim && l.a !== this.aim && l.b !== this.aim) s.u.uPower.value *= this.lit.rest * .6;
     }
-    for (const name in this.lit) this.lit[name] += ((!this.aim ? 1 : name === this.aim ? (name === 'cpu' ? 1.9 : 1.3) : name === 'rest' ? .2 : .16) - this.lit[name]) * soft(3);
+    for (const name in this.lit) this.lit[name] += ((this.star ? (name === 'rest' ? (this.star === 'pad' ? .62 : .4) : .05) : !this.aim ? 1 : name === this.aim ? (name === 'cpu' ? 1.9 : 1.3) : name === 'rest' ? .2 : .16) - this.lit[name]) * soft(3);
     for (const [name, p] of Object.entries(this.parts)) {
       const on = name === this.aim; if (!p.frames) continue;
       p.up = (p.up || 0) + ((on ? 1 : 0) - (p.up || 0)) * soft(2.4); p.group.position.y = p.base + p.up * .13;
@@ -824,11 +863,13 @@ export class Scene {
       [s.u.uA, s.u.uC, s.u.uB].forEach((u, n) => body.localToWorld(u.value.copy(way[n]))); s.u.uPower.value = (hot ? 1.0 : 1.6) * s.load;
       if (this.motion) s.u.uFlow.value = (s.u.uFlow.value + (hot ? 1 : -1) * dt * Math.min(.75, .12 + this.fans[0].speed / 18000) + 1) % 1;
     }
+    this._held(t, dt, soft);
     let n = 0;
     for (const [name, p] of Object.entries(this.parts)) if (n < 6 && name !== 'fans') { p.anchor.getWorldPosition(a); this.warm[n++].set(a.x, a.z, .10 + p.heat * .42 * (name === 'cpu' || name.startsWith('gpu') ? 1 : .4), name === 'battery' ? 1.6 : .9); }
     // the camera flies, and a hand can turn the machine while it does
     const e = this.eye, g = this.goal, k = soft(2.4);
     const drift = this.motion && this.calm > 4 && !shows ? Math.sin(t * .16) * .16 : 0;
+    const moved = !this.upright || Math.abs((this.zoom || 1) - 1) > .03 || !!this.flipped; if (moved !== this.astray) { this.astray = moved; this.moved?.(moved); }
     e.turn += (g.turn + drift - e.turn) * k * 1.4; e.tilt += (g.tilt - e.tilt) * k * 1.4; e.far += (g.far * (this.zoom || 1) - e.far) * k; const room = this.side == null || !this.product?.quiet ? g.shift : this.aim ? (.31 - this.side) / 2 : this.whole ? .013 - this.side / 2 : g.shift; this.shift += (room - this.shift) * k; // the middle of what the bar and the words leave free this.rise += (g.rise - this.rise) * k;
     this.look.lerp(pivot, k);
     this.camera.position.set(this.look.x + Math.sin(e.turn) * Math.cos(e.tilt) * e.far, this.look.y + Math.sin(e.tilt) * e.far, this.look.z + Math.cos(e.turn) * Math.cos(e.tilt) * e.far);
