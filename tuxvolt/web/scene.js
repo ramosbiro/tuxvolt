@@ -289,7 +289,7 @@ export class Scene {
     const P = PRODUCTS[info.product], K = P || KINDS[kind] || KINDS.laptop, body = this.body = new T.Group(), _ = this.stance = null, board = this.board = new T.Group(), line = rim(.3, .8), hot = rim(.62, .8);
     if (P) kind = P.kind;
     this.kind = KINDS[kind] ? kind : 'laptop'; this.product = P || null; this.stand = !!K.stand; const box = kind === 'desktop' || kind === 'tower';
-    this.world.add(body); body.add(board); this.board = board; this.keys = {}; this.rings = []; this.sticks = {}; this.finger = this.wheel = this.glass = null;
+    this.world.add(body); body.add(board); this.board = board; this.keys = {}; this.rings = []; this.sticks = {}; this.finger = this.wheel = this.glass = this.print = null;
     const [W, D] = K.size;
     const layer = (object, y, gap) => { object.userData = { y, gap }; body.add(object); this.layers.push(object); return object; };
     // the board itself, with its traces
@@ -679,6 +679,7 @@ export class Scene {
     draw(right, [[842, 49], [856, 49]], up, .005, false); draw(right, [[842, 56], [856, 56]], up, .005, false); draw(right, circle(852, 49, 2, 12), up, .005); draw(right, circle(846, 56, 2, 12), up, .005);
     for (const [name, x, y] of [['Y', 914, 87], ['X', 886, 114], ['B', 941, 114], ['A', 914, 142]]) named(name, right, () => { key(right, circle(x, y, 13, 32), .018); for (const stroke of ABC[name]) draw(right, stroke.map(([a, b]) => [x + a, y + b]), TOP + .024, .007, false, strong); });
     stick(right, 873, 193, 'R3');
+    hot('PAD', right, 0, 0, [at(new T.Mesh(new T.PlaneGeometry(91 * S, 90 * S).rotateX(-Math.PI / 2), dark), X(834 + 45.5), TOP + .012, Z(245 + 45))]);
     const dot = new T.Mesh(new T.SphereGeometry(.028, 16, 12), new T.MeshBasicMaterial({ color: new T.Color(2.4, .9, .15) })); dot.visible = false; right.add(dot); this.finger = { dot, put: (x, y) => dot.position.set(X(834 + 91 * x), TOP + .03, Z(245 + 90 * y)) };
     draw(right, round(834, 245, 91, 90, 4), up, .010, true, strong); draw(right, round(837.5, 248.5, 84, 83, 3), up, .005, true, fine);
 
@@ -706,6 +707,7 @@ export class Scene {
     named('M2', right, () => side3([[TOP - .01, 173], [TOP - .01, 240], [.02, 252], [WIDE, 240], [WIDE, 173]], 'M2', 206));
     // what the screen gives: as bright and as warm as it is
     const lit = new T.Mesh(new T.PlaneGeometry(612 * S, 383 * S).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ transparent: true, opacity: 0, blending: T.AdditiveBlending, depthWrite: false, depthTest: false })); lit.raycast = () => {}; layer(lit, TOP + .02, .3); lit.position.x = X(500); lit.position.z = Z(224); this.glass = lit.material;
+    const paper = document.createElement('canvas'); paper.width = 200; paper.height = 120; const map = new T.CanvasTexture(paper), seen = new T.Mesh(lit.geometry, new T.MeshBasicMaterial({ map, transparent: true, opacity: 0, blending: T.AdditiveBlending, depthWrite: false, depthTest: false })); seen.raycast = () => {}; lit.add(seen); this.print = { paper, map, material: seen.material };
   }
 
   /** ASUS ROG Flow Z13 (2022): the tablet with its kickstand, and the keyboard cover lying in front of it (ASUS spec sheet). */
@@ -805,7 +807,8 @@ export class Scene {
     }
     if (this.glass) { const l = this.light || { share: 1, warm: 0 }, w = l.warm; this.glass.color.setRGB(1, 1 - .45 * Math.max(0, w) - .12 * Math.max(0, -w), 1 - .85 * Math.max(0, w)); if (w < 0) this.glass.color.r = 1 + .35 * w; this.glass.opacity += ((this.star === 'lights' ? .03 + .20 * l.share : 0) - this.glass.opacity) * soft(5); }
     const test = this.star === 'pad' && this.hands;
-    for (const [name, k] of Object.entries(this.keys)) { k.goal = !test ? 0 : name === 'LT' ? test.lt : name === 'RT' ? test.rt : +test.on.includes(name); k.value += (k.goal - k.value) * soft(k.goal > k.value ? 45 : 10); k.copy.visible = k.value > .02; k.material.opacity = k.value * .9; }
+    for (const [name, k] of Object.entries(this.keys)) { k.goal = !test ? 0 : name === 'LT' ? test.lt : name === 'RT' ? test.rt : +test.on.includes(name); k.value += (k.goal - k.value) * soft(k.goal > k.value ? 45 : 10); const ok = !!test && !!this.tested?.(name); k.sure = (k.sure || 0) + ((ok ? 1 : 0) - (k.sure || 0)) * soft(6); k.material.color.setRGB(.12 + 2.1 * k.value, 1.5 - .75 * k.value, .5 - .38 * k.value); k.material.opacity = Math.max(k.value * .9, k.sure * .42); k.copy.visible = k.material.opacity > .02; }
+    if (this.print) { this.print.material.opacity += ((test ? .55 : 0) - this.print.material.opacity) * soft(6); this.print.material.visible = this.print.material.opacity > .01; }
     for (const [name, one] of Object.entries(this.sticks)) { const at = test ? test.axes.slice(name === 'L3' ? 0 : 2) : [0, 0]; one.x += (at[0] - one.x) * soft(30); one.y += (at[1] - one.y) * soft(30); one.cap.position.set(one.x * 10 * .0032, 0, one.y * 10 * .0032); }
     if (this.finger) { this.finger.dot.visible = !!(test && test.touch); if (test && test.touch) this.finger.put(...test.touch); }
     if (this.wheel && test && test.wheel) this.wheel.rotation.x -= Math.sign(test.wheel) * dt * 9;

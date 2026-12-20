@@ -399,26 +399,61 @@ function lightsPage() { paint(); return page('screen_lights', [...made('lights')
 // ───── the controller: its test on the drawing itself, and its settings ─────
 let testing = false;
 const KEYS = { A: 'A', B: 'B', X: 'X', Y: 'Y', LB: 'LB', RB: 'RB', LT: 'LT', RT: 'RT', UP: '↑', DOWN: '↓', LEFT: '←', RIGHT: '→', MENU: 'Menu', VIEW: 'View', LL: 'Legion L', LR: 'Legion R' }, STANDARD = ['A', 'B', 'X', 'Y', 'LB', 'RB', '', '', 'VIEW', 'MENU', 'L3', 'R3', 'UP', 'DOWN', 'LEFT', 'RIGHT'];
-let handsNow = null, sinceB = 0, seenKeys = [];
-function test(on) { if (on === testing) return; testing = on; seenKeys = []; sinceB = 0; hand.quiet(on); scene.hands = null; send({ do: 'pad', on }); if (view === 'pad') rerender(); }
+let sinceB = 0, proof = null;
+/** What was proved so far: each button once, each stick all around, each trigger to its end, the touchpad, the movement and the whole screen. */
+const SECTORS = 32, CELLS = [20, 12], legion = () => hello.controls.some(c => c.id === 'controller');
+const fresh = () => ({ keys: new Set(), sticks: [0, 1].map(() => ({ far: Array(SECTORS).fill(0), ends: [0, 0, 0, 0], rest: null })), pulls: [0, 1].map(() => ({ rest: null, end: 0 })), pad: [1, 0, 1, 0], tilt: [0, 0, 0], cells: new Set(), fingers: 0 });
+const needed = () => ['A', 'B', 'X', 'Y', 'UP', 'DOWN', 'LEFT', 'RIGHT', 'LB', 'RB', 'LT', 'RT', 'L3', 'R3', 'SL', 'SR', 'VIEW', 'MENU', ...legion() ? ['LL', 'LR', 'Y1', 'Y2', 'Y3', 'M1', 'M2', 'M3', 'WHEEL', 'ROLL', 'PAD', 'GYRO'] : [], ...hello.fingers ? ['SCREEN'] : []];
+const proved = k => !proof ? false : k === 'SL' || k === 'SR' ? proof.sticks[+(k === 'SR')].far.every(v => v > .8) : k === 'LT' || k === 'RT' ? proof.pulls[+(k === 'RT')].end >= .97 : k === 'PAD' ? proof.pad[1] - proof.pad[0] > .75 && proof.pad[3] - proof.pad[2] > .75 : k === 'GYRO' ? proof.tilt.every(v => v > 15) : k === 'SCREEN' ? proof.cells.size >= CELLS[0] * CELLS[1] : proof.keys.has(k);
+const named = k => ({ SL: `${_('stick_left')} ⟳`, SR: `${_('stick_right')} ⟳`, WHEEL: _('wheel'), ROLL: `${_('wheel')} ↕`, PAD: 'Touchpad', GYRO: _('g_gyro'), SCREEN: _('g_panel') })[k] || KEYS[k] || k;
+scene.tested = name => name === 'L3' || name === 'R3' ? proved(name) && proved(name === 'L3' ? 'SL' : 'SR') : proved(name);
+function test(on) { if (on === testing) return; testing = on; sinceB = 0; if (on) again(); else $('#paint')?.remove(); hand.quiet(on); scene.hands = null; send({ do: 'pad', on }); if (view === 'pad') rerender(); }
+function again() { proof = fresh(); printed(); refresh?.felt?.(scene.hands); }
 function felt(said) {
-  if (!testing || said.error) return; const old = scene.hands?.on || []; handsNow = scene.hands = said;
-  for (const k of [...said.on, ...(said.lt > .5 ? ['LT'] : []), ...(said.rt > .5 ? ['RT'] : [])]) if (!old.includes(k) && !k.endsWith('_END') && seenKeys.at(-1) !== k) seenKeys = [...seenKeys.slice(-11), k];
+  if (!testing || said.error) return; scene.hands = said;
+  for (const k of said.on) proof.keys.add(k);
+  if (said.wheel) proof.keys.add('ROLL');
+  proof.sticks.forEach((s, n) => { const [x, y] = said.axes.slice(n * 2), far = Math.hypot(x, y); s.rest ||= far < .25 ? [x, y] : null; s.ends = [Math.max(s.ends[0], -x), Math.max(s.ends[1], x), Math.max(s.ends[2], -y), Math.max(s.ends[3], y)];
+    if (far > .3) { const at = (Math.atan2(y, x) / (2 * Math.PI) + 1) * SECTORS; for (const by of [-.5, 0, .5]) { const i = Math.round(at + by) % SECTORS; s.far[i] = Math.max(s.far[i], far); } } });
+  proof.pulls.forEach((p, n) => { const v = n ? said.rt : said.lt; p.rest = Math.min(p.rest ?? 1, v); p.end = Math.max(p.end, v); });
+  if (said.touch) { const [x, y] = said.touch, p = proof.pad; proof.pad = [Math.min(p[0], x), Math.max(p[1], x), Math.min(p[2], y), Math.max(p[3], y)]; }
+  said.held?.forEach((v, n) => { proof.tilt[n] = Math.max(proof.tilt[n], Math.abs(v)); });
   if (said.on.includes('B')) { sinceB ||= performance.now(); if (performance.now() - sinceB > 2000) return test(false); } else sinceB = 0;
   refresh?.felt?.(said);
 }
+/** The same cells, small, on the screen of the drawing. */
+function printed() { const p = scene.print; if (!p) return; const g = p.paper.getContext('2d'), w = p.paper.width / CELLS[0], h = p.paper.height / CELLS[1]; g.clearRect(0, 0, p.paper.width, p.paper.height); g.fillStyle = 'rgb(40 230 130)'; for (const c of proof?.cells || []) g.fillRect(c % CELLS[0] * w + .6, Math.floor(c / CELLS[0]) * h + .6, w - 1.2, h - 1.2); p.map.needsUpdate = true; }
+/** The whole screen to be painted with the fingers: where it stays dark, it does not feel. */
+function paintScreen() {
+  proof ||= fresh(); proof.cells.clear(); const canvas = el('canvas'), words = el('b'), many = el('span'), box = el('div', { id: 'paint' }, canvas, el('div', {}, el('h3', { textContent: _('screen_test_note') }), words, many, el('button', { className: 'key', textContent: _('leave'), onclick: () => done() }))), on = new Map(); document.body.append(box); canvas.width = innerWidth; canvas.height = innerHeight;
+  const g = canvas.getContext('2d'), w = canvas.width / CELLS[0], h = canvas.height / CELLS[1], all = CELLS[0] * CELLS[1];
+  const draw = () => { g.clearRect(0, 0, canvas.width, canvas.height); for (let c = 0; c < all; c++) { g.fillStyle = proof.cells.has(c) ? 'rgb(30 190 110/.75)' : 'rgb(255 255 255/.05)'; g.fillRect(c % CELLS[0] * w + 1, Math.floor(c / CELLS[0]) * h + 1, w - 2, h - 2); } for (const [x, y] of on.values()) { g.fillStyle = '#ffd27a'; g.beginPath(); g.arc(x, y, 34, 0, 7); g.fill(); } words.textContent = `${num(Math.floor(100 * proof.cells.size / all))}%`; many.textContent = `${_('fingers_at_once')}: ${proof.fingers}`; };
+  const feel = e => { if (e.type === 'pointermove' && !on.has(e.pointerId)) return; for (const p of [...e.getCoalescedEvents?.() || [], e]) proof.cells.add(Math.min(CELLS[0] - 1, Math.max(0, Math.floor(p.clientX / w))) + CELLS[0] * Math.min(CELLS[1] - 1, Math.max(0, Math.floor(p.clientY / h)))); on.set(e.pointerId, [e.clientX, e.clientY]); proof.fingers = Math.max(proof.fingers, on.size); draw(); };
+  const lift = e => { on.delete(e.pointerId); draw(); if (proof.cells.size >= all && !on.size) setTimeout(done, 500); };
+  const done = () => { removeEventListener('pointerdown', feel, true); removeEventListener('pointermove', feel, true); removeEventListener('pointerup', lift, true); removeEventListener('pointercancel', lift, true); box.remove(); printed(); refresh?.felt?.(scene.hands); };
+  addEventListener('pointerdown', feel, true); addEventListener('pointermove', feel, true); addEventListener('pointerup', lift, true); addEventListener('pointercancel', lift, true); draw();
+}
+function dial(canvas, s, x, y) {
+  const g = canvas.getContext('2d'), r = canvas.width / 2, R = r - 10, whole = s.far.every(v => v > .8); g.clearRect(0, 0, 2 * r, 2 * r); g.lineWidth = 2; g.strokeStyle = 'rgb(255 255 255/.22)'; g.beginPath(); g.arc(r, r, R, 0, 7); g.moveTo(r - R, r); g.lineTo(r + R, r); g.moveTo(r, r - R); g.lineTo(r, r + R); g.stroke();
+  g.beginPath(); s.far.forEach((v, n) => { const a = n / SECTORS * 2 * Math.PI, d = Math.min(1.08, v) * R; g[n ? 'lineTo' : 'moveTo'](r + Math.cos(a) * d, r + Math.sin(a) * d); }); g.closePath(); g.fillStyle = whole ? 'rgb(40 210 120/.35)' : 'rgb(59 175 255/.28)'; g.strokeStyle = whole ? 'rgb(60 235 140)' : 'rgb(59 175 255)'; g.fill(); g.stroke();
+  g.fillStyle = '#ffcf6b'; g.beginPath(); g.arc(r + x * R, r + y * R, 10, 0, 7); g.fill();
+}
 function padPage() {
-  paint(); const bar = name => el('div', { className: 'pull' }, el('b', { textContent: name }), el('i', {}, el('u')), el('output')), round = name => el('div', { className: 'round' }, el('i'), el('small', { textContent: name }), el('output'));
-  const sticks = [round(_('stick_left')), round(_('stick_right'))], pulls = [bar('LT'), bar('RT')], keys = el('div', { className: 'pressed' }), held = el('output'), follow = toggle(!!scene.follow, on => { scene.follow = on; if (on) send({ do: 'pad', zero: true }); });
-  const live = testing && el('div', { className: 'live' }, el('div', { className: 'rounds' }, ...sticks), ...pulls, el('b', { textContent: _('pressed') }), keys, el('div', { className: 'line' }, el('b', { textContent: _('g_gyro') }), held), el('div', { className: 'line' }, el('b', { textContent: _('drawing_follows') }), follow));
+  paint(); printed(); const stick = n => { const c = el('canvas', { width: 220, height: 220 }), bars = ['←', '→', '↑', '↓'].map(a => el('div', { className: 'pull' }, el('b', { textContent: a }), el('i', {}, el('u'), el('s')), el('output'))), rest = el('small'); const one = el('div', { className: 'stick' }, c, el('div', {}, el('b', { textContent: _(n ? 'stick_right' : 'stick_left') }), ...bars, rest)); return Object.assign(one, { c, bars, rest }); };
+  const sticks = [stick(0), stick(1)], pulls = ['LT', 'RT'].map(name => el('div', { className: 'pull big' }, el('b', { textContent: name }), el('i', {}, el('u'), el('s')), el('output'))), keys = el('div', { className: 'pressed' }), held = el('output'), count = el('output'), bar = el('div', { className: 'proof' }, el('i')), state = el('p'), follow = toggle(!!scene.follow, on => { scene.follow = on; if (on) send({ do: 'pad', zero: true }); });
+  const live = testing && el('div', { className: 'live' }, el('header', { className: 'row' }, state, count), bar, keys, el('p', { className: 'legend' }, ...['st_now', 'st_done', 'st_left'].map(k => el('span', { className: k, textContent: _(k) }))), el('div', { className: 'line' }, hello.fingers && el('button', { className: 'key main', textContent: _('screen_test'), onclick: paintScreen }), el('button', { className: 'key', textContent: _('test_again'), onclick: again })), ...sticks, el('b', { textContent: _('s_calibrate_trigger') }), ...pulls, legion() && el('div', { className: 'line' }, el('b', { textContent: _('g_gyro') }), held), legion() && el('div', { className: 'line' }, el('b', { textContent: _('drawing_follows') }), follow));
   page('controller', [block(_('pad_test'), toggle(testing, test), el('p', { textContent: _(testing ? 'pad_test_out' : 'pad_test_note') }), live), ...itemBlocks('pad')]);
-  let drawn = '';
-  return { leave: () => { scene.hands = null; if (view !== 'pad') { scene.follow = false; test(false); } }, felt(h) {
-    sticks.forEach((r, n) => { const [x, y] = h.axes.slice(n * 2); r.children[0].style.setProperty('--x', x); r.children[0].style.setProperty('--y', y); r.children[2].textContent = `${num(Math.round(x * 100) || 0)}  ${num(Math.round(-y * 100) || 0)}`; });
-    pulls.forEach((p, n) => { const v = n ? h.rt : h.lt; p.children[1].firstChild.style.width = `${v * 100}%`; p.children[2].textContent = `${num(v * 100)}%`; });
-    const same = JSON.stringify([seenKeys, h.on]); if (same !== drawn) { drawn = same; keys.replaceChildren(...seenKeys.map(k => el('span', { className: h.on.includes(k) ? 'on' : '', textContent: KEYS[k] || (k === 'WHEEL' ? _('wheel') : k) }))); }
+  const list = needed(), chips = list.map(k => el('span', { textContent: named(k) })); keys.append(...chips);
+  const fill = (row, v, end, rest) => { row.children[1].children[0].style.width = `${Math.min(1, v) * 100}%`; row.children[1].children[1].style.left = `${Math.min(1, end) * 100}%`; row.children[1].children[1].hidden = !end; row.classList.toggle('ok', end >= .97); row.children[2].textContent = `${num(Math.round(v * 100))}%${end ? `  ${_('reach')} ${num(Math.round(end * 100))}%` : ''}`; };
+  const api = { leave: () => { scene.hands = null; if (view !== 'pad') { scene.follow = false; test(false); } }, felt(h) {
+    if (!testing || !proof) return; h ||= { on: [], axes: [0, 0, 0, 0], lt: 0, rt: 0 };
+    sticks.forEach((one, n) => { const s = proof.sticks[n], [x, y] = h.axes.slice(n * 2); dial(one.c, s, x, y); [-x, x, -y, y].forEach((v, i) => fill(one.bars[i], Math.max(0, v), s.ends[i])); one.rest.textContent = s.rest ? _('rest_at', num(Math.round(Math.hypot(...s.rest) * 100))) : ''; });
+    pulls.forEach((p, n) => fill(p, n ? h.rt : h.lt, proof.pulls[n].end));
+    let done = 0; list.forEach((k, n) => { const ok = proved(k), now = h.on.includes(k) || k === 'LT' && h.lt > .05 || k === 'RT' && h.rt > .05 || k === 'PAD' && h.touch || k === 'ROLL' && h.wheel || k === 'SL' && Math.hypot(h.axes[0], h.axes[1]) > .3 || k === 'SR' && Math.hypot(h.axes[2], h.axes[3]) > .3; done += +ok; chips[n].className = now ? 'on' : ok ? 'ok' : ''; });
+    count.textContent = `${done} / ${list.length}`; bar.firstChild.style.width = `${100 * done / list.length}%`; bar.classList.toggle('ok', done === list.length); state.textContent = _(done === list.length ? 'test_all_good' : 'test_to_go');
     held.textContent = h.held ? h.held.map(v => `${num(Math.round(v) || 0)}°`).join('   ') : '…';
   } };
+  api.felt(scene.hands); return api;
 }
 let tab = 'sensors';
 function monitor() {
