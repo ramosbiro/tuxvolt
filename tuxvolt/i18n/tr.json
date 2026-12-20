@@ -516,5 +516,16 @@
  "speed_ultra": "Ultra hızlı şarj",
  "speed_end": "Bitiyor, bilerek daha yavaş",
  "speed_slow_note": "Şarj aleti takılı, ancak pile az güç ulaşıyor.",
- "speed_bios_note": "Legion Go’da bu hız BIOS’tan seçilir: “Charging Speed Selection under high loading”. Yalnızca oradan, cihaz yeniden başlatılarak değiştirilir."
+ "speed_bios_note": "Bu hız, yalnızca yeniden başlatırken açılan BIOS’tan seçilir: More Settings → Configuration → “Charging Speed Selection under high loading” → Medium (orta) veya Fast (hızlı). Fabrika ayarı Slow (yavaş); daha hızlısı daha çok ısıtır.",
+ "bios_open": "Yeniden başlat ve BIOS’u aç",
+ "bios_sure": "Tekrar bas: şimdi yeniden başlar",
+ "bios_open_note": "Önce oyununu kaydet. Cihaz yeniden başlar ve doğrudan BIOS’u açar.",
+ "bios_chip": "BIOS çipi",
+ "bios_what": "Cihazı sistemden önce başlatır ve bu ayarları kendi çipinde tutar. Yalnızca yeniden başlatırken açılır.",
+ "bios_uma": "Grafik için ayrılan bellek. Fazlası bazı oyunlara yarar, sisteme daha az bırakır; oyunlar gerektiğinde zaten daha fazlasını ödünç alır.",
+ "bios_mem": "Bellek hızı: 6400 veya 7500. Tam hız olan 7500’de bırak.",
+ "bios_core": "Kaç işlemci çekirdeğinin çalıştığı. Daha azı grafiğe daha çok güç bırakır, geri kalandan alır.",
+ "bios_leave": "Kaydedip çıkmak için: Exit → Exit Saving Changes → Yes. Her seferinde tek şeyi değiştir, bilmediğini olduğu gibi bırak.",
+ "bios_hands": "Üretici bu seçenekleri sisteme açmıyor, bu yüzden TuxVolt onları yazmaz: yanlış bir değer cihazın açılmasını engelleyebilir.",
+ "bios_now": "Şimdi: {}"
 }

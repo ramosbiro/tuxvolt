@@ -21,7 +21,7 @@ for version in ("4.1", "4.0"):
         continue
 from gi.repository import WebKit2  # noqa: E402
 
-from . import APP_ID, __version__, buttons, controls as system_controls, display, fwupd, health, i18n, items, peripherals, profile, rules  # noqa: E402
+from . import APP_ID, __version__, buttons, controls as system_controls, display, fwupd, health, i18n, items, machine_setup, peripherals, profile, rules  # noqa: E402
 from .hardware import borrowers, firmware  # noqa: E402
 from .history import History  # noqa: E402
 from .config import Config  # noqa: E402
@@ -170,7 +170,7 @@ class App(Gtk.Application):
         cpu, machine = self.sampler.cpu, self.sampler.machine
         self.tell(hello={"version": __version__, "fingers": machine.kind == "handheld" or bool(os.environ.get("GAMESCOPE_WAYLAND_DISPLAY")), "language": i18n.language(), "texts": i18n.texts(), "config": self._page_config(), "controls": [self._control(one) for one in self.controls], "system": machine.system(), "facts": facts(self.sampler, self.window.get_display()),
                          "machine": {"name": machine.name, "maker": machine.maker, "kind": machine.kind, "virtual": machine.virtual, "product": machine.product}, "cpu": {"name": cpu.name, "full": cpu.full_name, "cores": cpu.cores, "threads": cpu.threads, "efficient": sorted(cpu.efficient), "top": cpu.top_clock},
-                         "bios": _safe(lambda: firmware.attributes(self.sampler.files), []), "firmware": self._firmware, "profile": self._profile, "battery_days": self.history.days, "peripherals": _safe(peripherals.read, []), "disk_health": _safe(health.disks, {}), "panel": _safe(lambda: display.Panel().rates, [])})
+                         "bios": _safe(lambda: firmware.attributes(self.sampler.files), []), "firmware": self._firmware, "profile": self._profile, "battery_days": self.history.days, "peripherals": _safe(peripherals.read, []), "disk_health": _safe(health.disks, {}), "panel": _safe(lambda: display.Panel().rates, []), "setup": _safe(machine_setup.can, False)})
         if self.sampler.now:
             self._heard(self.sampler.now)
         threading.Thread(target=self._read_profile, daemon=True).start()
@@ -237,6 +237,10 @@ class App(Gtk.Application):
 
     def _do_copy(self, what):
         Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD).set_text(str(what.get("text", ""))[:20000], -1)
+
+    def _do_setup(self, what):
+        if what.get("sure") is True and not machine_setup.go():
+            self.tell(setup_failed=True)
 
     def _do_open(self, what):
         if what.get("link") in LINKS:

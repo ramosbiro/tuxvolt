@@ -516,5 +516,16 @@
  "speed_ultra": "Ultrasnel laden",
  "speed_end": "Laatste fase, bewust langzamer",
  "speed_slow_note": "De oplader is aangesloten, maar er komt weinig vermogen bij de accu.",
- "speed_bios_note": "Op de Legion Go kies je deze snelheid in het BIOS: ‘Charging Speed Selection under high loading’. Alleen daar te wijzigen, na opnieuw opstarten."
+ "speed_bios_note": "Deze snelheid kies je in het BIOS, dat alleen bij het opstarten opent: More Settings → Configuration → “Charging Speed Selection under high loading” → Medium (gemiddeld) of Fast (snel). Standaard staat hij op Slow (langzaam); sneller wordt ook warmer.",
+ "bios_open": "Opnieuw opstarten naar het BIOS",
+ "bios_sure": "Druk nog eens: start nu opnieuw op",
+ "bios_open_note": "Sla eerst je spel op. Het apparaat start opnieuw op en opent direct het BIOS.",
+ "bios_chip": "BIOS-chip",
+ "bios_what": "Het start het apparaat vóór het systeem en bewaart deze instellingen in een eigen chip. Ze openen alleen bij het opnieuw opstarten.",
+ "bios_uma": "Geheugen apart gezet voor beeld. Meer helpt sommige spellen en laat minder over voor het systeem; spellen lenen al meer als het nodig is.",
+ "bios_mem": "Geheugensnelheid: 6400 of 7500. Laat 7500 staan, de volle snelheid.",
+ "bios_core": "Hoeveel processorkernen werken. Minder laat meer energie voor het beeld en haalt die bij de rest weg.",
+ "bios_leave": "Opslaan en afsluiten: Exit → Exit Saving Changes → Yes. Verander één ding tegelijk en laat staan wat je niet kent.",
+ "bios_hands": "De fabrikant opent deze opties niet voor het systeem, dus TuxVolt schrijft ze niet: een verkeerde waarde kan het opstarten verhinderen.",
+ "bios_now": "Nu: {}"
 }

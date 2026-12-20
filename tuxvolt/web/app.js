@@ -93,7 +93,7 @@ function tagAll() {
 /** Inside a part, each thing says what it is. */
 const notes = $('#notes');
 function point() {
-  const list = view === 'part' ? scene.labels() : []; while (notes.childElementCount > list.length) notes.lastChild.remove(); while (notes.childElementCount < list.length) notes.append(el('div', {}, el('span')));
+  const list = view === 'part' || view === 'bios' ? scene.labels() : []; while (notes.childElementCount > list.length) notes.lastChild.remove(); while (notes.childElementCount < list.length) notes.append(el('div', {}, el('span')));
   const edge = list.length && panel.getBoundingClientRect().left, side = list.length && $('#dock').offsetWidth;
   list.forEach(([words, x, y, up, main], n) => { const node = notes.children[n], text = words === '@ssd' ? driveName(now.disks.find(d => 'disk.' + d.name === part) || {}) : words[0] === '#' ? (r => r ? `${part === 'memory' ? _(r.words) : _('ram')}  ${size(r.size)}` : '')(scene.ram?.[words[1]]) : _(words); if (node.firstChild.textContent !== text) node.firstChild.textContent = text;
     node.className = (main ? 'main' : '') + (up < 0 ? ' under' : ''); node.style.setProperty('--h', Math.abs(up) + 'px'); node.style.transform = `translate(${x}px,${y}px)`; node.style.opacity = x > side + 30 && x < edge - 10 && y > 70 && y < innerHeight - 20 ? 1 : 0; });
@@ -151,7 +151,7 @@ function partPage(id) {
   const grid = kind === 'cpu' && el('div', { className: 'threads' }, ...now.cpu.threads.map((v, i) => el('i', {}, el('span', { textContent: hello.cpu.efficient.includes(i) ? `${i} E` : i }))));
   panel.replaceChildren(turn, title, what, el('div', { className: 'big' }, n, side), line, ...(grid ? [grid] : []), dl);
   keep = {}; what.textContent = ((kind === 'cpu' ? hello.cpu.full || hello.cpu.name : tell(id)?.model) || '').replace(/\((R|TM)\)/g, '');
-  const slow = kind === 'battery' && el('p', { className: 'note', hidden: true, textContent: _('speed_slow_note') + (scene.product?.quiet ? ' ' + _('speed_bios_note') : '') }); if (slow) line.after(slow);
+  const slow = kind === 'battery' && el('p', { className: 'note', hidden: true, textContent: _('speed_slow_note') }); if (slow) line.after(slow);
   const split = kind === 'memory' && el('div', { className: 'split' }, el('div', { className: 'bar4' }, ...[1, 2, 3, 4].map(() => el('i'))), el('ul', {}, ...[1, 2, 3, 4].map(() => el('li', {}, el('i'), el('span'), el('b')))));
   if (split) line.after(split);
   const plate = hello.profile?.find(one => one[2] === id)?.[1], about = plate && facts(); if (about) { about.classList.add('more'); panel.append(about); }
@@ -165,7 +165,8 @@ function partPage(id) {
       ...found.parts.map(p => { const full = p.room ? p.used / p.room : 0, one = el('div', { className: 'piece' + (full > .9 ? ' full' : '') }, el('b', { textContent: p.label || p.name }), el('span', { textContent: p.room ? `${size(p.used)} / ${size(p.room)}  ${num(100 * full)}%` : size(p.size) }), el('small', { textContent: [p.name, p.system, p.where].filter(Boolean).join('  ·  ') })); return one; }));
   };
   const days = Object.entries(hello.battery_days || {}), past = kind === 'battery' && days.length > 1 && block(_('battery_history'), null, el('p', { textContent: _('battery_history_text', days[0][0].split('-').reverse().join('/'), num(days[0][1][0], 1), num(days[days.length - 1][1][0], 1), days.length) }));
-  panel.append(...[...made(kind), ...itemBlocks(kind), past].filter(Boolean));
+  const fast = kind === 'battery' && hello.setup && scene.product?.quiet && block(_('charge_speed'), null, el('p', { textContent: _('speed_bios_note') }), el('div', { className: 'tools' }, el('button', { className: 'key', textContent: 'BIOS', onclick: () => go('bios') })));
+  panel.append(...[fast, ...made(kind), ...itemBlocks(kind), past].filter(Boolean));
   const lists = { cpu: ['cpu'], gpu: ['gpu'], memory: ['cpu', 'gpu'] }[kind]?.map(of => { const list = el('ul', { className: 'users' }); list.of = of; return [list, el('div', { className: 'owners' }, el('h4', { textContent: `${_('ram')}: ${_(of === 'cpu' ? 'ram_programs' : 'ram_graphics')}` }), list)]; }) || [];
   if (lists.length) dl.after(...lists.map(l => l[1]));
   const owners = () => lists.forEach(([list, box]) => { const all = (borrowers?.[list.of] || []), top = all[0]?.[1] || 1; box.hidden = !all.length; list.replaceChildren(...all.map(([name, amount]) => { const li = el('li', {}, el('span', { textContent: name }), el('b', { textContent: size(amount) })); li.style.setProperty('--v', amount / top); li.className = list.of; return li; })); }); owners();
@@ -562,6 +563,23 @@ function careBlock(c, set, said) {
     el('p', { textContent: _('charge_level_note') }), said);
 }
 // ───── the computer page: settings of the firmware and its updates ─────
+/** Into the BIOS at the next start: pressed twice, because it restarts. */
+function setupButton() {
+  if (!hello.setup) return [];
+  let sure = 0, since = 0; const b = el('button', { className: 'key', textContent: _('bios_open'), onclick: () => {
+    if (performance.now() - since < 900) return; since = performance.now(); // a press that counts twice restarts nothing
+    if (sure) { clearTimeout(sure); sure = 0; b.disabled = true; return send({ do: 'setup', sure: true }); }
+    b.textContent = _('bios_sure'); b.classList.add('main'); sure = setTimeout(() => { sure = 0; b.textContent = _('bios_open'); b.classList.remove('main'); }, 6000);
+  } });
+  return [el('p', { className: 'note', textContent: _('bios_open_note') }), el('div', { className: 'tools' }, b)];
+}
+/** The BIOS: what it is, the way in, and what is worth changing in it. The names are the ones on its own screen, as the maker writes them. */
+function biosPage() {
+  const sheet = hello.profile?.find(([title]) => title === 'BIOS'), dl = facts(), known = scene.product?.quiet, set = now?.graphics?.[0]?.memory, one = (name, words, value) => block(name, null, value && el('p', { className: 'note', textContent: value }), el('p', { textContent: words }));
+  if (sheet) { dl.classList.add('sheet'); dl.fill(sheet[1]); }
+  panel.replaceChildren(...[el('h2', { textContent: 'BIOS' }), el('p', { textContent: _('bios_what') }), ...setupButton(), sheet && dl,
+    ...known ? [one('Charging Speed Selection', _('speed_bios_note')), one('UMA Frame Buffer Size', _('bios_uma'), set && _('bios_now', size(set))), one('Maximum Memory Data Clock Speed', _('bios_mem')), one('Core Number', _('bios_core'), _('bios_now', hello.cpu.cores || '')), block(_('settings'), null, el('p', { textContent: _('bios_leave') }), el('p', { textContent: _('bios_hands') }))] : []].filter(Boolean));
+}
 function firmwareBlocks() {
   const out = [];
   if (hello.firmware) {
@@ -594,10 +612,10 @@ function settings() {
 
 // ---- moving between them ---------------------------------------------------
 
-const PAGES = { machine: null, performance: performancePage, fans: fansPage, battery: batteryPage, lights: lightsPage, pad: padPage, monitor, computer, settings };
-const ICONS = { pad: '<path d="M7 8h10a5 5 0 0 1 5 5.200c0 3-1 4.800-2.600 4.800S16.500 15.500 15 15.500H9C7.500 15.500 6.200 18 4.600 18S2 16.200 2 13.200A5 5 0 0 1 7 8z"/><path d="M8 10.500v3M6.500 12h3M16 11v.1M18 13v.1"/>', cpu: '<rect x="6" y="6" width="12" height="12" rx="2"/><path d="M10 10h4v4h-4zM9 3v3M15 3v3M9 18v3M15 18v3M3 9h3M3 15h3M18 9h3M18 15h3"/>', gpu: '<rect x="2" y="6" width="20" height="11" rx="2"/><circle cx="9" cy="11.500" r="2.600"/><circle cx="16" cy="11.500" r="2.600"/><path d="M5 17v3"/>', memory: '<rect x="2" y="7" width="20" height="9" rx="1"/><path d="M6 10v3M10 10v3M14 10v3M18 10v3M5 16v3M9 16v3M15 16v3M19 16v3"/>', disk: '<rect x="3" y="8" width="18" height="8" rx="1.500"/><path d="M6 11h4v2H6zM13 11h5v2h-5z"/>', card: '<path d="M6 3h8l4 4v14H6z"/><path d="M9 6v3M12 6v3"/>', net: '<path d="M3 9a14 14 0 0 1 18 0M6 12.500a9 9 0 0 1 12 0M9 16a4.500 4.500 0 0 1 6 0M12 19.500v.1"/>', computer: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 7.6v.1"/>', machine: '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>', performance: '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>', fans: '<circle cx="12" cy="12" r="2"/><path d="M12 10c0-4 1-7 4-7 2 0 3 2 2 4l-4 4M14 12c4 0 7 1 7 4 0 2-2 3-4 2l-4-4M12 14c0 4-1 7-4 7-2 0-3-2-2-4l4-4M10 12c-4 0-7-1-7-4 0-2 2-3 4-2l4 4"/>', battery: '<rect x="2" y="7" width="17" height="10" rx="2"/><path d="M22 11v2M6 10v4M10 10v4"/>', lights: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.900 4.900l1.400 1.400M17.700 17.700l1.400 1.400M19.100 4.900l-1.400 1.400M6.300 17.700l-1.400 1.400"/>', monitor: '<path d="M3 12h4l3-8 4 16 3-8h4"/>', settings: '<circle cx="12" cy="12" r="3.200"/><path d="M12 3v2.500M12 18.500V21M3 12h2.500M18.500 12H21M5.600 5.600l1.800 1.800M16.600 16.600l1.800 1.800M18.400 5.600l-1.800 1.800M7.400 16.600l-1.800 1.800"/>' };
+const PAGES = { machine: null, performance: performancePage, fans: fansPage, battery: batteryPage, lights: lightsPage, pad: padPage, monitor, computer, bios: biosPage, settings };
+const ICONS = { bios: '<rect x="6" y="4" width="12" height="16" rx="1.500"/><path d="M3 7h3M3 10.300h3M3 13.700h3M3 17h3M18 7h3M18 10.300h3M18 13.700h3M18 17h3M9 7.500v.1"/>', pad: '<path d="M7 8h10a5 5 0 0 1 5 5.200c0 3-1 4.800-2.600 4.800S16.500 15.500 15 15.500H9C7.500 15.500 6.200 18 4.600 18S2 16.200 2 13.200A5 5 0 0 1 7 8z"/><path d="M8 10.500v3M6.500 12h3M16 11v.1M18 13v.1"/>', cpu: '<rect x="6" y="6" width="12" height="12" rx="2"/><path d="M10 10h4v4h-4zM9 3v3M15 3v3M9 18v3M15 18v3M3 9h3M3 15h3M18 9h3M18 15h3"/>', gpu: '<rect x="2" y="6" width="20" height="11" rx="2"/><circle cx="9" cy="11.500" r="2.600"/><circle cx="16" cy="11.500" r="2.600"/><path d="M5 17v3"/>', memory: '<rect x="2" y="7" width="20" height="9" rx="1"/><path d="M6 10v3M10 10v3M14 10v3M18 10v3M5 16v3M9 16v3M15 16v3M19 16v3"/>', disk: '<rect x="3" y="8" width="18" height="8" rx="1.500"/><path d="M6 11h4v2H6zM13 11h5v2h-5z"/>', card: '<path d="M6 3h8l4 4v14H6z"/><path d="M9 6v3M12 6v3"/>', net: '<path d="M3 9a14 14 0 0 1 18 0M6 12.500a9 9 0 0 1 12 0M9 16a4.500 4.500 0 0 1 6 0M12 19.500v.1"/>', computer: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 7.6v.1"/>', machine: '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>', performance: '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>', fans: '<circle cx="12" cy="12" r="2"/><path d="M12 10c0-4 1-7 4-7 2 0 3 2 2 4l-4 4M14 12c4 0 7 1 7 4 0 2-2 3-4 2l-4-4M12 14c0 4-1 7-4 7-2 0-3-2-2-4l4-4M10 12c-4 0-7-1-7-4 0-2 2-3 4-2l4 4"/>', battery: '<rect x="2" y="7" width="17" height="10" rx="2"/><path d="M22 11v2M6 10v4M10 10v4"/>', lights: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.900 4.900l1.400 1.400M17.700 17.700l1.400 1.400M19.100 4.900l-1.400 1.400M6.300 17.700l-1.400 1.400"/>', monitor: '<path d="M3 12h4l3-8 4 16 3-8h4"/>', settings: '<circle cx="12" cy="12" r="3.200"/><path d="M12 3v2.500M12 18.500V21M3 12h2.500M18.500 12H21M5.600 5.600l1.800 1.800M16.600 16.600l1.800 1.800M18.400 5.600l-1.800 1.800M7.400 16.600l-1.800 1.800"/>' };
 /** A page only shows up when this machine has something for it. */
-const HAS = { pad: () => hello.controls.some(c => c.id === 'controller'), fans: () => now?.fans?.length || hello.controls.some(c => c.kind === 'asus' && Object.keys(c.value.fans).length), battery: () => now?.battery || hello.controls.some(c => ['switch', 'care'].includes(c.kind)), lights: () => hello.controls.some(c => c.kind === 'range' || c.kind === 'items' || c.kind === 'asus' && (c.value.lights.length || Object.keys(c.value.settings).some(n => SCREEN.includes(n)))) };
+const HAS = { bios: () => hello.setup, pad: () => hello.controls.some(c => c.id === 'controller'), fans: () => now?.fans?.length || hello.controls.some(c => c.kind === 'asus' && Object.keys(c.value.fans).length), battery: () => now?.battery || hello.controls.some(c => ['switch', 'care'].includes(c.kind)), lights: () => hello.controls.some(c => c.kind === 'range' || c.kind === 'items' || c.kind === 'asus' && (c.value.lights.length || Object.keys(c.value.settings).some(n => SCREEN.includes(n)))) };
 /** Below the pages, the parts of this machine: each with its drawing, its numbers and what can be changed in it. */
 function shelf() {
   const all = order().filter(id => scene.parts[id] || id.startsWith('net.')), box = $('#dock section'); if (!box || box.dataset.all === all.join()) return; box.dataset.all = all.join();
@@ -610,7 +628,7 @@ function go(where, id = null) {
   if (where === view && id === part) { if (where === 'machine') scene.focus(null); return; }
   const left = refresh; refresh = null; view = where; part = id; left?.leave?.(); body.dataset.view = where; panel.scrollTop = 0;
   back.hidden = where !== 'part'; back.lastChild.textContent = _('overview');
-  if (where === 'part') { scene.focus(id); refresh = partPage(id); } else if (where === 'machine') { scene.focus(null); } else { scene.focus(where === 'performance' && scene.product?.quiet ? 'cpu' : null, where); refresh = PAGES[where](); }
+  if (where === 'part') { scene.focus(id); refresh = partPage(id); } else if (where === 'machine') { scene.focus(null); } else { scene.focus(where === 'bios' && scene.parts.bios ? 'bios' : where === 'performance' && scene.product?.quiet ? 'cpu' : null, where); refresh = PAGES[where](); }
   refresh?.now?.(); light(); if (where !== 'machine') { panel.focus({ preventScroll: true }); send({ do: 'page', page: where, part: id }); }
 }
 // back to the whole machine: the button, Esc, the back button of a mouse, Alt+Left, and a pinch that closes past the end
@@ -662,7 +680,7 @@ function receive(message) {
   if (message.hello) {
     hello = message.hello; config = hello.config; texts = hello.texts; digits = {}; body.classList.toggle('fingers', !!hello.fingers); if (hello.fingers) { hand.bare(); scene.budget = 1.7e6; scene.resize(); } document.documentElement.lang = hello.language.replace('_', '-'); document.documentElement.dir = /^(ar|fa|he|ur)/.test(hello.language) ? 'rtl' : 'ltr';
     $('#who h1').textContent = hello.machine.name || hello.system.host || _('computer'); $('#who p').textContent = [hello.system.system, hello.system.kernel].filter(Boolean).join('   ');
-    $('#dock').append(...Object.keys(PAGES).filter(p => !HAS[p] || HAS[p]()).map(p => { const words = _({ machine: 'home', lights: 'screen_lights', pad: 'controller' }[p] || p), b = el('button', { onclick: () => go(p), ariaLabel: words }); b.dataset.page = p; b.innerHTML = `<svg viewBox="0 0 24 24">${ICONS[p]}</svg>`; b.append(el('span', { textContent: words })); return b; }), el('section')); paint();
+    $('#dock').append(...Object.keys(PAGES).filter(p => !HAS[p] || HAS[p]()).map(p => { const words = p === 'bios' ? 'BIOS' : _({ machine: 'home', lights: 'screen_lights', pad: 'controller' }[p] || p), b = el('button', { onclick: () => go(p), ariaLabel: words }); b.dataset.page = p; b.innerHTML = `<svg viewBox="0 0 24 24">${ICONS[p]}</svg>`; b.append(el('span', { textContent: words })); return b; }), el('section')); paint();
     const fold = el('button', { className: 'fold', ariaLabel: _('side_bar'), onclick: e => { e.stopPropagation(); slim(); } }); fold.innerHTML = '<svg viewBox="0 0 24 24"><path d="M14 6l-6 6 6 6"/></svg>'; $('#dock').append(fold); body.classList.toggle('slim', !!config.slim);
     dress(); modes(); light();
   }
@@ -679,8 +697,9 @@ function receive(message) {
   if (message.pads) { hand.pads(message.pads); if (testing && !hello.controls.some(c => c.id === 'controller') && message.pads[0]) felt({ on: STANDARD.filter((n, i) => n && message.pads[0].buttons[i] > .5), axes: message.pads[0].axes, lt: message.pads[0].buttons[6] || 0, rt: message.pads[0].buttons[7] || 0 }); }
   if (message.config) config = message.config;
   if ('firmware' in message && hello) { hello.firmware = message.firmware; if (view === 'computer') rerender(); }
-  if ('profile' in message && hello) { const first = !hello.profile; hello.profile = message.profile; if (view === 'computer' || first && view === 'part') rerender(); }
+  if ('profile' in message && hello) { const first = !hello.profile; hello.profile = message.profile; if (['computer', 'bios'].includes(view) || first && view === 'part') rerender(); }
   if (message.update && view === 'settings') refresh?.update?.(message.update);
+  if (message.setup_failed) { toast(_('did_not_take')); rerender(); }
   if (message.stopped) toast(_(message.stopped.worked ? 'asked_to_end' : 'could_not_end', message.stopped.name));
 }
 
@@ -703,12 +722,12 @@ function frame(time) {
   scene.frame(dt); glideAll(dt); connect(); if (view !== 'machine') refresh?.frame?.(); if (still < 60) { tint(); still++; }
 }
 addEventListener('resize', () => { resized = true; });
-addEventListener('keydown', e => { if (e.key === 'Escape' || e.altKey && e.key === 'ArrowLeft') go('machine'); if (e.ctrlKey && e.key >= '1' && e.key <= '7') { e.preventDefault(); go(Object.keys(PAGES)[e.key - 1]); } if (view === 'part' && /^Arrow(Left|Right)$/.test(e.key)) { const all = order(); go('part', all[(all.indexOf(part) + (e.key === 'ArrowRight' ? 1 : -1) + all.length) % all.length]); } });
+addEventListener('keydown', e => { if (e.key === 'Escape' || e.altKey && e.key === 'ArrowLeft') go('machine'); if (e.ctrlKey && e.key >= '1' && e.key <= '9' && Object.keys(PAGES)[e.key - 1]) { e.preventDefault(); go(Object.keys(PAGES)[e.key - 1]); } if (view === 'part' && /^Arrow(Left|Right)$/.test(e.key)) { const all = order(); go('part', all[(all.indexOf(part) + (e.key === 'ArrowRight' ? 1 : -1) + all.length) % all.length]); } });
 /** Every place of the drawing leads to its own page. */
 scene.touched = ({ part: id, key, place }) => {
   if (testing) return; // the fingers are trying the controllers
   if (key) return toKey(key);
-  if (id) return go('part', id);
+  if (id) return id === 'bios' ? hello.setup && go('bios') : go('part', id);
   if (place) return place === 'pad' ? view !== 'pad' && toPad('test') : go(place === 'screen' ? 'lights' : 'computer');
   if (view !== 'machine') go('machine');
 };

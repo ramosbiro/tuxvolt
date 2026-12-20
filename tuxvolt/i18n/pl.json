@@ -516,5 +516,16 @@
  "speed_ultra": "Ultraszybkie ładowanie",
  "speed_end": "Końcówka, celowo wolniej",
  "speed_slow_note": "Ładowarka jest podłączona, ale do baterii dociera niewiele energii.",
- "speed_bios_note": "W Legion Go tę szybkość wybiera się w BIOS-ie: „Charging Speed Selection under high loading”. Można ją zmienić tylko tam, po ponownym uruchomieniu."
+ "speed_bios_note": "Tę szybkość wybiera się w BIOS-ie, który otwiera się tylko przy ponownym uruchomieniu: More Settings → Configuration → “Charging Speed Selection under high loading” → Medium (średnio) lub Fast (szybko). Fabrycznie ustawiono Slow (wolno); szybciej oznacza też cieplej.",
+ "bios_open": "Uruchom ponownie do BIOS-u",
+ "bios_sure": "Naciśnij ponownie: uruchomi się teraz",
+ "bios_open_note": "Najpierw zapisz grę. Urządzenie uruchomi się ponownie i od razu otworzy BIOS.",
+ "bios_chip": "Układ BIOS",
+ "bios_what": "Uruchamia urządzenie przed systemem i trzyma te ustawienia we własnym układzie. Otwierają się tylko przy ponownym uruchomieniu.",
+ "bios_uma": "Pamięć wydzielona dla grafiki. Więcej pomaga niektórym grom i zostawia mniej systemowi; gry i tak pożyczają więcej w razie potrzeby.",
+ "bios_mem": "Szybkość pamięci: 6400 lub 7500. Zostaw 7500, pełną szybkość.",
+ "bios_core": "Ile rdzeni procesora pracuje. Mniej zostawia więcej mocy grafice, a zabiera ją reszcie.",
+ "bios_leave": "Wyjście z zapisem: Exit → Exit Saving Changes → Yes. Zmieniaj jedną rzecz naraz i nie ruszaj tego, czego nie znasz.",
+ "bios_hands": "Producent nie udostępnia tych opcji systemowi, więc TuxVolt ich nie zapisuje: zła wartość mogłaby uniemożliwić uruchomienie urządzenia.",
+ "bios_now": "Teraz: {}"
 }

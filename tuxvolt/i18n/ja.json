@@ -516,5 +516,16 @@
  "speed_ultra": "超急速充電",
  "speed_end": "仕上げ中（意図的に低速）",
  "speed_slow_note": "充電器は接続されていますが、バッテリーに届く電力はわずかです。",
- "speed_bios_note": "Legion Go ではこの速度を BIOS の「Charging Speed Selection under high loading」で選びます。変更は本体を再起動して BIOS からのみ行えます。"
+ "speed_bios_note": "この速度は、再起動時にだけ開ける BIOS で選びます：More Settings → Configuration → “Charging Speed Selection under high loading” → Medium（中速）または Fast（高速）。初期設定は Slow（低速）で、速くすると発熱も増えます。",
+ "bios_open": "再起動して BIOS を開く",
+ "bios_sure": "もう一度押すと今すぐ再起動します",
+ "bios_open_note": "先にゲームをセーブしてください。本体が再起動し、そのまま BIOS が開きます。",
+ "bios_chip": "BIOS チップ",
+ "bios_what": "システムより先に本体を起動し、これらの設定を専用チップに保存します。開けるのは再起動時だけです。",
+ "bios_uma": "映像専用に確保するメモリ。増やすと一部のゲームに有利ですが、システムの分が減ります。ゲームは必要なときに追加で借りています。",
+ "bios_mem": "メモリの速度：6400 または 7500。最高速の 7500 のままにしてください。",
+ "bios_core": "動かすプロセッサコアの数。減らすと映像に回る電力が増え、ほかの分が減ります。",
+ "bios_leave": "保存して終了：Exit → Exit Saving Changes → Yes。一度に変えるのは一つだけにし、分からない項目はそのままにしてください。",
+ "bios_hands": "メーカーがこれらの項目をシステムに公開していないため、TuxVolt は書き込みません。誤った値を書くと起動しなくなるおそれがあります。",
+ "bios_now": "現在：{}"
 }

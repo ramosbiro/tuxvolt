@@ -516,5 +516,16 @@
  "speed_ultra": "Ultra-fast charging",
  "speed_end": "Finishing, slower on purpose",
  "speed_slow_note": "The charger is plugged in, but little of its power reaches the battery.",
- "speed_bios_note": "On the Legion Go this speed is chosen in the BIOS: “Charging Speed Selection under high loading”. It only changes there, with the device restarted."
+ "speed_bios_note": "This speed is chosen in the BIOS, which only opens on restart: More Settings → Configuration → “Charging Speed Selection under high loading” → Medium or Fast. It comes set to Slow; faster also means warmer.",
+ "bios_open": "Restart into the BIOS",
+ "bios_sure": "Press again: it restarts now",
+ "bios_open_note": "Save your game first. The device restarts and opens straight in the BIOS.",
+ "bios_chip": "BIOS chip",
+ "bios_what": "It starts the device before the system, and keeps these settings in its own chip. They only open on a restart.",
+ "bios_uma": "Memory set apart for graphics. More helps some games and leaves less for the system; games already borrow more when they need it.",
+ "bios_mem": "Memory speed: 6400 or 7500. Leave it at 7500, the full speed.",
+ "bios_core": "How many processor cores work. Fewer leave more power for graphics and take it from the rest.",
+ "bios_leave": "To leave saving: Exit → Exit Saving Changes → Yes. Change one thing at a time, and leave what you do not know as it is.",
+ "bios_hands": "The maker does not open these options to the system, so TuxVolt does not write them: a wrong value there could keep the device from starting.",
+ "bios_now": "Now: {}"
 }

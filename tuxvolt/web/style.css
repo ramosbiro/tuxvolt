@@ -176,3 +176,5 @@ body:is([data-view=monitor],[data-view=settings],[data-view=computer],[data-view
 #paint .key{background:var(--light);color:var(--on);min-width:130px;min-height:56px}
 /* only the words take the finger: beside them it is the machine that it wants */
 .tag{pointer-events:none}body[data-view=machine]:not(.near) .tag>:not(u){pointer-events:auto;width:fit-content;max-width:100%}.tag.right>*{margin-left:auto}
+[data-view=bios] #panel{width:min(38vw,520px)}[data-view=bios] #panel>p{margin:8px 0}[data-view=bios] #panel>.tools{margin:12px 0 20px}[data-view=bios] #panel section p+p{margin-top:8px}@media (max-width:760px),(max-aspect-ratio:1/1){[data-view=bios] #panel{width:auto}}
+[data-view=bios] #panel .sheet{grid-template-columns:1fr 1fr;gap:10px 14px}

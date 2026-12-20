@@ -174,7 +174,7 @@ const PRODUCTS = {
   // Legion Go 8APU1: gamepad 210 × 131 × 20.1 mm, 298.83 × 131 × 40.7 mm with the controllers; 8.8" 16:10 screen
   // ROG Flow Z13 2022 (GZ301): tablet 302 × 204 × 12–15.9 mm, 13.4" 16:10; keyboard cover 302 × 220 × 5.6 mm
   'flow-z13-2022': { kind: 'tablet', size: [2.8, 1.86], cpu: [-.42, -.34, .52], gpu: [.42, -.34, .44], memory: [-.42, .12, .7, .16], disk: [.5, .1, .5, .16], battery: [0, .56, 2.4, .42], net: [-1.15, -.2, .24, .22], fans: [[-1.12, -.62, .3], [1.12, -.62, .3]], build: 'flowZ13', far: 9.6, tilt: .86, rise: .2 },
-  'legion-go': { kind: 'handheld', size: [2.0, 1.22], cpu: [-.38, -.34, .36], gpu: [.0, -.34, .25], memory: [-.14, .0, .6, .17], disk: [-.82, .26, .45, .236], battery: [.22, .33, 1.54, .36], net: [-.84, -.12, .2, .14], drive: 'M.2 2242', slot: [-.37, -.585], ram: 'LPDDR5X', fans: [[.495, -.33, .19]], build: 'legionGo', quiet: true, far: 6.5, tilt: 1.14, rise: .03, shift: -.075, back: true },
+  'legion-go': { kind: 'handheld', size: [2.0, 1.22], cpu: [-.38, -.34, .36], gpu: [.0, -.34, .25], memory: [-.14, .0, .6, .17], disk: [-.82, .26, .45, .236], battery: [.22, .33, 1.54, .36], net: [-.84, -.12, .2, .14], drive: 'M.2 2242', slot: [-.37, -.585], flash: [-.77, -.47, .062, .08], /* W25R256JW, 8 x 6 mm, measured from the processor on iFixit's photo of the board */ ram: 'LPDDR5X', fans: [[.495, -.33, .19]], build: 'legionGo', quiet: true, far: 6.5, tilt: 1.14, rise: .03, shift: -.075, back: true },
 };
 
 export class Scene {
@@ -388,6 +388,8 @@ export class Scene {
     }
     // network
     if (info.net) { const d = K.net, g = new T.Group(); g.add(solid(plate(d[2], .03, d[3], .02), chip(.4), line)); Object.assign(put('net.' + info.net, g, d[0], d[1]), {}); }
+    // the chip that keeps the BIOS, with its eight contacts
+    if (P?.flash) { const [x, z, w, l] = P.flash, g = new T.Group(); g.add(solid(plate(w, .018, l, .006), ink(1, .8), hot)); for (let i = 0; i < 8; i++) g.add(at(solid(plate(.009, .008, .012, .002), chip(.8), null), ((i % 4) - 1.5) * .0135, 0, (i < 4 ? -1 : 1) * (l / 2 + .005))); g.add(at(this._stamp('BIOS', w * .86, .024), 0, .0115, 0)); put('bios', g, x, z); this.parts.bios.anchor.position.y = .05; }
     // fans, and the air they push out
     const turning = [];
     K.fans.slice(0, Math.max(info.fans ? 1 : 0, Math.min(K.fans.length, info.fans))).forEach(([x, z, r], n) => {
@@ -417,7 +419,7 @@ export class Scene {
     for (const [name, p] of Object.entries(this.parts)) {
       this.lit[name] = 1; p.base = p.group.position.y; const box = new T.Box3(); p.group.updateMatrixWorld(true); const back = p.group.matrixWorld.clone().invert(); p.group.traverse(o => { if (o.geometry && !o.isInstancedMesh && o !== this.easel?.mesh) { o.geometry.computeBoundingBox(); box.union(o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld).applyMatrix4(back)); } });
       if (name !== 'fans') { // a frame that leaves the part again and again, as a sign: this one
-        const w = box.max.x + .035, d = box.max.z + .035, c = .04; p.frames = [0, .5].map(from => { const m = new T.Mesh(pen([[-w + c, -d], [w - c, -d], [w, -d + c], [w, d - c], [w - c, d], [-w + c, d], [-w, d - c], [-w, -d + c]], .011, true), rim(.72, 1.9)); m.material.side = T.DoubleSide; m.raycast = () => {}; m.visible = false; m.userData = { from, frame: true }; p.group.add(m); return m; });
+        const edge = name === 'bios' ? .014 : .035, w = box.max.x + edge, d = box.max.z + edge, c = name === 'bios' ? .016 : .04; p.frames = [0, .5].map(from => { const m = new T.Mesh(pen([[-w + c, -d], [w - c, -d], [w, -d + c], [w, d - c], [w - c, d], [-w + c, d], [-w, d - c], [-w, -d + c]], name === 'bios' ? .005 : .011, true), rim(.72, 1.9)); m.material.side = T.DoubleSide; m.raycast = () => {}; m.visible = false; m.userData = { from, frame: true }; p.group.add(m); return m; });
       }
       for (const t of p.touch) t.traverse(o => owner.set(o, name));
     }
@@ -448,6 +450,7 @@ export class Scene {
     if (card) N[gpu] = [['graphics', V(size(gpu).x * .5, .03, size(gpu).z * .9), -46, 1], ['n_picture', this.easel.mesh.position.clone().add(V(-.1, .16, 0)), 34]];
     { const s = size('memory'); N.memory = [['ram', V(s.x * .75, .04, -s.z * .5), 60, 1], ['n_chips', V(-s.x * .8, .04, 0), 44]]; }
     for (const name of Object.keys(this.parts).filter(n => n.startsWith('disk.'))) { const s = size(name); N[name] = name.startsWith('disk.mmc') ? [['@ssd', V(s.x, .01, 0), 84, 1], ['n_pins', V(-s.x * .3, .012, s.z * .8), -34]] : this.product?.drive ? [['@ssd', V(s.x, .03, 0), 92, 1], ['n_pins', V(0, .03, -s.z * .93), 40], ['n_control', V(s.x * .3, .04, -s.z * .6), 22], ['n_flash', V(-s.x * .5, .04, s.z * .62), -34]] : [['@ssd', V(0, .03, -s.z), 60, 1]]; }
+    if (this.parts.bios) N.bios = [['bios_chip', V(.02, .02, -.03), 84, 1]];
     if (this.parts.battery) { const s = size('battery'); N.battery = [['battery', V(s.x * .3, .05, -s.z), 62, 1], ['n_cells', V(-s.x * .5, .05, 0), 54]]; }
     N.fans = [['fan', V(0, .06, 0), 92, 1], ...this.product?.quiet ? [['n_cold', V(0, -1.0, .15), -20], ['n_hot', V(-.12, -.06, -.62), -44]] : []];
     // the others give and take: towards the processor when they are read, from it when they are written
@@ -824,7 +827,7 @@ export class Scene {
     const p = name && this.parts[name], wide = this.gl.domElement.clientWidth / Math.max(1, this.gl.domElement.clientHeight), narrow = wide < 1 ? 1.5 : wide < 1.3 ? 1.18 : 1, stand = this.stand;
     this.aim = p ? name : null; this.star = !p && this.product?.back && ['lights', 'pad'].includes(view) ? view : null; this.behind = this.flipped = false; this.settle(); this.calm = 0; this.whole = !p && !view; this.zoom = 1;
     if (p) { this.openGoal = 1; this.goal = { turn: stand ? -.3 : -.7, tilt: stand ? .12 : .5, far: (name === 'battery' || name === 'fans' ? 3.8 : 2.7) * narrow, shift: wide < 1 ? 0 : .2, rise: wide < 1 ? .2 : 0 }; if (name === 'fans' && this.product?.quiet) { this.openGoal = .4; Object.assign(this.goal, { turn: 2.78, tilt: .34, far: 3.9 * narrow }); }
-      else if (this.product?.quiet) { this.openGoal = .4; Object.assign(this.goal, { cpu: { turn: -.6, tilt: .68, far: 2.15 }, battery: { turn: -.3, tilt: .75, far: 3.5 }, memory: { turn: -.35, tilt: .78, far: 2.3 } }[name] || (name.startsWith('disk.mmc') ? { turn: -.45, tilt: .8, far: 1.05 } : null) || (name.startsWith('gpu') ? { turn: -.5, tilt: .55, far: 2.15 } : { turn: -.45, tilt: .7, far: 1.7 })); this.goal.far *= narrow; }
+      else if (this.product?.quiet) { this.openGoal = .4; Object.assign(this.goal, { cpu: { turn: -.6, tilt: .68, far: 2.15 }, battery: { turn: -.3, tilt: .75, far: 3.5 }, memory: { turn: -.35, tilt: .78, far: 2.3 } }[name] || (name.startsWith('disk.mmc') ? { turn: -.45, tilt: .8, far: 1.05 } : name === 'bios' ? { turn: -.4, tilt: .85, far: 1.35 } : null) || (name.startsWith('gpu') ? { turn: -.5, tilt: .55, far: 2.15 } : { turn: -.45, tilt: .7, far: 1.7 })); this.goal.far *= narrow; }
       if (wide >= 1) this.goal.shift = .13; if (view) { this.goal.far *= 1.3; } }
     else if (this.star) { this.openGoal = 0; this.goal = { turn: 0, tilt: view === 'pad' ? 1.0 : 1.14, far: 9.2, shift: .115, rise: .02 }; }
     else if (view) { this.openGoal = view === 'computer' ? 1 : this.product ? .12 : .35; this.goal = { turn: view === 'processes' ? .6 : .5, tilt: stand ? .18 : view === 'sensors' ? 1.2 : .7, far: (view === 'computer' ? 10 : 9) * narrow, shift: wide < 1 ? 0 : .24, rise: wide < 1 ? .26 : 0 }; }

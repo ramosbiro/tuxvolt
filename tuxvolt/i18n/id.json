@@ -516,5 +516,16 @@
  "speed_ultra": "Pengisian ultracepat",
  "speed_end": "Hampir selesai, sengaja lebih lambat",
  "speed_slow_note": "Pengisi daya terpasang, tetapi hanya sedikit daya yang sampai ke baterai.",
- "speed_bios_note": "Di Legion Go kecepatan ini dipilih di BIOS: “Charging Speed Selection under high loading”. Hanya bisa diubah di sana, dengan memulai ulang perangkat."
+ "speed_bios_note": "Kecepatan ini dipilih di BIOS, yang hanya terbuka saat memulai ulang: More Settings → Configuration → “Charging Speed Selection under high loading” → Medium (sedang) atau Fast (cepat). Dari pabrik diatur ke Slow (lambat); lebih cepat juga lebih panas.",
+ "bios_open": "Mulai ulang dan buka BIOS",
+ "bios_sure": "Tekan lagi: mulai ulang sekarang",
+ "bios_open_note": "Simpan permainan dulu. Perangkat akan memulai ulang dan langsung membuka BIOS.",
+ "bios_chip": "Chip BIOS",
+ "bios_what": "BIOS menyalakan perangkat sebelum sistem dan menyimpan pengaturan ini di chipnya sendiri. Hanya terbuka saat memulai ulang.",
+ "bios_uma": "Memori khusus untuk grafis. Lebih banyak membantu sebagian permainan dan menyisakan lebih sedikit untuk sistem; permainan sudah meminjam lebih saat perlu.",
+ "bios_mem": "Kecepatan memori: 6400 atau 7500. Biarkan 7500, kecepatan penuh.",
+ "bios_core": "Berapa inti prosesor yang bekerja. Lebih sedikit memberi lebih banyak daya untuk grafis dan menguranginya dari yang lain.",
+ "bios_leave": "Untuk keluar dan menyimpan: Exit → Exit Saving Changes → Yes. Ubah satu hal setiap kali dan biarkan yang tidak Anda kenal.",
+ "bios_hands": "Pembuatnya tidak membuka pilihan ini untuk sistem, jadi TuxVolt tidak menulisnya: nilai yang salah bisa membuat perangkat tidak menyala.",
+ "bios_now": "Sekarang: {}"
 }
