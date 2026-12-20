@@ -17,9 +17,9 @@ const FORMS = ['tablet', 'laptop', 'desktop', 'tower', 'mini', 'allinone', 'hand
 
 // ---- numbers that glide, and get wider as they grow ------------------------
 
-const gliding = new Map();
+const gliding = new Map(); let redrawn = false; // the count from zero is for who arrives: a page drawn again already shows its number
 function glide(node, value, unit, share = value / 100, d = 0) {
-  if (!gliding.has(node)) { const t = document.createTextNode(''), u = el('small'); node.replaceChildren(t, u); gliding.set(node, { t, u, v: 0, s: 0, goal: 0, share: 0 }); }
+  if (!gliding.has(node)) { const t = document.createTextNode(''), u = el('small'); node.replaceChildren(t, u); gliding.set(node, { t, u, v: redrawn ? value : 0, s: redrawn ? Math.min(1, Math.max(0, share)) : 0, goal: 0, share: 0 }); }
   Object.assign(gliding.get(node), { goal: value, share: Math.min(1, Math.max(0, share)), d }); const g = gliding.get(node); if (g.u.textContent !== unit) g.u.textContent = unit;
 }
 function glideAll(dt) {
@@ -342,7 +342,7 @@ let calibrating = null, borrowers = null;
 function itemBlocks(page) {
   const groups = new Map(); for (const c of hello.controls) if (c.kind === 'items') for (const i of c.value) if (i.on.includes(page)) { if (!groups.has(i.group)) groups.set(i.group, []); groups.get(i.group).push(itemRow(c, i)); }
   const first = ['g_panel', 'g_colors', 'g_night', 'g_lamps', 'g_picture', 'g_touch'], place = g => (first.indexOf(g) + 99) % 99;
-  return [...groups].sort((a, b) => page === 'lights' ? place(a[0]) - place(b[0]) : 0).map(([group, rows]) => Object.assign(block(_(group), null, ...rows), { group }));
+  return [...groups].sort((a, b) => page === 'lights' ? place(a[0]) - place(b[0]) : 0).map(([group, rows]) => Object.assign(block(_(group), null, ...rows), { group, from: group }));
 }
 /** Without the touch nobody could turn it on again with a finger: it stays off only when the controller says so. */
 function touchOff() {
@@ -357,22 +357,23 @@ function paint() {
 }
 /** The blocks of one page, made from the controls this machine has. */
 function made(page) {
-  return hello.controls.flatMap(c => {
-    const set = value => send({ do: 'control', id: c.id, value }), said = el('p', { className: 'note', textContent: c.said || '' });
-    if (c.kind === 'asus') return asusBlocks(c, page);
-    if (c.kind === 'powerstation' && ['cpu', 'gpu'].includes(page)) return powerBlocks(c, page === 'cpu' ? ['tdp', 'cpu'] : ['gpu']);
-    if (page === 'performance') {
-      if (c.kind === 'choice') return [block(_('profile'), null, choice(c.options, c.value, set, _), el('p', { textContent: _(c.value + '_note') }), said)];
-      if (c.kind === 'powerstation') return powerBlocks(c);
-      if (c.kind === 'hhd') return hhdBlocks(c);
-    }
-    if (page === 'battery') {
-      if (c.kind === 'switch') return [block(_('charge_limit'), el('output', { textContent: c.value ? `${c.limit || ''}%` : '100%' }), c.limit && c.limit < 100 ? choice([true, false], !!c.value, set, v => v ? `${c.limit}%` : '100%') : toggle(c.value, set), el('p', { textContent: c.limit ? _('charge_note', c.limit) : _('charge_note_plain') }), said)];
-      if (c.kind === 'care') return [careBlock(c, set, said)];
-    }
-    if (page === 'lights' && c.kind === 'range') return [rangeBlock(c, set, said)];
-    return [];
-  });
+  return hello.controls.flatMap(c => blocksOf(c, page).filter(Boolean).map((b, n) => Object.assign(b, { from: `${c.id} ${n}` })));
+}
+function blocksOf(c, page) {
+  const set = value => send({ do: 'control', id: c.id, value }), said = el('p', { className: 'note', textContent: c.said || '' });
+  if (c.kind === 'asus') return asusBlocks(c, page);
+  if (c.kind === 'powerstation' && ['cpu', 'gpu'].includes(page)) return powerBlocks(c, page === 'cpu' ? ['tdp', 'cpu'] : ['gpu']);
+  if (page === 'performance') {
+    if (c.kind === 'choice') return [block(_('profile'), null, choice(c.options, c.value, set, _), el('p', { textContent: _(c.value + '_note') }), said)];
+    if (c.kind === 'powerstation') return powerBlocks(c);
+    if (c.kind === 'hhd') return hhdBlocks(c);
+  }
+  if (page === 'battery') {
+    if (c.kind === 'switch') return [block(_('charge_limit'), el('output', { textContent: c.value ? `${c.limit || ''}%` : '100%' }), c.limit && c.limit < 100 ? choice([true, false], !!c.value, set, v => v ? `${c.limit}%` : '100%') : toggle(c.value, set), el('p', { textContent: c.limit ? _('charge_note', c.limit) : _('charge_note_plain') }), said)];
+    if (c.kind === 'care') return [careBlock(c, set, said)];
+  }
+  if (page === 'lights' && c.kind === 'range') return [rangeBlock(c, set, said)];
+  return [];
 }
 function page(name, blocks, extra = []) {
   panel.replaceChildren(el('h2', { textContent: _(name) }), ...blocks.filter(Boolean), ...extra.filter(Boolean));
@@ -520,10 +521,22 @@ function monitor() {
   panel.prepend(pick);
   return inner;
 }
-let late = 0;
+let late = 0, soon = 0;
+/** A setting changed, here or elsewhere: only what looks different now is drawn again, the rest of the page is not touched. */
+const face = node => node.outerHTML.replace(/ tabindex="[^"]*"/g, '') + [...node.querySelectorAll('input')].map(i => i.value).join();
+function renew() {
+  if (hand.busy()) { clearTimeout(soon); soon = setTimeout(renew, 250); return; }
+  if (!PAGES[view] && view !== 'part') return;
+  const page = view === 'part' ? part.split('.')[0] : view, old = [...panel.querySelectorAll('section.ctl')].filter(b => b.from), fresh = [...made(page), ...itemBlocks(page)].filter(b => b && (page !== 'pad' || b.group !== 'g_calibrate'));
+  if (old.length !== fresh.length || old.some((b, n) => b.from !== fresh[n].from)) return rerender(); // a block came or went
+  const back = hand.keep(); let any = false;
+  const swap = (a, b) => { if (face(a) !== face(b)) { a.replaceWith(b); any = true; } };
+  old.forEach((b, n) => { const rows = [...b.children], next = [...fresh[n].children]; b.group && rows.length === next.length ? rows.forEach((row, i) => swap(row, next[i])) : swap(b, fresh[n]); });
+  if (any) back();
+}
 function rerender() {
   if (hand.busy()) { clearTimeout(late); late = setTimeout(rerender, 250); return; }  // not under the finger
-  if (PAGES[view] || view === 'part') { const again = hand.keep(); refresh?.leave?.(); refresh = view === 'part' ? partPage(part) : PAGES[view](); refresh?.now?.(); again(); }
+  if (PAGES[view] || view === 'part') { const back = hand.keep(); refresh?.leave?.(); redrawn = true; try { refresh = view === 'part' ? partPage(part) : PAGES[view](); refresh?.now?.(); } finally { redrawn = false; } back(); }
 }
 
 // ───── the battery, the way the kernel offers it for every maker (hardware/firmware.py) ─────
@@ -648,7 +661,7 @@ function receive(message) {
     if (same !== built) { built = same; queueMicrotask(() => { poses(view); shelf(); light(); paint(); }); scene.build(form(), { ...info, product: (config.form || 'auto') === 'auto' ? hello.machine.product : null }); resized = true; }
     scene.feed(now); scene.history(history.cpu); tagAll(); refresh?.now?.();
   }
-  if (message.control) { const c = hello.controls.find(c => c.id === message.control.id); if (c) { const changed = JSON.stringify(c.value) !== JSON.stringify(message.control.value); Object.assign(c, { value: message.control.value, said: ['asus', 'hhd', 'powerstation'].includes(c.kind) && message.control.worked ? _('asus_done') : message.control.worked === false ? _('did_not_take') : message.control.note ? _('holding_back', message.control.note) : '' }); if (message.control.worked === false) toast(_('did_not_take')); modes(); paint(); if (['performance', 'fans', 'battery', 'lights', 'pad', 'part'].includes(view) && (changed || c.said || ['asus', 'hhd', 'powerstation'].includes(c.kind)) && c.kind !== 'range') rerender(); } }
+  if (message.control) { const c = hello.controls.find(c => c.id === message.control.id); if (c) { const said = c.said || '', changed = JSON.stringify(c.value) !== JSON.stringify(message.control.value); Object.assign(c, { value: message.control.value, said: ['asus', 'hhd', 'powerstation'].includes(c.kind) && message.control.worked ? _('asus_done') : message.control.worked === false ? _('did_not_take') : message.control.note ? _('holding_back', message.control.note) : '' }); if (message.control.worked === false) toast(_('did_not_take')); modes(); paint(); if (['performance', 'fans', 'battery', 'lights', 'pad', 'part'].includes(view) && (changed || 'worked' in message.control || said !== c.said) && c.kind !== 'range') ['asus', 'hhd', 'buttons'].includes(c.kind) ? rerender() : renew(); } }
   if (message.raw) felt(message.raw);
   if (message.borrowers) { borrowers = message.borrowers; refresh?.owners?.(); }
   if (message.pads) { hand.pads(message.pads); if (testing && !hello.controls.some(c => c.id === 'controller') && message.pads[0]) felt({ on: STANDARD.filter((n, i) => n && message.pads[0].buttons[i] > .5), axes: message.pads[0].axes, lt: message.pads[0].buttons[6] || 0, rt: message.pads[0].buttons[7] || 0 }); }
