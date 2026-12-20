@@ -334,6 +334,8 @@
  "center": "가운데로",
  "see_back": "뒷면 보기",
  "see_front": "앞면 보기",
+ "spin_stop": "회전 멈추기",
+ "spin_go": "자동으로 회전",
  "screen_test": "화면 테스트",
  "screen_test_note": "모두 초록색이 될 때까지 손가락으로 화면 전체를 문지르세요",
  "fingers_at_once": "동시에 닿은 손가락",

@@ -334,6 +334,8 @@
  "center": "Zentrieren",
  "see_back": "Rückseite ansehen",
  "see_front": "Vorderseite ansehen",
+ "spin_stop": "Drehung anhalten",
+ "spin_go": "Von selbst drehen",
  "screen_test": "Bildschirm testen",
  "screen_test_note": "Fahre mit einem Finger über den ganzen Bildschirm, bis alles grün ist",
  "fingers_at_once": "Finger gleichzeitig",

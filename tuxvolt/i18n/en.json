@@ -334,6 +334,8 @@
  "center": "Center",
  "see_back": "See the back",
  "see_front": "See the front",
+ "spin_stop": "Stop the turning",
+ "spin_go": "Turn by itself",
  "screen_test": "Test the screen",
  "screen_test_note": "Run a finger over the whole screen until it is all green",
  "fingers_at_once": "Fingers at once",

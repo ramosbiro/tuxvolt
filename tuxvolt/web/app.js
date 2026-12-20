@@ -580,7 +580,7 @@ function shelf() {
   for (const p of ['battery', 'fans']) { const b = $(`#dock [data-page=${p}]`); if (b) b.hidden = all.includes(p) && !(p === 'fans' && hello.controls.some(c => c.kind === 'asus')); } // the part says it all
 }
 function go(where, id = null) {
-  $('#flip').hidden = !scene.product?.back || !['machine', 'lights', 'pad'].includes(where); $('#center').textContent = _('center'); scene.astray = null;
+  poses(where);
   if (where === 'battery' && scene.parts.battery && $('#dock [data-page=battery]')?.hidden) return go('part', 'battery');
   if (where === view && id === part) { if (where === 'machine') scene.focus(null); return; }
   refresh?.leave?.(); refresh = null; view = where; part = id; body.dataset.view = where; panel.scrollTop = 0;
@@ -591,7 +591,15 @@ function go(where, id = null) {
 // back to the whole machine: the button, Esc, the back button of a mouse, Alt+Left, and a pinch that closes past the end
 /** Wherever a finger left it, one touch puts it straight again; the other shows its back. */
 function center() { scene.zoom = 1; scene.flip(false); }
-scene.moved = on => { $('#center').hidden = !on; $('#flip').textContent = texts.see_back ? _(scene.flipped ? 'see_front' : 'see_back') : ''; };
+const caption = (q, words) => { const b = $(q); b.ariaLabel = words; if (!hello.fingers) b.title = words; };
+scene.moved = on => { $('#center').hidden = !on; if (texts.see_back) caption('#flip', _(scene.flipped ? 'see_front' : 'see_back')); };
+/** What each page has in the corner of the drawing: straight again, the other side, and the turning by itself that stops and goes on. */
+function poses(where) {
+  $('#flip').hidden = !scene.product?.back || !['machine', 'lights', 'pad'].includes(where); $('#spin').hidden = !scene.product?.back || where !== 'machine' || config.motion === false;
+  caption('#center', _('center')); spins(); scene.astray = null;
+}
+function spins() { scene.parked = config.spin === false; $('#spin').classList.toggle('off', scene.parked); caption('#spin', _(scene.parked ? 'spin_go' : 'spin_stop')); }
+$('#spin').onclick = () => { config.spin = config.spin === false; send({ do: 'config', values: { spin: config.spin } }); spins(); if (config.spin) scene.calm = 60; else scene.stay(); };
 $('#center').onclick = center; $('#flip').onclick = () => { scene.zoom = 1; scene.flip(); scene.moved(scene.flipped); };
 const back = $('#back');
 back.addEventListener('click', () => go('machine'));
@@ -637,7 +645,7 @@ function receive(message) {
     now = message.now; beat = performance.now();
     remember('cpu', now.cpu.load); remember('memory', now.memory.load); remember('battery', now.battery?.watts); now.fans.forEach((f, n) => remember('fan.' + n, f[1])); now.graphics.forEach(g => remember('gpu.' + g.card, g.load ?? 0)); now.disks.forEach(d => remember('disk.' + d.name, d.load)); now.network.forEach(n => { remember(`net.${n.name}.received`, n.received); remember(`net.${n.name}.sent`, n.sent); });
     const info = { threads: hello.cpu.threads, efficient: hello.cpu.efficient, graphics: now.graphics.map(g => g.card), disks: now.disks.map(d => d.name), battery: !!now.battery, net: now.network[0]?.name, fans: now.fans.length }, same = JSON.stringify(info);
-    if (same !== built) { built = same; queueMicrotask(() => { $('#flip').hidden = !scene.product?.back || !['machine', 'lights', 'pad'].includes(view); $('#center').textContent = _('center'); scene.astray = null; shelf(); light(); paint(); }); scene.build(form(), { ...info, product: (config.form || 'auto') === 'auto' ? hello.machine.product : null }); resized = true; }
+    if (same !== built) { built = same; queueMicrotask(() => { poses(view); shelf(); light(); paint(); }); scene.build(form(), { ...info, product: (config.form || 'auto') === 'auto' ? hello.machine.product : null }); resized = true; }
     scene.feed(now); scene.history(history.cpu); tagAll(); refresh?.now?.();
   }
   if (message.control) { const c = hello.controls.find(c => c.id === message.control.id); if (c) { const changed = JSON.stringify(c.value) !== JSON.stringify(message.control.value); Object.assign(c, { value: message.control.value, said: ['asus', 'hhd', 'powerstation'].includes(c.kind) && message.control.worked ? _('asus_done') : message.control.worked === false ? _('did_not_take') : message.control.note ? _('holding_back', message.control.note) : '' }); if (message.control.worked === false) toast(_('did_not_take')); modes(); paint(); if (['performance', 'fans', 'battery', 'lights', 'pad', 'part'].includes(view) && (changed || c.said || ['asus', 'hhd', 'powerstation'].includes(c.kind)) && c.kind !== 'range') rerender(); } }
@@ -661,11 +669,12 @@ function fit() {
 function frame(time) {
   requestAnimationFrame(frame);
   const dt = Math.min(.1, (time - last) / 1000);
-  if (resized) fit(); else if (config.motion === false && time - last < 200) return; // without movement, a few times a second are enough
-  else if (document.hidden || bridge && (!document.hasFocus() || now?.battery?.state === 'discharging' && scene.calm > 5) && !scene.fixed && (skip ^= 1)) return; // half as often on battery, or behind another window
-  if (hello?.fingers && !resized && time - last < (scene.calm > 1.2 && scene.revealed > 4 ? 31 : 15)) return; // a handheld: the picture must not spend what the games need
+  if (resized) fit(); else if (config.motion === false && !scene.held && time - last < 200) return; // without movement, a few times a second are enough
+  else if (document.hidden || bridge && (!document.hasFocus() || now?.battery?.state === 'discharging' && scene.calm > 5) && !scene.held && !scene.fixed && (skip ^= 1)) return; // half as often on battery, or behind another window
+  if (hello?.fingers && !resized && !scene.held && time - last < (scene.calm > 1.2 && scene.revealed > 4 ? 31 : 12)) return; // a handheld: the picture must not spend what the games need
   last = time; if (!now) return;
-  slow += (dt - slow) * .12; if (!scene.fixed && slow > .042 && scene.quality > .5 && scene.revealed > 1.5) { scene.lighter(); slow = .02; scene.resize(); } // a modest card gets a lighter picture
+  const resting = hello?.fingers && scene.calm > 1; if (!resting) slow += (dt - slow) * .12; if (!scene.fixed && !resting && // slow on purpose is not slow
+    slow > .042 && scene.quality > .5 && scene.revealed > 1.5) { scene.lighter(); slow = .02; scene.resize(); } // a modest card gets a lighter picture
   scene.frame(dt); glideAll(dt); connect(); if (view !== 'machine') refresh?.frame?.(); if (still < 60) { tint(); still++; }
 }
 addEventListener('resize', () => { resized = true; });

@@ -218,40 +218,47 @@ export class Scene {
   }
 
   _hand() {
-    // one finger turns it; two bring it near or far, twist it, and take it to another place of the screen
-    const c = this.canvas, fingers = new Map(); let moved = 0, many = false, pinch = null, last = 0, at = 0;
-    const near = k => { this.zoom = Math.min(1.8, Math.max(.3, (this.zoom || 1) * k)); };
-    const pair = () => { const [a, b] = [...fingers.values()]; return { d: Math.max(1, Math.hypot(a[0] - b[0], a[1] - b[1])), way: Math.atan2(b[1] - a[1], b[0] - a[0]), x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2 }; };
-    c.addEventListener('pointerdown', e => {
-      if (!fingers.size) { moved = 0; many = false; }
-      fingers.set(e.pointerId, [e.clientX, e.clientY]); this.held = true; this.hand.x = this.hand.y = 0; last = e.timeStamp;
-      try { c.setPointerCapture(e.pointerId); } catch { /* it is already gone */ }
-      if (fingers.size === 2) { many = true; pinch = { ...pair(), from: pair().d }; }
+    // one finger turns it; two bring it near or far, twist it, and take it to another place of the screen, all of it under the fingers.
+    // A finger may land on a name or on a button: if it goes on, it is the machine that it wanted; and the second finger may land anywhere
+    const c = this.canvas, fingers = new Map(), OVER = '.tag,#modes,#pose'; let moved = 0, many = false, pinch = null, on = null, trail = [], block = -1e9;
+    const pair = () => { const [a, b] = [...fingers.values()]; return { d: Math.max(24, Math.hypot(a[0] - b[0], a[1] - b[1])), way: Math.atan2(b[1] - a[1], b[0] - a[0]), x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2 }; };
+    const keep = id => { try { c.setPointerCapture(id); } catch { /* it is already gone */ } };
+    addEventListener('pointerdown', e => {
+      const over = e.target === c ? null : e.target.closest?.(OVER); if (e.target !== c && !over && !fingers.size) return;
+      if (!fingers.size) { moved = 0; many = false; on = over; }
+      fingers.set(e.pointerId, [e.clientX, e.clientY]); this.held = true; this.hand.x = this.hand.y = 0; trail = []; this.stay();
+      if (fingers.size > 1) { many = true; for (const id of fingers.keys()) keep(id); } else if (!over) keep(e.pointerId);
+      pinch = fingers.size > 1 ? { ...pair(), from: pair().d } : null;
     });
-    c.addEventListener('pointermove', e => {
-      const before = fingers.get(e.pointerId); if (!before) { if (!fingers.size) this.over?.(this.hit(e.clientX, e.clientY)); return; }
+    addEventListener('pointermove', e => {
+      const before = fingers.get(e.pointerId); if (!before) { if (!fingers.size && e.target === c) this.over?.(this.hit(e.clientX, e.clientY)); return; }
       const dx = e.clientX - before[0], dy = e.clientY - before[1]; if (!dx && !dy) return;
       fingers.set(e.pointerId, [e.clientX, e.clientY]); moved += Math.abs(dx) + Math.abs(dy);
-      if (fingers.size === 2 && pinch) {
-        const now = pair(), twist = Math.atan2(Math.sin(now.way - pinch.way), Math.cos(now.way - pinch.way));
-        near(pinch.d / now.d); this.roll(0, 0, -twist); this.slide[0] += (now.x - pinch.x) / c.clientWidth; this.slide[1] += (now.y - pinch.y) / c.clientHeight; this.slide = this.slide.map(v => Math.min(.6, Math.max(-.6, v)));
+      if (pinch) {
+        const now = pair(), twist = Math.atan2(Math.sin(now.way - pinch.way), Math.cos(now.way - pinch.way)), w = c.clientWidth, h = c.clientHeight;
+        const grown = 1 / this.near(pinch.d / now.d), x = .5 - this.shift + this.slide[0], y = .5 - this.rise + this.slide[1]; // what was between the fingers stays there
+        this.roll(0, 0, -twist);
+        this.slide = [this.slide[0] + now.x / w + (x - pinch.x / w) * grown - x, this.slide[1] + now.y / h + (y - pinch.y / h) * grown - y].map(v => Math.min(.6, Math.max(-.6, v)));
         const from = pinch.from; pinch = { ...now, from }; if (this.aim && this.zoom >= 1.8 && now.d < from * .5) { pinch = null; this.back?.(); } return;
       }
-      if (fingers.size !== 1 || many && moved < 24) return;
-      if (moved < 6) return; // a finger that only touches trembles a little
-      this.roll(dx * this.grasp(), dy * this.grasp()); const dt = Math.max(4, e.timeStamp - last) / 1000; last = e.timeStamp; at = e.timeStamp;
-      this.hand.x = this.hand.x * .6 + dx * this.grasp() / dt * .4; this.hand.y = this.hand.y * .6 + dy * this.grasp() / dt * .4; // radians a second, for when it is let go
+      if (fingers.size !== 1 || moved < (on ? 10 : 4)) return; // a finger that only touches trembles a little
+      if (on) { keep(e.pointerId); on.classList.remove('lit'); on = null; block = 1e9; }
+      this.roll(dx * this.grasp(), dy * this.grasp()); trail.push([e.timeStamp, dx * this.grasp(), dy * this.grasp()]); while (trail.length > 1 && e.timeStamp - trail[0][0] > 90) trail.shift();
     });
     const lift = e => {
       if (!fingers.delete(e.pointerId)) return;
-      pinch = null; if (fingers.size) return;
-      this.held = false; const speed = Math.hypot(this.hand.x, this.hand.y);
-      if (many || e.timeStamp - at > 70 || e.type !== 'pointerup') this.hand.x = this.hand.y = 0; else if (speed > 5) { this.hand.x *= 5 / speed; this.hand.y *= 5 / speed; }
-      if (e.type === 'pointerup' && !many && moved < 10) { if (e.timeStamp - (this.tapped || -999) < 320) { this.zoom = 1; this.settle(); this.tapped = 0; return; } this.tapped = e.timeStamp; this.touched?.(this.hit(e.clientX, e.clientY)); }
+      if (block > 1e8 || many) block = e.timeStamp + 350;
+      pinch = fingers.size > 1 ? { ...pair(), from: pair().d } : null; trail = fingers.size ? [] : trail; if (fingers.size) return;
+      this.held = false; const end = trail.at(-1), took = end ? Math.max(16, end[0] - trail[0][0]) / 1000 : 1; // how fast it went in its last instant, in radians a second
+      if (e.type === 'pointerup' && trail.length > 2 && e.timeStamp - end[0] < 60) { const sum = n => trail.slice(1).reduce((all, one) => all + one[n], 0) / took, speed = Math.max(1, Math.hypot(sum(1), sum(2)) / 9); this.hand.x = sum(1) / speed; this.hand.y = sum(2) / speed; }
+      if (e.type === 'pointerup' && !many && moved < 10 && !on && e.target === c) { if (e.timeStamp - (this.tapped || -999) < 320) { this.zoom = 1; this.settle(); this.tapped = 0; return; } this.tapped = e.timeStamp; this.touched?.(this.hit(e.clientX, e.clientY)); }
     };
-    c.addEventListener('pointerup', lift); c.addEventListener('pointercancel', lift);
-    c.addEventListener('wheel', e => { e.preventDefault(); near(Math.exp(e.deltaY * (e.ctrlKey ? .01 : .0012))); }, { passive: false });  // ctrl: the pinch of a touchpad
+    addEventListener('pointerup', lift); addEventListener('pointercancel', lift);
+    addEventListener('click', e => { if (e.timeStamp < block && block < 1e8) { e.preventDefault(); e.stopPropagation(); } block = -1e9; }, true); // it was turning, not pressing
+    c.addEventListener('wheel', e => { e.preventDefault(); this.near(Math.exp(e.deltaY * (e.ctrlKey ? .01 : .0012)), e.ctrlKey); }, { passive: false });  // ctrl: the pinch of a touchpad
   }
+  /** Nearer or farther by so many times, at once when a hand does it; gives back how much it really went. */
+  near(k, at_once = true) { const was = this.zoom || 1; this.zoom = Math.min(1.8, Math.max(.3, was * k)); if (at_once) this.eye.far *= this.zoom / was; this.calm = 0; return this.zoom / was; }
 
   /** Radians for each point a finger goes: what is under it goes along, near or far. */
   grasp() { return 4.2 * Math.min(1.2, this.zoom || 1) / Math.max(320, this.canvas.clientWidth); }
@@ -263,6 +270,8 @@ export class Scene {
   /** Always straight: its front, or its back, as somebody would hold it to look. */
   get straight() { return this.flipped || this.behind ? new T.Quaternion().setFromAxisAngle(V(0, Math.cos(this.goal.tilt), -Math.sin(this.goal.tilt)), Math.PI) : new T.Quaternion(); }
   flip(to = !this.flipped) { this.flipped = to; this.settle(); this.calm = 0; }
+  /** Stops where it is, also in the middle of a turn. */
+  stay() { this.turning = null; this.hand.x = this.hand.y = 0; if (this.spin.angleTo(this.straight) > .02) this.upright = this.home = false; }
   settle() { this.upright = true; this.home = true; this.hand.x = this.hand.y = 0; }
   /** By itself, after a while with nobody touching: a whole turn, slow, nodding so that the top and the bottom are seen too. */
   _show(dt) {
@@ -859,10 +868,10 @@ export class Scene {
     const body = this.body, pivot = V(0, 0, 0); this.calm = this.held ? 0 : this.calm + dt;
     this.stance ||= body.quaternion.clone(); body.quaternion.copy(this.stance); body.position.x = body.position.z = 0;
     if (this.aim && this.parts[this.aim]) this.parts[this.aim].anchor.getWorldPosition(pivot); else pivot.set(0, { laptop: .62, tower: .5, desktop: .25, allinone: .35 }[this.kind] ?? (this.product?.back ? body.position.y : .08), this.kind === 'tablet' ? .4 : 0);
-    const shows = this.motion && this.whole && this.product?.back && this.calm > 10; if (!shows) this.turning = null;
+    const shows = this.motion && !this.parked && !this.held && this.whole && this.product?.back && this.calm > 10; if (!shows) this.turning = null;
     if (shows) this._show(dt);
     else if (this.upright || this.calm > 16 && !this.product?.back) this.spin.slerp(this.straight, soft(3));
-    else if (!this.held && Math.abs(this.hand.x) + Math.abs(this.hand.y) > .02) { const quiet = this.calm, slow = Math.exp(-dt * 4); this.roll(this.hand.x * dt, this.hand.y * dt); this.hand.x *= slow; this.hand.y *= slow; this.calm = quiet; } // it goes on a little after the finger
+    else if (!this.held && Math.abs(this.hand.x) + Math.abs(this.hand.y) > .02) { const quiet = this.calm, slow = Math.exp(-dt * 2.8); this.roll(this.hand.x * dt, this.hand.y * dt); this.hand.x *= slow; this.hand.y *= slow; this.calm = quiet; } // it goes on a little after the finger
     body.quaternion.premultiply(this.spin); body.position.sub(pivot).applyQuaternion(this.spin).add(pivot); body.updateMatrixWorld(true);
     for (const p of Object.values(this.parts)) {
       if (p.goal == null) continue;
@@ -907,9 +916,9 @@ export class Scene {
     for (const [name, p] of Object.entries(this.parts)) if (n < 6 && name !== 'fans') { p.anchor.getWorldPosition(a); this.warm[n++].set(a.x, a.z, .10 + p.heat * .42 * (name === 'cpu' || name.startsWith('gpu') ? 1 : .4), name === 'battery' ? 1.6 : .9); }
     // the camera flies, and a hand can turn the machine while it does
     const e = this.eye, g = this.goal, k = soft(2.4);
-    const drift = this.motion && this.calm > 4 && !shows ? Math.sin(t * .16) * .16 : 0;
+    const drift = this.motion && !this.parked && !this.star && this.calm > 4 && !shows ? Math.sin(t * .16) * .16 : 0;
     const moved = !this.upright || Math.abs((this.zoom || 1) - 1) > .03 || !!this.flipped; if (moved !== this.astray) { this.astray = moved; this.moved?.(moved); }
-    e.turn += (g.turn + drift - e.turn) * k * 1.4; e.tilt += (g.tilt - e.tilt) * k * 1.4; e.far += (g.far * (this.zoom || 1) - e.far) * k; const room = this.side == null || !this.product?.quiet ? g.shift : this.aim ? (.31 - this.side) / 2 : this.whole ? .013 - this.side / 2 : g.shift; this.shift += (room - this.shift) * k; // the middle of what the bar and the words leave free this.rise += (g.rise - this.rise) * k;
+    e.turn += (g.turn + drift - e.turn) * k * 1.4; e.tilt += (g.tilt - e.tilt) * k * 1.4; e.far += (g.far * (this.zoom || 1) - e.far) * k; const room = this.side == null || !this.product?.quiet ? g.shift : this.aim ? (.31 - this.side) / 2 : this.whole ? .013 - this.side / 2 : g.shift; this.shift += (room - this.shift) * k; this.rise += (g.rise - this.rise) * k; // the middle of what the bar and the words leave free
     this.look.lerp(pivot, k);
     this.camera.position.set(this.look.x + Math.sin(e.turn) * Math.cos(e.tilt) * e.far, this.look.y + Math.sin(e.tilt) * e.far, this.look.z + Math.cos(e.turn) * Math.cos(e.tilt) * e.far);
     this.camera.lookAt(this.look);

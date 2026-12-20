@@ -334,6 +334,8 @@
  "center": "Centrar",
  "see_back": "Ver atrás",
  "see_front": "Ver el frente",
+ "spin_stop": "Detener el giro",
+ "spin_go": "Girar solo",
  "screen_test": "Probar la pantalla",
  "screen_test_note": "Pasa el dedo por toda la pantalla hasta que quede verde",
  "fingers_at_once": "Dedos a la vez",

@@ -334,6 +334,8 @@
  "center": "中央に戻す",
  "see_back": "背面を見る",
  "see_front": "前面を見る",
+ "spin_stop": "回転を止める",
+ "spin_go": "自動で回転",
  "screen_test": "画面をテスト",
  "screen_test_note": "すべて緑になるまで画面全体を指でなぞってください",
  "fingers_at_once": "同時に触れている指",

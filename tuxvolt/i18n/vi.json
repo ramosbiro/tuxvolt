@@ -334,6 +334,8 @@
  "center": "Về giữa",
  "see_back": "Xem mặt sau",
  "see_front": "Xem mặt trước",
+ "spin_stop": "Dừng xoay",
+ "spin_go": "Tự xoay",
  "screen_test": "Kiểm tra màn hình",
  "screen_test_note": "Vuốt ngón tay khắp màn hình cho đến khi tất cả chuyển xanh",
  "fingers_at_once": "Số ngón cùng lúc",

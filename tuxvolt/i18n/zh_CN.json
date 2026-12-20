@@ -334,6 +334,8 @@
  "center": "居中",
  "see_back": "查看背面",
  "see_front": "查看正面",
+ "spin_stop": "停止旋转",
+ "spin_go": "自动旋转",
  "screen_test": "测试屏幕",
  "screen_test_note": "用手指划过整个屏幕，直到全部变绿",
  "fingers_at_once": "同时触摸的手指",

@@ -334,6 +334,8 @@
  "center": "Wyśrodkuj",
  "see_back": "Zobacz tył",
  "see_front": "Zobacz przód",
+ "spin_stop": "Zatrzymaj obrót",
+ "spin_go": "Obracaj samoczynnie",
  "screen_test": "Przetestuj ekran",
  "screen_test_note": "Przesuń palcem po całym ekranie, aż cały będzie zielony",
  "fingers_at_once": "Palce jednocześnie",

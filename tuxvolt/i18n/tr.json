@@ -334,6 +334,8 @@
  "center": "Ortala",
  "see_back": "Arkasını gör",
  "see_front": "Önünü gör",
+ "spin_stop": "Dönüşü durdur",
+ "spin_go": "Kendiliğinden dönsün",
  "screen_test": "Ekranı test et",
  "screen_test_note": "Tamamı yeşil olana kadar parmağını tüm ekranda gezdir",
  "fingers_at_once": "Aynı anda parmak",

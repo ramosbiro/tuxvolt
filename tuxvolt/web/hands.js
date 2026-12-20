@@ -92,7 +92,7 @@ export function hands(does) {
   const seen = e => { const b = e.getBoundingClientRect(), s = getComputedStyle(e); return !e.disabled && b.width > 0 && b.height > 0 && s.visibility !== 'hidden' && s.pointerEvents !== 'none'; };
   const all = root => [...root.querySelectorAll(REACH)].filter(seen);
   const home = () => ['machine', 'part'].includes(does.view());
-  const zone = () => does.view() === 'machine' ? [...all($('#tags')), ...all($('#modes'))] : does.view() === 'part' ? [$('#back'), ...all(panel)].filter(seen) : all(panel);
+  const zone = () => does.view() === 'machine' ? [...all($('#tags')), ...all($('#modes')), ...all($('#pose'))] : does.view() === 'part' ? [$('#back'), ...all(panel)].filter(seen) : all(panel);
   const here = () => { const a = document.activeElement; return a && a !== body && a !== panel && a.matches(REACH) ? a : null; };
   let held = null;  // a point of a fan curve, picked up with A
 
