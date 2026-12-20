@@ -251,7 +251,7 @@ export class Scene {
       pinch = fingers.size > 1 ? { ...pair(), from: pair().d } : null; trail = fingers.size ? [] : trail; if (fingers.size) return;
       this.held = false; const end = trail.at(-1), took = end ? Math.max(16, end[0] - trail[0][0]) / 1000 : 1; // how fast it went in its last instant, in radians a second
       if (e.type === 'pointerup' && trail.length > 2 && e.timeStamp - end[0] < 60) { const sum = n => trail.slice(1).reduce((all, one) => all + one[n], 0) / took, speed = Math.max(1, Math.hypot(sum(1), sum(2)) / 9); this.hand.x = sum(1) / speed; this.hand.y = sum(2) / speed; }
-      if (e.type === 'pointerup' && !many && moved < 10 && !on && e.target === c) { if (e.timeStamp - (this.tapped || -999) < 320) { this.zoom = 1; this.settle(); this.tapped = 0; return; } this.tapped = e.timeStamp; this.touched?.(this.hit(e.clientX, e.clientY)); }
+      if (e.type === 'pointerup' && !many && moved < 10 && !on && e.target === c) { if (e.timeStamp - (this.tapped || -999) < 320) { this.zoom = 1; this.settle(); this.tapped = 0; return; } this.tapped = e.timeStamp; this.touched?.(this.press(e.clientX, e.clientY)); }
     };
     addEventListener('pointerup', lift); addEventListener('pointercancel', lift);
     addEventListener('click', e => { if (e.timeStamp < block && block < 1e8) { e.preventDefault(); e.stopPropagation(); } block = -1e9; }, true); // it was turning, not pressing
@@ -285,8 +285,31 @@ export class Scene {
     const r = this.canvas.getBoundingClientRect(), ray = new T.Raycaster();
     ray.setFromCamera(new T.Vector2((x - r.left) / r.width * 2 - 1, 1 - (y - r.top) / r.height * 2), this.camera);
     let best = null, near = 1e9;
-    for (const [name, part] of Object.entries(this.parts)) for (const t of part.touch) { const h = ray.intersectObject(t, true)[0]; if (h && h.distance < near) { near = h.distance; best = name; } }
+    for (const [name, part] of Object.entries(this.parts)) for (const t of part.touch) { const h = ray.intersectObject(t, true).find(one => one.object.isMesh); if (h && h.distance < near) { near = h.distance; best = name; } }
     return best;
+  }
+  /** What a finger means: a button or a stick of the controllers, then a part, then what surface of the machine is there. */
+  press(x, y) {
+    const r = this.canvas.getBoundingClientRect(), v = V(0, 0, 0), eye = this.camera.position, inside = !this.aim && this.places, flat = p => { v.copy(p).project(this.camera); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; };
+    this.body.updateMatrixWorld(true); let key = null, best = 1;
+    const ray = new T.Raycaster(); ray.setFromCamera(new T.Vector2((x - r.left) / r.width * 2 - 1, 1 - (y - r.top) / r.height * 2), this.camera);
+    const up = V(0, 1, 0).transformDirection(this.body.matrixWorld), front = up.dot(ray.ray.direction) < 0, spot = ray.ray.intersectPlane(new T.Plane().setFromNormalAndCoplanarPoint(up, this.body.getWorldPosition(V(0, 0, 0))), V(0, 0, 0)); if (spot) this.body.worldToLocal(spot);
+    if (inside) for (const [name, k] of Object.entries(this.keys)) {
+      const box = [1e9, 1e9, -1e9, -1e9], middle = V(0, 0, 0); let n = 0;
+      k.copy.traverse(o => { if (!o.isMesh) return; o.geometry.boundingBox || o.geometry.computeBoundingBox(); const { min, max } = o.geometry.boundingBox; for (let i = 0; i < 8; i++) { const at = o.localToWorld(V(i & 1 ? max.x : min.x, i & 2 ? max.y : min.y, i & 4 ? max.z : min.z)), [a, b] = flat(at); middle.add(at); n++; box[0] = Math.min(box[0], a); box[1] = Math.min(box[1], b); box[2] = Math.max(box[2], a); box[3] = Math.max(box[3], b); } });
+      if (!n) continue; middle.divideScalar(n);
+      const out = ['Y1', 'Y2', 'Y3', 'M3', 'WHEEL'].includes(name) ? V(0, -1, 0) : ['M1', 'M2'].includes(name) ? V(1, 0, 0) : /^[LR][BT]$/.test(name) ? null : V(0, 1, 0);
+      if (out && out.transformDirection(this.body.matrixWorld).dot(middle.clone().sub(eye)) > 0) continue; // it looks the other way
+      if (!out) { if (front && spot && this.places(spot, 'rim') !== 'rim') continue; // LB and the others go around the corner: only over the piece itself, and after what is in front of them
+        let close = 15; k.copy.traverse(o => { const p = o.isMesh && o.geometry.attributes.position; for (let i = 0; p && i < p.count; i += 2) { const [a, b] = flat(o.localToWorld(V(0, 0, 0).fromBufferAttribute(p, i))); close = Math.min(close, Math.hypot(a - x, b - y)); } });
+        if (close < 15 && .9 + close / 150 < best) { best = .9 + close / 150; key = name; } continue;
+      }
+      const room = /^[LR]3$/.test(name) ? 1.5 : 1, far = Math.max(Math.abs(x - (box[0] + box[2]) / 2) / ((box[2] - box[0]) / 2 * room + 9), Math.abs(y - (box[1] + box[3]) / 2) / ((box[3] - box[1]) / 2 * room + 9)); // a finger is wider than a button
+      if (far < best) { best = far; key = name; }
+    }
+    if (key) return { key };
+    for (const [a, b] of [[0, 0], [0, -14], [14, 0], [0, 14], [-14, 0]]) { const part = this.hit(x + a, y + b); if (part) return { part }; } if (!inside) return {};
+    return { place: spot && this.places(spot, front) };
   }
 
   // ---- the machine
@@ -298,7 +321,7 @@ export class Scene {
     const P = PRODUCTS[info.product], K = P || KINDS[kind] || KINDS.laptop, body = this.body = new T.Group(), _ = this.stance = null, board = this.board = new T.Group(), line = rim(.3, .8), hot = rim(.62, .8);
     if (P) kind = P.kind;
     this.kind = KINDS[kind] ? kind : 'laptop'; this.product = P || null; this.stand = !!K.stand; const box = kind === 'desktop' || kind === 'tower';
-    this.world.add(body); body.add(board); this.board = board; this.keys = {}; this.rings = []; this.sticks = {}; this.finger = this.wheel = this.glass = this.print = null;
+    this.world.add(body); body.add(board); this.board = board; this.keys = {}; this.rings = []; this.sticks = {}; this.finger = this.wheel = this.glass = this.print = this.places = null;
     const [W, D] = K.size;
     const layer = (object, y, gap) => { object.userData = { y, gap }; body.add(object); this.layers.push(object); return object; };
     // the board itself, with its traces
@@ -523,6 +546,10 @@ export class Scene {
     const strong = rim(.6, 1.15), fine = rim(.5, .8), glow = rim(.72, 1.7), dark = ink(), darker = ink(.6), round3 = ink(1, 1.1);
     for (const m of [strong, fine, glow]) m.side = T.DoubleSide;
     body.rotation.set(0, 0, 0); body.position.y = 0;
+    const EDGE = [[164, 22.4], [130, 32], [89, 46.6], [61, 59.6], [50, 68], [42, 78], [36, 90]]; // the top of the controllers, where LB and RB begin
+    this.places = (at, front) => { const x = at.x / S + 499.5, y = at.z / S + 224; 
+      if (front === 'rim') { const side = Math.min(x, 999 - x), n = EDGE.findIndex(p => p[0] <= side); return side < 40 || n === 0 && y < 32 || n > 0 && y < EDGE[n][1] + (EDGE[n - 1][1] - EDGE[n][1]) * (side - EDGE[n][0]) / (EDGE[n - 1][0] - EDGE[n][0]) + 10 ? 'rim' : null; }
+      return x < 20 || x > 980 || y < 8 || y > 440 ? null : x < 176 || x > 824 ? 'pad' : front ? 'screen' : 'back'; };
     const draw = (to, list, y, width = .008, closed = true, material = fine) => { const m = new T.Mesh(pen(P(list), width, closed), material); m.position.y = y; to.add(m); return m; };
     const circle = (x, y, r, n = 48) => Array.from({ length: n }, (_, i) => [x + r * Math.cos(i / n * 2 * Math.PI), y + r * Math.sin(i / n * 2 * Math.PI)]);
     const round = (x, y, w, h, r) => [[x + w - r, y + r, -90], [x + w - r, y + h - r, 0], [x + r, y + h - r, 90], [x + r, y + r, 180]].flatMap(([cx, cy, from]) => Array.from({ length: 6 }, (_, i) => { const a = (from + i * 18) * Math.PI / 180; return [cx + r * Math.cos(a), cy + r * Math.sin(a)]; }));

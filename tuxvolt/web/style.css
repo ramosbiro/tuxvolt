@@ -174,3 +174,5 @@ body:is([data-view=monitor],[data-view=settings],[data-view=computer],[data-view
 .wrap,#panel .ctl>.line{display:flex;align-items:center;gap:12px}
 #dock button{scroll-margin-bottom:76px;scroll-margin-top:14px}
 #paint .key{background:var(--light);color:var(--on);min-width:130px;min-height:56px}
+/* only the words take the finger: beside them it is the machine that it wants */
+.tag{pointer-events:none}body[data-view=machine]:not(.near) .tag>:not(u){pointer-events:auto;width:fit-content;max-width:100%}.tag.right>*{margin-left:auto}

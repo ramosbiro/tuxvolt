@@ -459,6 +459,12 @@ function calibrateBlocks() {
     hello.fingers && block(_('g_touch'), null, el('p', { textContent: _('touch_aim_note') }), aimed && el('p', { textContent: _('touch_aim_said', num(aimed[0]), num(aimed[1])) }), el('div', { className: 'line wrap' }, go('screen_test', () => { testing || (proof ||= fresh()); paintScreen(); }), go('touch_aim', aimScreen))),
     block(_('g_panel'), null, el('p', { textContent: _('colors_note') }), el('div', { className: 'line wrap' }, go('colors_test', showColors), hello.controls.some(c => c.kind === 'items' && c.value.some(i => i.group === 'g_colors')) && go('colors_set', () => window.tuxvolt.go('lights'))))].filter(Boolean);
 }
+/** A button opens what it does; a stick, and what cannot become another button, opens its test, already running. */
+function toPad(tab, name = null) { step = tab; chosen = name; together = null; catching = false; scene.hands = null; if (view === 'pad') { rerender(); panel.scrollTop = 0; } else go('pad'); }
+function toKey(name) {
+  if (!HAS.pad()) return; if (!/^[LR]3$/.test(name) && doer()?.value.buttons.includes(name)) return toPad('buttons', name);
+  toPad('test'); test(true); if (/^[LR]3$/.test(name)) panel.querySelectorAll('.stick')[+(name === 'R3')]?.scrollIntoView({ block: 'center' });
+}
 let aimed = null;
 /** Five crosses to be touched: how far from each the finger was felt. */
 function aimScreen() {
@@ -596,7 +602,7 @@ function go(where, id = null) {
   poses(where);
   if (where === 'battery' && scene.parts.battery && $('#dock [data-page=battery]')?.hidden) return go('part', 'battery');
   if (where === view && id === part) { if (where === 'machine') scene.focus(null); return; }
-  refresh?.leave?.(); refresh = null; view = where; part = id; body.dataset.view = where; panel.scrollTop = 0;
+  const left = refresh; refresh = null; view = where; part = id; left?.leave?.(); body.dataset.view = where; panel.scrollTop = 0;
   back.hidden = where !== 'part'; back.lastChild.textContent = _('overview');
   if (where === 'part') { scene.focus(id); refresh = partPage(id); } else if (where === 'machine') { scene.focus(null); } else { scene.focus(where === 'performance' && scene.product?.quiet ? 'cpu' : null, where); refresh = PAGES[where](); }
   refresh?.now?.(); light(); if (where !== 'machine') { panel.focus({ preventScroll: true }); send({ do: 'page', page: where, part: id }); }
@@ -692,7 +698,14 @@ function frame(time) {
 }
 addEventListener('resize', () => { resized = true; });
 addEventListener('keydown', e => { if (e.key === 'Escape' || e.altKey && e.key === 'ArrowLeft') go('machine'); if (e.ctrlKey && e.key >= '1' && e.key <= '7') { e.preventDefault(); go(Object.keys(PAGES)[e.key - 1]); } if (view === 'part' && /^Arrow(Left|Right)$/.test(e.key)) { const all = order(); go('part', all[(all.indexOf(part) + (e.key === 'ArrowRight' ? 1 : -1) + all.length) % all.length]); } });
-scene.touched = id => id ? go('part', id) : view !== 'machine' && go('machine');
+/** Every place of the drawing leads to its own page. */
+scene.touched = ({ part: id, key, place }) => {
+  if (testing) return; // the fingers are trying the controllers
+  if (key) return toKey(key);
+  if (id) return go('part', id);
+  if (place) return place === 'pad' ? view !== 'pad' && toPad('test') : go(place === 'screen' ? 'lights' : 'computer');
+  if (view !== 'machine') go('machine');
+};
 scene.turned = away => body.classList.toggle('behind', away);
 scene.approached = near => body.classList.toggle('near', near);
 scene.over = id => { $('#scene').classList.toggle('over', !!id); for (const [k, t] of tags) t.node.classList.toggle('lit', k === id); };
