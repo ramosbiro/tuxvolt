@@ -29,6 +29,7 @@ from .facts import facts  # noqa: E402
 from .hardware.nvidia import Nvidia  # noqa: E402
 from .i18n import _  # noqa: E402
 from .pad import Pad  # noqa: E402
+from .touch import Touch  # noqa: E402
 from .sampler import Sampler  # noqa: E402
 from .update import Updater  # noqa: E402
 
@@ -103,7 +104,8 @@ class App(Gtk.Application):
         self.window.connect("delete-event", lambda *_a: self.config.change(size=list(self.window.get_size())))
         self.window.connect("window-state-event", lambda _w, event: self.sampler.rest() if event.new_window_state & Gdk.WindowState.ICONIFIED else self.sampler.start())
         self.pad = Pad(lambda pads: self.tell(pads=pads))  # a controller, read from the kernel while the window is in use
-        self.window.connect("notify::is-active", lambda window, _p: self.pad.start() if window.is_active() else self.pad.rest())
+        self.touch = Touch()  # and the fingers, all of them, in the game mode
+        self.window.connect("notify::is-active", lambda window, _p: [one.start() if window.is_active() else one.rest() for one in (self.pad, self.touch)])
         self.window.show_all()
         self.sampler.start()
 
@@ -254,6 +256,7 @@ class App(Gtk.Application):
             self.updater.finish()
         if hasattr(self, "pad"):
             self.pad.rest()
+            self.touch.rest()
         Gtk.Application.do_shutdown(self)
         if self._again:
             os.execv(sys.executable, [sys.executable, *sys.orig_argv[1:]])

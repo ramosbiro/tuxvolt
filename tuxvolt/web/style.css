@@ -118,3 +118,7 @@ body:not([data-view=machine]) #who{opacity:0;pointer-events:none}
 .bare,.bare *{cursor:none!important}.pad tr:focus{outline-offset:-3px}.dot.held{fill:var(--light)}
 /* its front turned away: no lines to its parts */
 #lines{transition:opacity .4s}.behind #lines{opacity:0}
+/* so near that it fills the window: nothing written over it */
+.tag,#who{transition:opacity .4s}.near[data-view=machine] :is(.tag,#lines,#who){opacity:0;pointer-events:none}
+/* only hands.js moves a slider where there are fingers */
+:is(.fingers,.direct) #panel input[type=range]{pointer-events:none}

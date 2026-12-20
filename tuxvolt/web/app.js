@@ -469,6 +469,7 @@ addEventListener('resize', () => { resized = true; });
 addEventListener('keydown', e => { if (e.key === 'Escape' || e.altKey && e.key === 'ArrowLeft') go('machine'); if (e.ctrlKey && e.key >= '1' && e.key <= '7') { e.preventDefault(); go(Object.keys(PAGES)[e.key - 1]); } if (view === 'part' && /^Arrow(Left|Right)$/.test(e.key)) { const all = order(); go('part', all[(all.indexOf(part) + (e.key === 'ArrowRight' ? 1 : -1) + all.length) % all.length]); } });
 scene.touched = id => id ? go('part', id) : view !== 'machine' && go('machine');
 scene.turned = away => body.classList.toggle('behind', away);
+scene.approached = near => body.classList.toggle('near', near);
 scene.over = id => { $('#scene').classList.toggle('over', !!id); for (const [k, t] of tags) t.node.classList.toggle('lit', k === id); };
 
 const hand = hands({

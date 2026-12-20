@@ -12,6 +12,11 @@ export function hands(does) {
   // ---- dragging: the page follows the finger, and goes on a little after it ----
 
   let drag = null, glide = 0, swallow = 0;
+  // the engine moves a slider as soon as a finger lands on it, whatever the page says: where there are fingers it never hears of them
+  // (style.css) and the slider is looked for by its place
+  if (matchMedia('(any-pointer: coarse)').matches) body.classList.add('direct');
+  const direct = () => body.classList.contains('direct') || body.classList.contains('fingers');
+  const under = e => e.target.closest?.('input[type=range]') || direct() && [...panel.querySelectorAll('input[type=range]:not(:disabled)')].find(one => { const b = one.getBoundingClientRect(); return b.width && e.clientX >= b.left && e.clientX <= b.right && e.clientY >= b.top && e.clientY <= b.bottom; }) || null;
   const box = t => t.closest?.('#panel,#dock');
   const own = t => t.closest?.('.curve,input[type=search],input[type=color]');
   const slide = (range, x) => {
@@ -26,13 +31,21 @@ export function hands(does) {
     body.classList.remove('pad');
     cancelAnimationFrame(glide);
     if (e.button || !e.isPrimary || drag || own(e.target)) return;
-    const mouse = e.pointerType === 'mouse' && !body.classList.contains('fingers'), range = e.target.closest?.('input[type=range]'), where = box(e.target);
-    if (!where || mouse) return;
+    const mouse = e.pointerType === 'mouse' && !body.classList.contains('fingers'), where = box(e.target), range = where && under(e);
+    if (!where || mouse && !(range && direct())) return;
     if (range) e.preventDefault();
     drag = { id: e.pointerId, where, range, x: e.clientX, y: e.clientY, last: e.clientY, at: e.timeStamp, speed: 0, way: null };
   }, true);
   // a finger that only wanted to scroll never changes a slider on the way: the slider waits to know where the finger goes
   addEventListener('mousedown', e => { if (drag?.range) e.preventDefault(); }, true);
+  // a finger that presses slowly presses all the same
+  let tardy = 0, resting = null;
+  addEventListener('pointerdown', e => { resting = e.pointerType === 'touch' && e.isPrimary ? { x: e.clientX, y: e.clientY, at: e.timeStamp, on: e.target.closest?.(REACH) } : null; }, true);
+  addEventListener('pointerup', e => {
+    const on = resting?.on; if (!on || e.timeStamp - resting.at < 350 || Math.hypot(e.clientX - resting.x, e.clientY - resting.y) > SLACK || on.matches('input')) return;
+    tardy = setTimeout(() => on.isConnected && on.click(), 90);
+  }, true);
+  addEventListener('click', () => clearTimeout(tardy), true);
   addEventListener('pointermove', e => {
     if (!drag || e.pointerId !== drag.id) return;
     const dx = Math.abs(e.clientX - drag.x), dy = Math.abs(e.clientY - drag.y);
