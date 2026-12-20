@@ -284,8 +284,8 @@ export class Scene {
 
   build(kind, info) {
     if (this.body) this.world.remove(this.body);
-    this.links.forEach(l => this.world.remove(l.stream.points));
-    this.parts = {}; this.links = []; this.layers = []; this.fans = []; this.air = []; this.breath = []; this.work = []; this.easel = null;
+    [...this.links, ...this.work || [], ...this.flows || [], ...this.breath || []].forEach(l => this.world.remove(l.stream.points));
+    this.parts = {}; this.links = []; this.flows = []; this.layers = []; this.fans = []; this.air = []; this.breath = []; this.work = []; this.easel = null;
     const P = PRODUCTS[info.product], K = P || KINDS[kind] || KINDS.laptop, body = this.body = new T.Group(), _ = this.stance = null, board = this.board = new T.Group(), line = rim(.3, .8), hot = rim(.62, .8);
     if (P) kind = P.kind;
     this.kind = KINDS[kind] ? kind : 'laptop'; this.product = P || null; this.stand = !!K.stand; const box = kind === 'desktop' || kind === 'tower';
@@ -419,12 +419,43 @@ export class Scene {
     if (this.parts.battery) { const s = size('battery'); N.battery = [['battery', V(s.x * .3, .05, -s.z), 62, 1], ['n_cells', V(-s.x * .5, .05, 0), 54]]; }
     N.fans = [['fan', V(0, .06, 0), 92, 1], ...this.product?.quiet ? [['n_cold', V(0, -1.0, .15), -20], ['n_hot', V(-.12, -.06, -.62), -44]] : []];
     // the others give and take: towards the processor when they are read, from it when they are written
+    this._between(info, top, any, busy);
     for (const [name, p] of Object.entries(this.parts)) {
-      const towers = p.cells || p.blocks || p.charge; if (!towers) continue;
+      const towers = p.cells || p.blocks || p.charge; if (!towers || name === 'memory' && card) continue;
       const way = V(0, 0, 0).subVectors(cpu.group.position, p.group.position).setY(0).normalize();
       add(name, name === 'battery' ? 22 : 18, .9, () => { const a = busy(towers), near = top(towers, a); near.x += (Math.random() - .5) * towers.place[a].w * .8; near.z += (Math.random() - .5) * towers.place[a].d * .8; const far = near.clone().addScaledVector(way, .5 + Math.random() * .25).setY(.05);
         if (name === 'memory' && Math.random() < .4) { const to = top(towers, any(towers.count)); return { way: arc(near, to, .08), heat: .5 }; }
         const n = this.now, d = name.startsWith('disk.') && n?.disks.find(d => 'disk.' + d.name === name), out = name === 'battery' ? n?.battery?.state !== 'charging' : d ? Math.random() * (d.read + d.write + 2) < d.read + 1 : Math.random() < .5; return { way: out ? arc(near, far, .14) : arc(far, near, .14), heat: out ? .8 : .35 }; }, name === 'battery' ? 26 : 20);
+    }
+  }
+
+  /** What goes from the memory to each part and comes back, from the very blocks that are theirs and in the same color. */
+  _between(info, top, any, busy) {
+    const memory = this.parts.memory, gpu = info.graphics[0] && 'gpu.' + info.graphics[0]; if (!memory) return;
+    const cell = owner => { const all = (this.owned || []).flatMap((o, n) => o === owner ? [n] : []); return all.length ? { p: 'memory', v: top(memory.cells, all[any(all.length)]) } : null; };
+    const spot = name => { const p = this.parts[name], towers = p.towers || p.grid || p.blocks; return { p: name, v: towers ? top(towers, name === 'cpu' ? busy(towers) : any(towers.count)) : V(0, .05, 0) }; };
+    const give = (owner, name, out) => { const a = this.parts[name] && cell(owner); if (!a) return null; const b = spot(name), color = this.ram[owner].color; return { from: out ? a : b, to: out ? b : a, color, back: !out }; };
+    const pick = aim => {
+      const r = Math.random(), out = Math.random() < .68, drive = name => { const d = this.now?.disks.find(d => 'disk.' + d.name === name); return give(2, name, d ? Math.random() * (d.read + d.write + 2) > d.read + 1 : out); };
+      if (aim === 'cpu') return give(r < .8 ? 0 : 2, 'cpu', out);
+      if (aim === gpu) return give(1, gpu, out);
+      if (aim.startsWith('disk') || aim.startsWith('net')) return aim.startsWith('disk') ? drive(aim) : give(0, aim, out);
+      const first = info.disks[0] && 'disk.' + info.disks[0]; return r < .45 ? give(0, 'cpu', out) : r < .78 && gpu ? give(1, gpu, out) : r < .92 && first ? drive(first) : info.net ? give(0, 'net.' + info.net, out) : give(2, 'cpu', out);
+    };
+    for (let n = 0; n < 34; n++) { const s = new Stream(this.world, 26, 24); s.u.uOnce.value = 1; s.u.uOwn.value = 1; s.points.visible = false; this.flows.push({ stream: s, pick, turn: (n + 1) / 34, at: -Math.random() * 1.6, way: null }); }
+    const middle = (owner, column = 3) => () => { const all = (this.owned || []).flatMap((o, n) => o === owner ? [n] : []); return all.length ? top(memory.cells, all.reduce((a, b) => Math.abs(b % 8 - column) < Math.abs(a % 8 - column) ? b : a)) : null; }, N = this.notes;
+    N.cpu.push(['#0', middle(0, 2), -52, 0, 'memory']); if (N[gpu]) N[gpu].push(['#1', middle(1, 7), -46, 0, 'memory']);
+    N.memory = [N.memory[0], ['#0', middle(0, 1), -120], ['#1', middle(1, 7), -46], ['#2', middle(2, 4), -84], ['processor', V(0, .2, 0), 46, 0, 'cpu'], ...gpu ? [['graphics', V(.05, .1, 0), 40, 0, gpu]] : []];
+    for (const name of Object.keys(N).filter(n => n.startsWith('disk.'))) N[name].push(['#2', middle(2), 40, 0, 'memory']);
+  }
+  _flow(dt, soft) {
+    const aim = this.aim; if (aim !== this.poured) { this.poured = aim; this._owners(); this.flows.forEach(f => { f.way = null; f.at = -Math.random() * 1.6; }); }
+    const gives = aim && (aim === 'memory' || aim === 'cpu' || ['gpu', 'disk', 'net'].includes(aim.split('.')[0]));
+    for (const f of this.flows) {
+      const s = f.stream, p = this.parts[aim], load = Math.max(p?.shown || 0, p?.busy || 0), on = gives && this.motion && f.turn <= .7 + .3 * load; s.load += ((on ? 1 : 0) - s.load) * soft(3); s.points.visible = !!gives && s.load > .02; if (!s.points.visible) continue;
+      f.at += dt * (.45 + .55 * load); if (f.at > 1 || !f.way) { if (f.way) f.at = -.3 - Math.random() * .5; f.way = f.pick(aim); } if (!f.way || !this.parts[f.way.from.p] || !this.parts[f.way.to.p]) { s.points.visible = false; f.way = null; continue; }
+      const a = this.parts[f.way.from.p].group.localToWorld(s.u.uA.value.copy(f.way.from.v)), b = this.parts[f.way.to.p].group.localToWorld(s.u.uB.value.copy(f.way.to.v));
+      s.u.uC.value.copy(a).add(b).multiplyScalar(.5).add(V(0, .1 + a.distanceTo(b) * .42, 0).applyQuaternion(this.body.quaternion)); s.u.uFlow.value = f.at; const c = f.way.color; s.u.uTint.value.set(c[0] + .12, c[1] + .12, c[2] + .12); s.u.uPower.value = (f.way.back ? 1.5 : 3) * s.load;
     }
   }
 
@@ -742,7 +773,7 @@ export class Scene {
     const P = this.parts, cpu = heatOf(now.cpu.temperature);
     if (P.cpu) { P.cpu.goal = now.cpu.temperature == null ? .3 + now.cpu.load / 180 : cpu; P.cpu.load = now.cpu.load / 100; P.cpu.towers.set(now.cpu.threads.map(v => v / 100)); }
     for (const one of now.graphics) { const p = P['gpu.' + one.card]; if (p) { p.goal = one.state !== 'awake' ? .12 : one.temperature == null ? .3 + (one.load || 0) / 180 : heatOf(one.temperature); p.load = (one.load || 0) / 100; } }
-    if (P.memory) { P.memory.goal = .3 + now.memory.load / 300; P.memory.load = now.memory.load / 100; this.ram = share(now); let at = 0; const ends = this.ram.map(r => at += r.part * 32), which = Array.from({ length: 32 }, (_, n) => Math.max(0, ends.findIndex(e => n + .5 < e))); P.memory.cells.set(which.map(n => this.ram[n].lit)); P.memory.cells.dye(which.map(n => this.ram[n].color)); }
+    if (P.memory) { P.memory.goal = .3 + now.memory.load / 300; P.memory.load = now.memory.load / 100; this.ram = share(now); let at = 0; const ends = this.ram.map(r => at += r.part * 32), which = Array.from({ length: 32 }, (_, n) => Math.max(0, ends.findIndex(e => n + .5 < e))); P.memory.cells.set(which.map(n => this.ram[n].lit)); P.memory.cells.dye(which.map(n => this.ram[n].color)); this.owned = which; this._owners(); }
     for (const one of now.disks) { const p = P['disk.' + one.name]; if (p) { p.goal = one.temperature == null ? .35 : heatOf(one.temperature); p.load = one.load / 100; p.busy = Math.min(1, Math.log10(1 + (one.read + one.write) / 1e5) / 4); const full = one.room ? one.used / one.room : .2; p.blocks.set(Array.from({ length: 10 }, (_, n) => .12 + .88 * Math.min(1, Math.max(0, full * 10 - n)))); } }
     if (P.battery && now.battery) { P.battery.goal = .5; P.battery.load = Math.min(1, (now.battery.watts || 0) / 60); P.battery.charge.set(Array.from({ length: 6 }, (_, n) => Math.min(1, Math.max(0, now.battery.level / 100 * 6 - n)))); }
     for (const one of now.network) { const p = P['net.' + one.name]; if (p) { p.goal = .4; p.load = Math.min(1, Math.log10(1 + (one.received + one.sent) / 1e4) / 4); } }
@@ -755,7 +786,7 @@ export class Scene {
     const p = name && this.parts[name], wide = this.gl.domElement.clientWidth / Math.max(1, this.gl.domElement.clientHeight), narrow = wide < 1 ? 1.5 : wide < 1.3 ? 1.18 : 1, stand = this.stand;
     this.aim = p ? name : null; this.star = !p && this.product?.back && ['lights', 'pad'].includes(view) ? view : null; this.behind = this.flipped = false; this.settle(); this.calm = 0; this.whole = !p && !view; this.zoom = 1;
     if (p) { this.openGoal = 1; this.goal = { turn: stand ? -.3 : -.7, tilt: stand ? .12 : .5, far: (name === 'battery' || name === 'fans' ? 3.8 : 2.7) * narrow, shift: wide < 1 ? 0 : .2, rise: wide < 1 ? .2 : 0 }; if (name === 'fans' && this.product?.quiet) { this.openGoal = .4; Object.assign(this.goal, { turn: 2.78, tilt: .34, far: 3.9 * narrow }); }
-      else if (this.product?.quiet) { this.openGoal = .4; Object.assign(this.goal, { cpu: { turn: -.6, tilt: .62, far: 1.9 }, battery: { turn: -.3, tilt: .75, far: 3.5 }, memory: { turn: -.45, tilt: .7, far: 1.7 } }[name] || (name.startsWith('disk.mmc') ? { turn: -.45, tilt: .8, far: 1.05 } : null) || (name.startsWith('gpu') ? { turn: -.5, tilt: .4, far: 1.9 } : { turn: -.45, tilt: .7, far: 1.7 })); this.goal.far *= narrow; }
+      else if (this.product?.quiet) { this.openGoal = .4; Object.assign(this.goal, { cpu: { turn: -.6, tilt: .68, far: 2.15 }, battery: { turn: -.3, tilt: .75, far: 3.5 }, memory: { turn: -.35, tilt: .78, far: 2.3 } }[name] || (name.startsWith('disk.mmc') ? { turn: -.45, tilt: .8, far: 1.05 } : null) || (name.startsWith('gpu') ? { turn: -.5, tilt: .55, far: 2.15 } : { turn: -.45, tilt: .7, far: 1.7 })); this.goal.far *= narrow; }
       if (wide >= 1) this.goal.shift = .13; if (view) { this.goal.far *= 1.3; } }
     else if (this.star) { this.openGoal = 0; this.goal = { turn: 0, tilt: view === 'pad' ? 1.0 : 1.14, far: 9.2, shift: .115, rise: .02 }; }
     else if (view) { this.openGoal = view === 'computer' ? 1 : this.product ? .12 : .35; this.goal = { turn: view === 'processes' ? .6 : .5, tilt: stand ? .18 : view === 'sensors' ? 1.2 : .7, far: (view === 'computer' ? 10 : 9) * narrow, shift: wide < 1 ? 0 : .24, rise: wide < 1 ? .26 : 0 }; }
@@ -786,9 +817,14 @@ export class Scene {
     if (this.lean.some(v => Math.abs(v) > .002)) { const q = new T.Quaternion().setFromEuler(new T.Euler(-this.lean[0], this.lean[2], -this.lean[1], 'YXZ')); this.body.quaternion.multiply(q); this.body.updateMatrixWorld(true); }
   }
   /** Where the words about the part in sight go: [words, x, y, height, main]. */
+  /** Which blocks of the memory belong to the part in sight: they stay lit, and the others go dark. 0 the programs, 1 the graphics, 2 what was read from the disk. */
+  _owners() {
+    const a = this.aim, mine = a === 'cpu' ? [0, 2] : a?.startsWith('gpu') ? [1] : a?.startsWith('disk') ? [2] : a?.startsWith('net') ? [0] : null;
+    if (this.ram && this.parts.memory) this.parts.memory.cells.set(this.owned.map(n => this.ram[n].lit * (!mine || mine.includes(n) ? 1 : .12)));
+  }
   labels() {
     const p = this.parts[this.aim], list = this.notes?.[this.aim]; if (!p || !list) return [];
-    const w = this.canvas.clientWidth, h = this.canvas.clientHeight; return list.map(([words, at, up, main]) => { const v = p.group.localToWorld(at.clone()).project(this.camera); return [words, (v.x + 1) / 2 * w, (1 - v.y) / 2 * h, up, main]; });
+    const w = this.canvas.clientWidth, h = this.canvas.clientHeight; return list.map(([words, at, up, main, of]) => { const spot = typeof at === 'function' ? at() : at; if (!spot) return [words, -99, -99, up, main]; const v = (this.parts[of] || p).group.localToWorld(spot.clone()).project(this.camera); return [words, (v.x + 1) / 2 * w, (1 - v.y) / 2 * h, up, main]; });
   }
   where(name) { const p = this.parts[name]; if (!p) return null; const v = p.anchor.getWorldPosition(V(0, 0, 0)).project(this.camera), w = this.canvas.clientWidth, h = this.canvas.clientHeight; return [(v.x + 1) / 2 * w, (1 - v.y) / 2 * h]; }
 
@@ -798,7 +834,7 @@ export class Scene {
     this.sized = [w, h, ratio].join();
     this.gl.setPixelRatio(ratio); this.gl.setSize(w, h, false); this.composer.setPixelRatio(ratio); this.composer.setSize(w, h);
     this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
-    this.dust.material.uniforms.uScale.value = h * ratio / 800; this.links.forEach(l => { l.stream.u.uScale.value = h * ratio / 800; }); [...this.breath || [], ...this.work || []].forEach(one => { one.stream.u.uScale.value = h * ratio / 800; });
+    this.dust.material.uniforms.uScale.value = h * ratio / 800; this.links.forEach(l => { l.stream.u.uScale.value = h * ratio / 800; }); [...this.breath || [], ...this.work || [], ...this.flows || []].forEach(one => { one.stream.u.uScale.value = h * ratio / 800; });
   }
 
   /** For a modest card: fewer points, then no glow and no smoothing. */
@@ -846,7 +882,7 @@ export class Scene {
       if (this.motion) s.move(dt);
       if (this.star) s.u.uPower.value = 0; else if (this.aim && l.a !== this.aim && l.b !== this.aim) s.u.uPower.value *= this.lit.rest * .6;
     }
-    for (const name in this.lit) this.lit[name] += ((this.star ? (name === 'rest' ? (this.star === 'pad' ? .62 : .4) : .05) : !this.aim ? 1 : name === this.aim ? (name === 'cpu' ? 1.9 : 1.3) : name === 'rest' ? .2 : .16) - this.lit[name]) * soft(3);
+    for (const name in this.lit) this.lit[name] += ((this.star ? (name === 'rest' ? (this.star === 'pad' ? .62 : .4) : .05) : !this.aim ? 1 : name === this.aim ? (name === 'cpu' ? 1.9 : 1.3) : name === 'rest' ? .2 : name === 'memory' && /^(cpu|gpu|disk)/.test(this.aim) ? .95 : this.aim === 'memory' && /^(cpu|gpu)/.test(name) ? .7 : .16) - this.lit[name]) * soft(3);
     for (const [name, p] of Object.entries(this.parts)) {
       const on = name === this.aim; if (!p.frames) continue;
       p.up = (p.up || 0) + ((on ? 1 : 0) - (p.up || 0)) * soft(2.4); p.group.position.y = p.base + p.up * .13;
@@ -863,7 +899,7 @@ export class Scene {
       [s.u.uA, s.u.uC, s.u.uB].forEach((u, n) => body.localToWorld(u.value.copy(way[n]))); s.u.uPower.value = (hot ? 1.0 : 1.6) * s.load;
       if (this.motion) s.u.uFlow.value = (s.u.uFlow.value + (hot ? 1 : -1) * dt * Math.min(.75, .12 + this.fans[0].speed / 18000) + 1) % 1;
     }
-    this._held(t, dt, soft);
+    this._held(t, dt, soft); this._flow(dt, soft);
     let n = 0;
     for (const [name, p] of Object.entries(this.parts)) if (n < 6 && name !== 'fans') { p.anchor.getWorldPosition(a); this.warm[n++].set(a.x, a.z, .10 + p.heat * .42 * (name === 'cpu' || name.startsWith('gpu') ? 1 : .4), name === 'battery' ? 1.6 : .9); }
     // the camera flies, and a hand can turn the machine while it does

@@ -22,7 +22,7 @@ for version in ("4.1", "4.0"):
 from gi.repository import WebKit2  # noqa: E402
 
 from . import APP_ID, __version__, controls as system_controls, display, fwupd, health, i18n, items, peripherals, profile, rules  # noqa: E402
-from .hardware import firmware  # noqa: E402
+from .hardware import borrowers, firmware  # noqa: E402
 from .history import History  # noqa: E402
 from .config import Config  # noqa: E402
 from .facts import facts  # noqa: E402
@@ -58,7 +58,7 @@ class App(Gtk.Application):
         self.sampler = Sampler(self._root, self.config["every"], self._nvidia)
         self.sampler.heard.append(self._heard)
         self.controls = self._find(self.sampler.files, lambda: GLib.idle_add(self._changed), chosen=self.config["asus_lights"])
-        self.items, self._page, self._reader = items.find(self.sampler.files) if self._root == "/" else [], "machine", None
+        self.items, self._page, self._part, self._reader = items.find(self.sampler.files) if self._root == "/" else [], "machine", "", None
         self.controls = [*self.controls, *self.items]
         GLib.timeout_add_seconds(3, self._look_again)
         self.updater = Updater(self.config, lambda: False, self._update_ready, self._restart)
@@ -248,7 +248,13 @@ class App(Gtk.Application):
         """They may be changed elsewhere meanwhile: in the menu of Steam, in the settings of the desktop."""
         if self._ready and (everything or self._page in ("lights", "performance", "pad", "part") and self.window.is_active()):
             threading.Thread(target=self._look, args=(everything,), daemon=True).start()
+        if self._ready and self._page == "part" and self._part in ("cpu", "gpu", "memory") and self.window.is_active():
+            threading.Thread(target=self._borrowers, daemon=True).start()
         return True
+
+    def _borrowers(self):
+        found = {"cpu": borrowers.programs(), "gpu": borrowers.graphics()}
+        GLib.idle_add(lambda: self.tell(borrowers=found) and False)
 
     def _look(self, everything):
         for one in self.items:
@@ -295,7 +301,9 @@ class App(Gtk.Application):
         Gtk.Application.do_shutdown(self)
 
     def _do_page(self, what):
-        self._page = what.get("page")
+        self._page, self._part = what.get("page"), str(what.get("part") or "").split(".")[0]
+        if self._page == "part" and self._part in ("cpu", "gpu", "memory"):
+            threading.Thread(target=self._borrowers, daemon=True).start()
         if what.get("page") in ("part", "computer"):  # how full the disks are may have changed
             threading.Thread(target=self._read_profile, daemon=True).start()
         if what.get("page") == "settings":

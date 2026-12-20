@@ -90,7 +90,7 @@ const notes = $('#notes');
 function point() {
   const list = view === 'part' ? scene.labels() : []; while (notes.childElementCount > list.length) notes.lastChild.remove(); while (notes.childElementCount < list.length) notes.append(el('div', {}, el('span')));
   const edge = list.length && panel.getBoundingClientRect().left, side = list.length && $('#dock').offsetWidth;
-  list.forEach(([words, x, y, up, main], n) => { const node = notes.children[n], text = words === '@ssd' ? driveName(now.disks.find(d => 'disk.' + d.name === part) || {}) : _(words); if (node.firstChild.textContent !== text) node.firstChild.textContent = text;
+  list.forEach(([words, x, y, up, main], n) => { const node = notes.children[n], text = words === '@ssd' ? driveName(now.disks.find(d => 'disk.' + d.name === part) || {}) : words[0] === '#' ? (r => r ? `${part === 'memory' ? _(r.words) : _('ram')}  ${size(r.size)}` : '')(scene.ram?.[words[1]]) : _(words); if (node.firstChild.textContent !== text) node.firstChild.textContent = text;
     node.className = (main ? 'main' : '') + (up < 0 ? ' under' : ''); node.style.setProperty('--h', Math.abs(up) + 'px'); node.style.transform = `translate(${x}px,${y}px)`; node.style.opacity = x > side + 30 && x < edge - 10 && y > 70 && y < innerHeight - 20 ? 1 : 0; });
 }
 /** A line from each label to the place of its part in the machine, at every frame. */
@@ -160,8 +160,11 @@ function partPage(id) {
   };
   const days = Object.entries(hello.battery_days || {}), past = kind === 'battery' && days.length > 1 && block(_('battery_history'), null, el('p', { textContent: _('battery_history_text', days[0][0].split('-').reverse().join('/'), num(days[0][1][0], 1), num(days[days.length - 1][1][0], 1), days.length) }));
   panel.append(...[...made(kind), ...itemBlocks(kind), past].filter(Boolean));
+  const lists = { cpu: ['cpu'], gpu: ['gpu'], memory: ['cpu', 'gpu'] }[kind]?.map(of => { const list = el('ul', { className: 'users' }); list.of = of; return [list, el('div', { className: 'owners' }, el('h4', { textContent: `${_('ram')}: ${_(of === 'cpu' ? 'ram_programs' : 'ram_graphics')}` }), list)]; }) || [];
+  if (lists.length) dl.after(...lists.map(l => l[1]));
+  const owners = () => lists.forEach(([list, box]) => { const all = (borrowers?.[list.of] || []), top = all[0]?.[1] || 1; box.hidden = !all.length; list.replaceChildren(...all.map(([name, amount]) => { const li = el('li', {}, el('span', { textContent: name }), el('b', { textContent: size(amount) })); li.style.setProperty('--v', amount / top); li.className = list.of; return li; })); }); owners();
   const tellMore = () => { if (pieces) divide(); if (about) { const said = new Set([...dl.querySelectorAll('dt')].map(t => t.textContent)); about.fill(plate.filter(r => !said.has(r[0]) && r[1] !== what.textContent)); } };
-  return { frame: () => line.hidden || chart(line, series, top, unit), now() {
+  return { owners, frame: () => line.hidden || chart(line, series, top, unit), now() {
     const says = tell(id); if (!says) return go('machine');
     line.hidden = !!says.words;
     says.words ? (gliding.delete(n), n.textContent = says.words, n.style.fontWeight = 350, n.style.fontSize = '54px') : glide(n, says.n, says.unit, says.share ?? says.n / 100, says.d);
@@ -335,7 +338,7 @@ function itemRow(c, i) {
   const show = () => { const v = +range.value; out.textContent = i.full && v >= i.high ? _(i.full) : i.nothing && v === 0 ? _(i.nothing) : i.unit === 'h' ? clockOf(v) : i.unit === '%' ? `${num(v * 100)}%` : i.unit === '%%' ? `${num(v)}%` : `${num(v)} ${i.unit}`; range.style.setProperty('--v', (v - i.low) / (i.high - i.low)); };
   show(); return el('div', { className: 'rule' }, el('header', { className: 'row' }, el('b', { textContent: title }), i.plain != null && Math.abs(i.value - i.plain) > .01 && el('button', { className: 'key small', textContent: _('restore'), onclick: () => { range.value = i.plain; show(); set(i.plain); } }), out), range, note);
 }
-let calibrating = null;
+let calibrating = null, borrowers = null;
 function itemBlocks(page) {
   const groups = new Map(); for (const c of hello.controls) if (c.kind === 'items') for (const i of c.value) if (i.on.includes(page)) { if (!groups.has(i.group)) groups.set(i.group, []); groups.get(i.group).push(itemRow(c, i)); }
   const first = ['g_panel', 'g_colors', 'g_night', 'g_lamps', 'g_picture', 'g_touch'], place = g => (first.indexOf(g) + 99) % 99;
@@ -491,7 +494,7 @@ function go(where, id = null) {
   refresh?.leave?.(); refresh = null; view = where; part = id; body.dataset.view = where; panel.scrollTop = 0;
   back.hidden = where !== 'part'; back.lastChild.textContent = _('overview');
   if (where === 'part') { scene.focus(id); refresh = partPage(id); } else if (where === 'machine') { scene.focus(null); } else { scene.focus(where === 'performance' && scene.product?.quiet ? 'cpu' : null, where); refresh = PAGES[where](); }
-  refresh?.now?.(); light(); if (where !== 'machine') { panel.focus({ preventScroll: true }); send({ do: 'page', page: where }); }
+  refresh?.now?.(); light(); if (where !== 'machine') { panel.focus({ preventScroll: true }); send({ do: 'page', page: where, part: id }); }
 }
 // back to the whole machine: the button, Esc, the back button of a mouse, Alt+Left, and a pinch that closes past the end
 /** Wherever a finger left it, one touch puts it straight again; the other shows its back. */
@@ -547,6 +550,7 @@ function receive(message) {
   }
   if (message.control) { const c = hello.controls.find(c => c.id === message.control.id); if (c) { const changed = JSON.stringify(c.value) !== JSON.stringify(message.control.value); Object.assign(c, { value: message.control.value, said: ['asus', 'hhd', 'powerstation'].includes(c.kind) && message.control.worked ? _('asus_done') : message.control.worked === false ? _('did_not_take') : message.control.note ? _('holding_back', message.control.note) : '' }); if (message.control.worked === false) toast(_('did_not_take')); modes(); paint(); if (['performance', 'fans', 'battery', 'lights', 'pad', 'part'].includes(view) && (changed || c.said || ['asus', 'hhd', 'powerstation'].includes(c.kind)) && c.kind !== 'range') rerender(); } }
   if (message.raw) felt(message.raw);
+  if (message.borrowers) { borrowers = message.borrowers; refresh?.owners?.(); }
   if (message.pads) { hand.pads(message.pads); if (testing && !hello.controls.some(c => c.id === 'controller') && message.pads[0]) felt({ on: STANDARD.filter((n, i) => n && message.pads[0].buttons[i] > .5), axes: message.pads[0].axes, lt: message.pads[0].buttons[6] || 0, rt: message.pads[0].buttons[7] || 0 }); }
   if (message.config) config = message.config;
   if ('firmware' in message && hello) { hello.firmware = message.firmware; if (view === 'computer') rerender(); }
