@@ -864,8 +864,11 @@ export class Scene {
     const was = this.facing, on = test ? test.on : [], pull = test && (test.lt > .12 || test.rt > .12), to = ['Y1', 'Y2', 'Y3', 'M3', 'WHEEL'].some(n => on.includes(n)) || rolling ? 'back' : ['M1', 'M2'].some(n => on.includes(n)) ? 'side' : pull ? 'top' : '';
     if (to) { this.facing = to; this.until = t + 1.8; } else if (on.some(n => this.facing !== 'top' || !['LB', 'RB'].includes(n)) || t > (this.until || 0)) this.facing = '';
     if (was !== this.facing) { this.settle(); if (this.star) this.goal.far = this.facing === 'side' ? 6.4 : 8; }
-    const held = test && test.held; this.lean = (this.lean || [0, 0, 0]).map((v, n) => v + ((held && this.follow ? held[n] * Math.PI / 180 : 0) - v) * soft(12));
-    if (this.lean.some(v => Math.abs(v) > .002)) { const q = new T.Quaternion().setFromEuler(new T.Euler(-this.lean[0], this.lean[2], -this.lean[1], 'YXZ')); this.body.quaternion.multiply(q); this.body.updateMatrixWorld(true); }
+    // The pad's axes are x right, y into the screen, z up; the drawing's are x right, y out of the screen, z down: the same turn, seen through a half turn about x.
+    const m = this.follow && test && test.turned, aim = this.lean ||= new T.Quaternion();
+    if (m) { const s = [1, -1, -1], k = (i, j) => s[i] * s[j] * m[i * 3 + j]; aim.slerp(new T.Quaternion().setFromRotationMatrix(new T.Matrix4().set(k(0, 0), k(0, 1), k(0, 2), 0, k(1, 0), k(1, 1), k(1, 2), 0, k(2, 0), k(2, 1), k(2, 2), 0, 0, 0, 0, 1)), soft(14)); }
+    else aim.slerp(new T.Quaternion(), soft(8));
+    if (Math.abs(aim.w) < .99999) { this.body.quaternion.multiply(aim); this.body.updateMatrixWorld(true); }
   }
   /** Where the words about the part in sight go: [words, x, y, height, main]. */
   /** Which blocks of the memory belong to the part in sight: they stay lit, and the others go dark. 0 the programs, 1 the graphics, 2 what was read from the disk. */

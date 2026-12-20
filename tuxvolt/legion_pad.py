@@ -49,6 +49,11 @@ class Level:
     def __init__(self):
         self.zero()
 
+    @property
+    def turned(self):
+        """The whole turn since the last zero, as a matrix: the body's axes seen from the pose it was zeroed in."""
+        return self._turned
+
     def zero(self):
         self._turned, self._up, self._drift, self._still, self._since = [[1, 0, 0], [0, 1, 0], [0, 0, 1]], None, [0.0] * 3, [], None
 
@@ -106,7 +111,7 @@ def main():
         if data[18:22] != (last or b"")[4:8] or data[14:30] != last and now - told > .015 or now - told > .04:
             last, told = data[14:30], now
             try:
-                print(json.dumps({**buttons(data), "held": held, "way": [sticks(one) for one in way]}, separators=(",", ":")), flush=True)
+                print(json.dumps({**buttons(data), "held": held, "turned": held and [round(v, 4) for row in level.turned for v in row], "way": [sticks(one) for one in way]}, separators=(",", ":")), flush=True)
                 way = []
             except BrokenPipeError:
                 return 0
