@@ -28,6 +28,7 @@ from .config import Config  # noqa: E402
 from .facts import facts  # noqa: E402
 from .hardware.nvidia import Nvidia  # noqa: E402
 from .i18n import _  # noqa: E402
+from .pad import Pad  # noqa: E402
 from .sampler import Sampler  # noqa: E402
 from .update import Updater  # noqa: E402
 
@@ -101,6 +102,8 @@ class App(Gtk.Application):
         self.window.add(view)
         self.window.connect("delete-event", lambda *_a: self.config.change(size=list(self.window.get_size())))
         self.window.connect("window-state-event", lambda _w, event: self.sampler.rest() if event.new_window_state & Gdk.WindowState.ICONIFIED else self.sampler.start())
+        self.pad = Pad(lambda pads: self.tell(pads=pads))  # a controller, read from the kernel while the window is in use
+        self.window.connect("notify::is-active", lambda window, _p: self.pad.start() if window.is_active() else self.pad.rest())
         self.window.show_all()
         self.sampler.start()
 
@@ -160,7 +163,7 @@ class App(Gtk.Application):
     def _do_hello(self, _what):
         self._ready = True
         cpu, machine = self.sampler.cpu, self.sampler.machine
-        self.tell(hello={"version": __version__, "language": i18n.language(), "texts": i18n.texts(), "config": self._page_config(), "controls": [self._control(one) for one in self.controls], "system": machine.system(), "facts": facts(self.sampler, self.window.get_display()),
+        self.tell(hello={"version": __version__, "fingers": machine.kind == "handheld" or bool(os.environ.get("GAMESCOPE_WAYLAND_DISPLAY")), "language": i18n.language(), "texts": i18n.texts(), "config": self._page_config(), "controls": [self._control(one) for one in self.controls], "system": machine.system(), "facts": facts(self.sampler, self.window.get_display()),
                          "machine": {"name": machine.name, "maker": machine.maker, "kind": machine.kind, "virtual": machine.virtual, "product": machine.product}, "cpu": {"name": cpu.name, "full": cpu.full_name, "cores": cpu.cores, "threads": cpu.threads, "efficient": sorted(cpu.efficient), "top": cpu.top_clock},
                          "bios": _safe(lambda: firmware.attributes(self.sampler.files), []), "firmware": self._firmware, "battery_days": self.history.days, "peripherals": _safe(peripherals.read, []), "disk_health": _safe(health.disks, {}), "panel": _safe(lambda: display.Panel().rates, [])})
         if self.sampler.now:
@@ -249,6 +252,8 @@ class App(Gtk.Application):
         if hasattr(self, "sampler"):
             self.sampler.rest()
             self.updater.finish()
+        if hasattr(self, "pad"):
+            self.pad.rest()
         Gtk.Application.do_shutdown(self)
         if self._again:
             os.execv(sys.executable, [sys.executable, *sys.orig_argv[1:]])

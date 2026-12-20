@@ -29,7 +29,7 @@ body:not([data-view=machine]) #who{opacity:0}#who{transition:opacity .4s}
 body:not([data-view=machine]) .tag,body:not([data-view=machine]) #lines{opacity:0;pointer-events:none;transition-duration:.25s}
 
 /* the pages: letters straight on the scene */
-#panel{position:fixed;right:0;top:0;bottom:88px;width:min(54vw,780px);padding:clamp(18px,3.4vh,36px) clamp(18px,3vw,44px) 20px 0;overflow:hidden auto;outline:0;opacity:0;pointer-events:none;transform:translateX(46px);transition:opacity .35s,transform .7s cubic-bezier(.16,1,.3,1);scrollbar-width:none;-webkit-mask-image:linear-gradient(#000 calc(100% - 30px),transparent);mask-image:linear-gradient(#000 calc(100% - 30px),transparent);user-select:text;-webkit-user-select:text}
+#panel{position:fixed;right:0;top:0;bottom:0;width:calc(min(54vw,780px) + 16px);padding:clamp(18px,3.4vh,36px) clamp(18px,3vw,44px) 48px 16px;overflow:hidden auto;outline:0;opacity:0;pointer-events:none;transform:translateX(46px);transition:opacity .35s,transform .7s cubic-bezier(.16,1,.3,1);scrollbar-width:none;-webkit-mask-image:linear-gradient(#000 calc(100% - 30px),transparent);mask-image:linear-gradient(#000 calc(100% - 30px),transparent);user-select:text;-webkit-user-select:text}
 #panel::-webkit-scrollbar{display:none}
 body:not([data-view=machine]) #panel{opacity:1;transform:none;pointer-events:auto}
 #panel h2{font-size:clamp(24px,2.5vw,36px);font-weight:620;font-stretch:110%;line-height:1.08;letter-spacing:-.01em;display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
@@ -87,7 +87,7 @@ body:not([data-view=machine]) #modes{opacity:0;pointer-events:none;transform:tra
  #panel{width:100%;top:38vh;padding:14px 20px 20px}#scrim{background:linear-gradient(transparent 22%,rgb(5 4 12/.9) 46%)}#who{max-width:none;right:18px}
  .tag{width:29vw;position:fixed}.tag.right{text-align:left}.tag.right b{margin-left:0}.tag.right u{transform-origin:left;background:linear-gradient(90deg,var(--cold),var(--warm) 55%,var(--light))}#lines{display:none}.tag .n{font-size:30px}
  #dock button{padding:0 13px}#modes button{padding:10px 14px 12px;font-size:15px}.big .n{font-size:76px}}
-@media (max-height:620px){#modes{bottom:80px}#panel{bottom:80px}}
+@media (max-height:620px){#modes{bottom:80px}}
 .still *{transition-duration:.01s!important;animation:none!important}
 .curve{width:100%;max-width:560px;display:block;margin:10px 0;touch-action:none}.curve text{fill:var(--faint);font-size:10px}.curve .grid{stroke:rgb(255 255 255/.08)}.curve .line{fill:none;stroke:var(--light);stroke-width:2.5;stroke-linejoin:round}.curve .area{fill:var(--light);opacity:.14}.curve .dot{fill:var(--back);stroke:var(--light);stroke-width:3;cursor:grab}.curve .dot:hover,.curve .dot:focus{fill:var(--light);outline:none}
 .swatch{width:40px;height:40px;border-radius:50%;background:var(--c);box-shadow:inset 0 0 0 2px rgb(0 0 0/.25)}.swatch[aria-pressed=true]{outline:3px solid var(--ink);outline-offset:3px}input[type=color]{width:48px;height:40px;border:0;background:none;padding:0}.ctl .tag{color:var(--soft)}
@@ -103,3 +103,12 @@ body:not([data-view=machine]) #who{opacity:0;pointer-events:none}
 .keys.tabs{margin:0 0 18px}
 #modes{left:calc(50% + var(--side) / 2)}
 #modes button{font-size:19px;padding:14px 30px 16px}
+/* fingers and controllers (hands.js) */
+#panel,#dock{touch-action:none;overscroll-behavior:contain}
+.fingers #panel{user-select:none;-webkit-user-select:none}
+.fingers .sw{width:72px;height:42px;border-radius:21px}.fingers .sw::after{width:34px;height:34px}.fingers .sw[aria-checked=true]::after{transform:translateX(30px)}
+.fingers .key{min-height:50px;padding:10px 22px;border-radius:25px}.fingers .rule.line{min-height:54px}.fingers input[type=range]{height:56px}
+.fingers input[type=range]::-webkit-slider-thumb{width:32px;height:32px;margin-top:-12px}.fingers td{height:48px}
+.pad :focus,.pad #panel :focus{outline:3px solid var(--ink);outline-offset:4px;border-radius:12px}
+.pad .key:focus,.pad .sw:focus,.pad #back:focus{border-radius:28px}.pad #dock button:focus{outline-offset:-3px;border-radius:16px}.pad .swatch:focus{border-radius:50%}
+.pad #panel:focus{outline:none}.pad #panel input[type=range]:focus{outline-offset:-4px;border-radius:20px}.pad tr:focus{outline-offset:-3px}.dot.held{fill:var(--light)}

@@ -1,5 +1,6 @@
 // What floats over the hologram, and what goes between it and the program.
 import { Scene } from './scene.js';
+import { hands } from './hands.js';
 import { PALETTES, color, css, forMaker, heatOf, pick } from './palette.js';
 
 const $ = (q, from = document) => from.querySelector(q), body = document.body;
@@ -199,6 +200,7 @@ function curveEditor(start, changed) {
   dots.forEach((d, i) => d.addEventListener('pointerdown', e => { d.setPointerCapture(e.pointerId); const move = m => { const b = svg.getBoundingClientRect(), x = (m.clientX - b.left) * 320 / b.width, y = (m.clientY - b.top) * 190 / b.height;
     pts[i][0] = Math.round(Math.min(i < 7 ? pts[i + 1][0] - 1 : 110, Math.max(i ? pts[i - 1][0] + 1 : 20, 20 + (x - 34) * 90 / 276))); pts[i][1] = Math.round(Math.min(i < 7 ? pts[i + 1][1] : 100, Math.max(i ? pts[i - 1][1] : 0, (166 - y) / 1.5))); draw(); };
     d.addEventListener('pointermove', move); d.addEventListener('pointerup', () => d.removeEventListener('pointermove', move), { once: true }); }));
+  dots.forEach((d, i) => d.addEventListener('nudge', e => { const [t, s] = e.detail; pts[i][0] = Math.min(i < 7 ? pts[i + 1][0] - 1 : 110, Math.max(i ? pts[i - 1][0] + 1 : 20, pts[i][0] + t)); pts[i][1] = Math.min(i < 7 ? pts[i + 1][1] : 100, Math.max(i ? pts[i - 1][1] : 0, pts[i][1] + s)); draw(); }));  // from a controller
   draw(); return { svg, points: () => pts.map(p => [...p]) };
 }
 const SCREEN = ['panel_overdrive', 'screen_auto_brightness', 'mini_led_mode'];
@@ -333,13 +335,17 @@ function batteryPage() {
 function lightsPage() { return page('screen_lights', made('lights')); }
 let tab = 'sensors';
 function monitor() {
-  const pick = choice(['sensors', 'processes', 'computer'], tab, v => { tab = v; refresh?.leave?.(); refresh = monitor(); refresh?.now?.(); }, _);
+  const pick = choice(['sensors', 'processes', 'computer'], tab, v => { tab = v; rerender(); }, _);
   pick.classList.add('tabs');
   const inner = { sensors, processes, computer }[tab]();
   panel.prepend(pick);
   return inner;
 }
-function rerender() { if (PAGES[view]) { refresh?.leave?.(); refresh = PAGES[view](); refresh?.now?.(); } }
+let late = 0;
+function rerender() {
+  if (hand.busy()) { clearTimeout(late); late = setTimeout(rerender, 250); return; }  // not under the finger
+  if (PAGES[view]) { const again = hand.keep(); refresh?.leave?.(); refresh = PAGES[view](); refresh?.now?.(); again(); }
+}
 
 // ───── the battery, the way the kernel offers it for every maker (hardware/firmware.py) ─────
 function careBlock(c, set, said) {
@@ -423,7 +429,7 @@ function tint() { const s = document.documentElement.style, light = color(.8); s
 let built = '';
 function receive(message) {
   if (message.hello) {
-    hello = message.hello; config = hello.config; texts = hello.texts; digits = {}; document.documentElement.lang = hello.language.replace('_', '-'); document.documentElement.dir = /^(ar|fa|he|ur)/.test(hello.language) ? 'rtl' : 'ltr';
+    hello = message.hello; config = hello.config; texts = hello.texts; digits = {}; body.classList.toggle('fingers', !!hello.fingers); document.documentElement.lang = hello.language.replace('_', '-'); document.documentElement.dir = /^(ar|fa|he|ur)/.test(hello.language) ? 'rtl' : 'ltr';
     $('#who h1').textContent = hello.machine.name || hello.system.host || _('computer'); $('#who p').textContent = [hello.system.system, hello.system.kernel].filter(Boolean).join('   ');
     $('#dock').append(...Object.keys(PAGES).filter(p => !HAS[p] || HAS[p]()).map(p => { const b = el('button', { onclick: () => go(p), ariaLabel: _(p === 'machine' ? 'home' : p === 'lights' ? 'screen_lights' : p) }); b.dataset.page = p; b.innerHTML = `<svg viewBox="0 0 24 24">${ICONS[p]}</svg>`; b.append(el('span', { textContent: _(p === 'machine' ? 'home' : p === 'lights' ? 'screen_lights' : p) })); return b; }));
     dress(); modes(); light();
@@ -436,6 +442,7 @@ function receive(message) {
     scene.feed(now); scene.history(history.cpu); tagAll(); refresh?.now?.();
   }
   if (message.control) { const c = hello.controls.find(c => c.id === message.control.id); if (c) { const changed = c.value !== message.control.value; Object.assign(c, { value: message.control.value, said: ['asus', 'hhd', 'powerstation'].includes(c.kind) && message.control.worked ? _('asus_done') : message.control.worked === false ? _('did_not_take') : message.control.note ? _('holding_back', message.control.note) : '' }); if (message.control.worked === false) toast(_('did_not_take')); modes(); if (['performance', 'fans', 'battery', 'lights'].includes(view) && (changed || c.said || ['asus', 'hhd', 'powerstation'].includes(c.kind)) && c.kind !== 'range') rerender(); } }
+  if (message.pads) hand.pads(message.pads);
   if (message.config) config = message.config;
   if ('firmware' in message && hello) { hello.firmware = message.firmware; if (view === 'monitor' && tab === 'computer') rerender(); }
   if (message.update && view === 'settings') refresh?.update?.(message.update);
@@ -463,6 +470,11 @@ addEventListener('keydown', e => { if (e.key === 'Escape' || e.altKey && e.key =
 scene.touched = id => id ? go('part', id) : view !== 'machine' && go('machine');
 scene.over = id => { $('#scene').classList.toggle('over', !!id); for (const [k, t] of tags) t.node.classList.toggle('lit', k === id); };
 
+const hand = hands({
+  go, view: () => view, back: () => go('machine'),
+  step(by) { const all = [...document.querySelectorAll('#dock button')].map(b => b.dataset.page); go(all[(all.indexOf(view === 'part' ? 'machine' : view) + by + all.length) % all.length]); },
+  turn(x, y, near) { if (x || y) { scene.hand.turn += x * .0022; scene.hand.tilt += y * .0014; scene.calm = 0; } if (near) scene.zoom = Math.min(1.6, Math.max(.55, (scene.zoom || 1) * Math.exp(-near * .0012))); },
+});
 window.tuxvolt = { receive, go, scene };
 scene.fixed = /fixed/.test(location.search);
 if (bridge) { send = what => bridge.postMessage(JSON.stringify(what)); send({ do: 'hello' }); } else send = await (await import('./demo.js')).demo(receive);

@@ -1,5 +1,6 @@
 // What floats over the hologram, and what goes between it and the program.
 import { Scene } from './scene.js';
+import { hands } from './hands.js';
 import { PALETTES, color, css, forMaker, heatOf, pick } from './palette.js';
 
 const $ = (q, from = document) => from.querySelector(q), body = document.body;
@@ -55,7 +56,7 @@ function tell(id) {
 function place() {
   const { left, right } = wanted(), ids = [...left, ...right];
   for (const [id, t] of tags) if (!ids.includes(id)) { t.node.remove(); t.line.remove(); t.dot.remove(); tags.delete(id); }
-  const tall = innerHeight, narrow = innerWidth <= 760 || innerWidth / tall <= 1, edge = Math.max(18, Math.min(44, innerWidth * .03));
+  const tall = innerHeight, side = $('#dock').offsetWidth || 0, narrow = innerWidth <= 760 || innerWidth / tall <= 1, edge = Math.max(18, Math.min(44, innerWidth * .03)), start = edge + side;  // the side bar holds the left
   [left, right].forEach((side, r) => side.forEach((id, n) => {
     let t = tags.get(id);
     if (!t) {
@@ -65,8 +66,8 @@ function place() {
     }
     t.right = !!r; t.node.classList.toggle('right', !!r);
     const s = t.node.style;
-    if (narrow) { s.left = `${edge + n * (innerWidth - 2 * edge) / 3}px`; s.right = 'auto'; s.top = r ? 'auto' : '96px'; s.bottom = r ? '172px' : 'auto'; }
-    else { const top = tall * .17 + 24, room = tall - top - 178; s.top = `${top + (side.length > 1 ? n * room / (side.length - 1) * .86 : 0)}px`; s.bottom = 'auto'; s[r ? 'right' : 'left'] = `${edge}px`; s[r ? 'left' : 'right'] = 'auto'; }
+    if (narrow) { s.left = `${start + n * (innerWidth - start - edge) / 3}px`; s.right = 'auto'; s.top = r ? 'auto' : '96px'; s.bottom = r ? '172px' : 'auto'; }
+    else { const top = tall * .17 + 24, room = tall - top - 178; s.top = `${top + (side.length > 1 ? n * room / (side.length - 1) * .86 : 0)}px`; s.bottom = 'auto'; s[r ? 'right' : 'left'] = `${r ? edge : start}px`; s[r ? 'left' : 'right'] = 'auto'; }
   }));
 }
 function tagAll() {
@@ -199,6 +200,7 @@ function curveEditor(start, changed) {
   dots.forEach((d, i) => d.addEventListener('pointerdown', e => { d.setPointerCapture(e.pointerId); const move = m => { const b = svg.getBoundingClientRect(), x = (m.clientX - b.left) * 320 / b.width, y = (m.clientY - b.top) * 190 / b.height;
     pts[i][0] = Math.round(Math.min(i < 7 ? pts[i + 1][0] - 1 : 110, Math.max(i ? pts[i - 1][0] + 1 : 20, 20 + (x - 34) * 90 / 276))); pts[i][1] = Math.round(Math.min(i < 7 ? pts[i + 1][1] : 100, Math.max(i ? pts[i - 1][1] : 0, (166 - y) / 1.5))); draw(); };
     d.addEventListener('pointermove', move); d.addEventListener('pointerup', () => d.removeEventListener('pointermove', move), { once: true }); }));
+  dots.forEach((d, i) => d.addEventListener('nudge', e => { const [t, s] = e.detail; pts[i][0] = Math.min(i < 7 ? pts[i + 1][0] - 1 : 110, Math.max(i ? pts[i - 1][0] + 1 : 20, pts[i][0] + t)); pts[i][1] = Math.min(i < 7 ? pts[i + 1][1] : 100, Math.max(i ? pts[i - 1][1] : 0, pts[i][1] + s)); draw(); }));  // from a controller
   draw(); return { svg, points: () => pts.map(p => [...p]) };
 }
 const SCREEN = ['panel_overdrive', 'screen_auto_brightness', 'mini_led_mode'];
@@ -266,7 +268,7 @@ function hhdBlocks(c) {
       default: return [];
     }
   };
-  for (const [name, tree] of Object.entries(c.value.tree)) out.push(block(_('hhd_title'), el('small', { className: 'tag', textContent: 'Handheld Daemon' }), el('p', { textContent: _('hhd_note') }), el('p', { className: 'note', textContent: c.said || '' }), ...draw(tree, name, c.value.state, 0)));
+  for (const [name, tree] of Object.entries(c.value.tree)) out.push(block(_('power_title'), el('small', { className: 'tag', textContent: 'Handheld Daemon' }), el('p', { textContent: _('hhd_note') }), el('p', { className: 'note', textContent: c.said || '' }), ...draw(tree, name, c.value.state, 0)));
   return out;
 }
 
@@ -276,7 +278,7 @@ function powerBlocks(c) {
   const slider = (what, title, now, low, high, unit) => { const out = el('output'), r = el('input', { type: 'range', min: low, max: high, step: 1, value: now, ariaLabel: title,
     oninput: () => { show(); clearTimeout(r.wait); r.wait = setTimeout(() => set(what, +r.value), 450); } }), show = () => { out.textContent = `${num(+r.value)} ${unit}`; r.style.setProperty('--v', (r.value - low) / ((high - low) || 1)); };
     show(); return el('div', { className: 'rule' }, el('header', { className: 'row' }, el('b', { textContent: title }), out), r); };
-  return [block(_('hhd_title'), el('small', { className: 'tag', textContent: 'PowerStation' }), el('p', { textContent: _('ps_note') }), el('p', { className: 'note', textContent: c.said || '' }),
+  return [block(_('power_title'), el('small', { className: 'tag', textContent: 'PowerStation' }), el('p', { textContent: _('ps_note') }), el('p', { className: 'note', textContent: c.said || '' }),
     v.tdp != null && slider('tdp', _('tdp'), Math.round(v.tdp), Math.round(v.min || 3), Math.round(v.max || 30), 'W'),
     v.max_boost > 0 && slider('boost', _('tdp_boost'), Math.round(v.boost || 0), 0, Math.round(v.max_boost), 'W'),
     v.profile && el('div', { className: 'rule' }, el('b', { textContent: _('ps_profile') }), choice(v.profiles || [], v.profile, x => set('profile', x), x => _({ 'low-power': 'power-saver', 'power-saving': 'power-saver', 'max-performance': 'performance', custom: 'ps_custom' }[x] || x))),
@@ -313,32 +315,37 @@ function page(name, blocks, extra = []) {
   panel.replaceChildren(el('h2', { textContent: _(name) }), ...blocks.filter(Boolean), ...extra.filter(Boolean));
   return {};
 }
-function performance() {
+function performancePage() {
   const profile = hello.controls.find(c => c.kind === 'choice');
   return page('performance', made('performance'), [profile && automations(profile.options)]);
 }
-function fans() {
+function fansPage() {
   const list = facts(); list.fill(now.fans.map((f, i) => [fanName(f[0], i), `${num(f[1])} rpm`]));
   const curves = made('fans');
   return page('fans', curves, [block(_('fans_now'), null, list, !curves.length && el('p', { textContent: _('fans_read_only') }))]);
 }
-function battery() {
+function batteryPage() {
   const b = now.battery, list = facts();
   if (b) list.fill([[_('level'), `${num(b.level)}%`], [_('power'), b.watts != null && `${num(b.watts, 1)} W`], [_('health'), b.health && `${num(b.health)}%`], [_('cycles'), b.cycles && num(b.cycles)], [_('capacity'), b.capacity && `${num(b.capacity, 1)} Wh`], [_('when_new'), b.design && `${num(b.design, 1)} Wh`]]);
   const days = Object.entries(hello.battery_days || {});
   const history = days.length > 1 && block(_('battery_history'), null, el('p', { textContent: _('battery_history_text', days[0][0].split('-').reverse().join('/'), num(days[0][1][0], 1), num(days[days.length - 1][1][0], 1), days.length) }));
-  return page('battery', made('battery'), [b && block(_('battery_now'), null, list), history]);
+  panel.replaceChildren(el('h2', { textContent: _('battery') }), ...[b && block(_('battery_now'), null, list), ...made('battery'), history].filter(Boolean));
+  return {};
 }
-function lights() { return page('screen_lights', made('lights')); }
+function lightsPage() { return page('screen_lights', made('lights')); }
 let tab = 'sensors';
 function monitor() {
-  const pick = choice(['sensors', 'processes', 'computer'], tab, v => { tab = v; refresh?.leave?.(); refresh = monitor(); refresh?.now?.(); }, _);
+  const pick = choice(['sensors', 'processes', 'computer'], tab, v => { tab = v; rerender(); }, _);
   pick.classList.add('tabs');
   const inner = { sensors, processes, computer }[tab]();
   panel.prepend(pick);
   return inner;
 }
-function rerender() { if (PAGES[view]) { refresh?.leave?.(); refresh = PAGES[view](); refresh?.now?.(); } }
+let late = 0;
+function rerender() {
+  if (hand.busy()) { clearTimeout(late); late = setTimeout(rerender, 250); return; }  // not under the finger
+  if (PAGES[view]) { const again = hand.keep(); refresh?.leave?.(); refresh = PAGES[view](); refresh?.now?.(); again(); }
+}
 
 // ───── the battery, the way the kernel offers it for every maker (hardware/firmware.py) ─────
 function careBlock(c, set, said) {
@@ -384,14 +391,14 @@ function settings() {
 
 // ---- moving between them ---------------------------------------------------
 
-const PAGES = { machine: null, performance, fans, battery, lights, monitor, settings };
+const PAGES = { machine: null, performance: performancePage, fans: fansPage, battery: batteryPage, lights: lightsPage, monitor, settings };
 const ICONS = { machine: '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>', performance: '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>', fans: '<circle cx="12" cy="12" r="2"/><path d="M12 10c0-4 1-7 4-7 2 0 3 2 2 4l-4 4M14 12c4 0 7 1 7 4 0 2-2 3-4 2l-4-4M12 14c0 4-1 7-4 7-2 0-3-2-2-4l4-4M10 12c-4 0-7-1-7-4 0-2 2-3 4-2l4 4"/>', battery: '<rect x="2" y="7" width="17" height="10" rx="2"/><path d="M22 11v2M6 10v4M10 10v4"/>', lights: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.900 4.900l1.400 1.400M17.700 17.700l1.400 1.400M19.100 4.900l-1.400 1.400M6.300 17.700l-1.400 1.400"/>', monitor: '<path d="M3 12h4l3-8 4 16 3-8h4"/>', settings: '<circle cx="12" cy="12" r="3.200"/><path d="M12 3v2.500M12 18.500V21M3 12h2.500M18.500 12H21M5.600 5.600l1.800 1.800M16.600 16.600l1.800 1.800M18.400 5.600l-1.800 1.800M7.400 16.600l-1.800 1.800"/>' };
 /** A page only shows up when this machine has something for it. */
 const HAS = { fans: () => now?.fans?.length || hello.controls.some(c => c.kind === 'asus' && Object.keys(c.value.fans).length), battery: () => now?.battery || hello.controls.some(c => ['switch', 'care'].includes(c.kind)), lights: () => hello.controls.some(c => c.kind === 'range' || c.kind === 'asus' && (c.value.lights.length || Object.keys(c.value.settings).some(n => SCREEN.includes(n)))) };
 function go(where, id = null) {
   if (where === view && id === part) { if (where === 'machine') scene.focus(null); return; }
   refresh?.leave?.(); refresh = null; view = where; part = id; body.dataset.view = where; panel.scrollTop = 0;
-  back.hidden = where === 'machine'; back.lastChild.textContent = _('overview');
+  back.hidden = where !== 'part'; back.lastChild.textContent = _('overview');
   if (where === 'part') { scene.focus(id); refresh = partPage(id); } else if (where === 'machine') { scene.focus(null); } else { scene.focus(null, where); refresh = PAGES[where](); }
   refresh?.now?.(); light(); if (where !== 'machine') { panel.focus({ preventScroll: true }); send({ do: 'page', page: where }); }
 }
@@ -402,7 +409,7 @@ scene.back = () => go('machine');
 addEventListener('mouseup', e => { if (e.button === 3) go('machine'); });
 for (const kind of ['touchmove', 'gesturestart', 'gesturechange']) addEventListener(kind, e => { if (kind !== 'touchmove' || e.touches.length > 1) e.preventDefault(); }, { passive: false });  // a pinch never zooms the page: only the 3D
 addEventListener('wheel', e => { if (e.ctrlKey) e.preventDefault(); }, { passive: false });
-function light() { const b = $(`#dock button[data-page=${view === 'part' ? 'machine' : view}]`), i = $('#dock>i'); if (!b) return; document.querySelectorAll('#dock button').forEach(o => o.toggleAttribute('aria-current', o === b)); requestAnimationFrame(() => { i.style.width = b.offsetWidth + 'px'; i.style.transform = `translateX(${b.offsetLeft}px)`; }); }
+function light() { const b = $(`#dock button[data-page=${view === 'part' ? 'machine' : view}]`), i = $('#dock>i'); if (!b) return; document.querySelectorAll('#dock button').forEach(o => o.toggleAttribute('aria-current', o === b)); requestAnimationFrame(() => { i.style.transform = `translateY(${b.offsetTop}px)`; }); }
 let gone; const toast = words => { const t = $('#toast'); t.textContent = words; t.classList.add('on'); clearTimeout(gone); gone = setTimeout(() => t.classList.remove('on'), 2600); };
 
 function modes() {
@@ -422,7 +429,7 @@ function tint() { const s = document.documentElement.style, light = color(.8); s
 let built = '';
 function receive(message) {
   if (message.hello) {
-    hello = message.hello; config = hello.config; texts = hello.texts; digits = {}; document.documentElement.lang = hello.language.replace('_', '-'); document.documentElement.dir = /^(ar|fa|he|ur)/.test(hello.language) ? 'rtl' : 'ltr';
+    hello = message.hello; config = hello.config; texts = hello.texts; digits = {}; body.classList.toggle('fingers', !!hello.fingers); document.documentElement.lang = hello.language.replace('_', '-'); document.documentElement.dir = /^(ar|fa|he|ur)/.test(hello.language) ? 'rtl' : 'ltr';
     $('#who h1').textContent = hello.machine.name || hello.system.host || _('computer'); $('#who p').textContent = [hello.system.system, hello.system.kernel].filter(Boolean).join('   ');
     $('#dock').append(...Object.keys(PAGES).filter(p => !HAS[p] || HAS[p]()).map(p => { const b = el('button', { onclick: () => go(p), ariaLabel: _(p === 'machine' ? 'home' : p === 'lights' ? 'screen_lights' : p) }); b.dataset.page = p; b.innerHTML = `<svg viewBox="0 0 24 24">${ICONS[p]}</svg>`; b.append(el('span', { textContent: _(p === 'machine' ? 'home' : p === 'lights' ? 'screen_lights' : p) })); return b; }));
     dress(); modes(); light();
@@ -431,10 +438,11 @@ function receive(message) {
     now = message.now; beat = performance.now();
     remember('cpu', now.cpu.load); remember('memory', now.memory.load); remember('battery', now.battery?.watts); now.fans.forEach((f, n) => remember('fan.' + n, f[1])); now.graphics.forEach(g => remember('gpu.' + g.card, g.load ?? 0)); now.disks.forEach(d => remember('disk.' + d.name, d.load)); now.network.forEach(n => { remember(`net.${n.name}.received`, n.received); remember(`net.${n.name}.sent`, n.sent); });
     const info = { threads: hello.cpu.threads, efficient: hello.cpu.efficient, graphics: now.graphics.map(g => g.card), disks: now.disks.map(d => d.name), battery: !!now.battery, net: now.network[0]?.name, fans: now.fans.length }, same = JSON.stringify(info);
-    if (same !== built) { built = same; scene.build(form(), info); resized = true; }
+    if (same !== built) { built = same; scene.build(form(), { ...info, product: (config.form || 'auto') === 'auto' ? hello.machine.product : null }); resized = true; }
     scene.feed(now); scene.history(history.cpu); tagAll(); refresh?.now?.();
   }
   if (message.control) { const c = hello.controls.find(c => c.id === message.control.id); if (c) { const changed = c.value !== message.control.value; Object.assign(c, { value: message.control.value, said: ['asus', 'hhd', 'powerstation'].includes(c.kind) && message.control.worked ? _('asus_done') : message.control.worked === false ? _('did_not_take') : message.control.note ? _('holding_back', message.control.note) : '' }); if (message.control.worked === false) toast(_('did_not_take')); modes(); if (['performance', 'fans', 'battery', 'lights'].includes(view) && (changed || c.said || ['asus', 'hhd', 'powerstation'].includes(c.kind)) && c.kind !== 'range') rerender(); } }
+  if (message.pads) hand.pads(message.pads);
   if (message.config) config = message.config;
   if ('firmware' in message && hello) { hello.firmware = message.firmware; if (view === 'monitor' && tab === 'computer') rerender(); }
   if (message.update && view === 'settings') refresh?.update?.(message.update);
@@ -462,6 +470,11 @@ addEventListener('keydown', e => { if (e.key === 'Escape' || e.altKey && e.key =
 scene.touched = id => id ? go('part', id) : view !== 'machine' && go('machine');
 scene.over = id => { $('#scene').classList.toggle('over', !!id); for (const [k, t] of tags) t.node.classList.toggle('lit', k === id); };
 
+const hand = hands({
+  go, view: () => view, back: () => go('machine'),
+  step(by) { const all = [...document.querySelectorAll('#dock button')].map(b => b.dataset.page); go(all[(all.indexOf(view === 'part' ? 'machine' : view) + by + all.length) % all.length]); },
+  turn(x, y, near) { if (x || y) { scene.hand.turn += x * .0022; scene.hand.tilt += y * .0014; scene.calm = 0; } if (near) scene.zoom = Math.min(1.6, Math.max(.55, (scene.zoom || 1) * Math.exp(-near * .0012))); },
+});
 window.tuxvolt = { receive, go, scene };
 scene.fixed = /fixed/.test(location.search);
 if (bridge) { send = what => bridge.postMessage(JSON.stringify(what)); send({ do: 'hello' }); } else send = await (await import('./demo.js')).demo(receive);
