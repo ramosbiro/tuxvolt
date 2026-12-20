@@ -255,7 +255,7 @@ export class Scene {
     };
     addEventListener('pointerup', lift); addEventListener('pointercancel', lift);
     addEventListener('click', e => { if (e.timeStamp < block && block < 1e8) { e.preventDefault(); e.stopPropagation(); } block = -1e9; }, true); // it was turning, not pressing
-    c.addEventListener('wheel', e => { e.preventDefault(); this.near(Math.exp(e.deltaY * (e.ctrlKey ? .01 : .0012)), e.ctrlKey); }, { passive: false });  // ctrl: the pinch of a touchpad
+    c.addEventListener('wheel', e => { e.preventDefault(); if (this.star === 'pad' && this.hands) return; this.near(Math.exp(e.deltaY * (e.ctrlKey ? .01 : .0012)), e.ctrlKey); }, { passive: false });  // ctrl: the pinch of a touchpad
   }
   /** Nearer or farther by so many times, at once when a hand does it; gives back how much it really went. */
   near(k, at_once = true) { const was = this.zoom || 1; this.zoom = Math.min(1.8, Math.max(.3, was * k)); if (at_once) this.eye.far *= this.zoom / was; this.calm = 0; return this.zoom / was; }
@@ -268,8 +268,10 @@ export class Scene {
     this.spin.premultiply(q.setFromAxisAngle(up, x)).premultiply(q.setFromAxisAngle(right, y)).premultiply(q.setFromAxisAngle(V(0, 0, 0).setFromMatrixColumn(m, 2), twist)).normalize(); this.upright = this.home = false; this.calm = 0;
   }
   /** Always straight: its front, or its back, as somebody would hold it to look. */
-  get straight() { return this.flipped || this.behind ? new T.Quaternion().setFromAxisAngle(V(0, Math.cos(this.goal.tilt), -Math.sin(this.goal.tilt)), Math.PI) : new T.Quaternion(); }
+  get straight() { if (this.facing === 'top' && !this.flipped) return new T.Quaternion().setFromAxisAngle(V(1, 0, 0), 1.5); if (this.facing === 'side' && !this.flipped) return new T.Quaternion().setFromAxisAngle(V(0, Math.cos(this.goal.tilt), -Math.sin(this.goal.tilt)), -1.25); return this.flipped || this.facing ? new T.Quaternion().setFromAxisAngle(V(0, Math.cos(this.goal.tilt), -Math.sin(this.goal.tilt)), Math.PI) : new T.Quaternion(); }
   flip(to = !this.flipped) { this.flipped = to; this.settle(); this.calm = 0; }
+  /** The wheel of the controller went one step: up or down. */
+  rolled(way) { this.rolling = way * 9; this.rolledAt = this.clock ?? 0; }
   /** Stops where it is, also in the middle of a turn. */
   stay() { this.turning = null; this.hand.x = this.hand.y = 0; if (this.spin.angleTo(this.straight) > .02) this.upright = this.home = false; }
   settle() { this.upright = true; this.home = true; this.hand.x = this.hand.y = 0; }
@@ -690,10 +692,15 @@ export class Scene {
       copy.traverse(o => { if (o.isMesh) { o.material = m; o.raycast = () => {}; } }); copy.userData.hot = true; copy.visible = false; g.add(copy); const pieces = [copy, ...given ? [] : g.children.slice(from, to).filter(o => !o.userData.hot)], way = ['Y1', 'Y2', 'Y3', 'M3'].includes(name) ? V(0, 1, 0) : ['M1', 'M2'].includes(name) ? V(-1, 0, 0) : ['LB', 'RB'].includes(name) ? V(0, 0, 1.4) : ['LT', 'RT'].includes(name) ? V(0, .9, 2.4) : V(0, -1, 0); this.keys[name] = { copy, material: m, value: 0, goal: 0, pieces: name === 'PAD' || name === 'WHEEL' ? [] : pieces.map(o => [o, o.position.clone()]), way };
     }, named = (name, g, make) => { const from = g.children.length, made = make(); hot(name, g, from); return made; };
     const stick = (g, x, y, name) => {
-      draw(g, circle(x, y, 33), up, .016, true, glow);  // the ring of light
-      const halo = new T.MeshBasicMaterial({ transparent: true, blending: T.AdditiveBlending, depthWrite: false, opacity: 0, side: T.DoubleSide }); for (const [r0, w0] of [[33, .020], [33, .05]]) draw(g, circle(x, y, r0), up + .004, w0, true, halo); this.rings.push(halo);
+      for (const r0 of [35.6, 30.4]) draw(g, circle(x, y, r0), up, .005, true, strong);  // the ring of light: only its borders while it is off
+      const halo = new T.ShaderMaterial({ transparent: true, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide, uniforms: { uColor: { value: new T.Color(0, 0, 0) }, uOn: { value: 0 }, uTurn: { value: 0 }, uAll: { value: 0 }, uAt: { value: new T.Vector2(X(x), Z(y)) } },
+        vertexShader: 'varying vec3 vAt; void main(){vAt=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+        fragmentShader: 'varying vec3 vAt; uniform vec3 uColor; uniform vec2 uAt; uniform float uOn,uTurn,uAll; void main(){if(uOn<.004)discard;float h=atan(vAt.z-uAt.y,vAt.x-uAt.x)/6.2832+uTurn;vec3 c=clamp(abs(mod(h*6.+vec3(0.,4.,2.),6.)-3.)-1.,0.,1.)*1.7;gl_FragColor=vec4(mix(uColor,c,uAll)*uOn,1.);}' }); for (const [r0, w0] of [[33, .020], [33, .05]]) draw(g, circle(x, y, r0), up + .004, w0, true, halo); this.rings.push(halo);
+      // what was tried of its turn: gold while it goes around, green where it already was
+      const mark2 = new T.ShaderMaterial({ transparent: true, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide, uniforms: { uDone: { value: new Float32Array(32) }, uLive: { value: 0 }, uOn: { value: 0 }, uAt: { value: new T.Vector2(X(x), Z(y)) } }, vertexShader: halo.vertexShader,
+        fragmentShader: 'varying vec3 vAt; uniform vec2 uAt; uniform float uDone[32],uLive,uOn; void main(){if(uOn<.004)discard;float h=mod(atan(vAt.z-uAt.y,vAt.x-uAt.x)/6.2832+1.,1.)*32.;int n=int(mod(floor(h+.5),32.));float d=0.;for(int i=0;i<32;i++)if(i==n)d=uDone[i];gl_FragColor=vec4((mix(vec3(.10,1.25,.42)*d,vec3(2.1,.75,.12),uLive))*uOn,1.);}' }); draw(g, circle(x, y, 33, 96), up + .006, .020, true, mark2).raycast = () => {};
       draw(g, circle(x, y, 28), up, .006, true, fine); draw(g, circle(x, y, 15.5), up + .002, .006, true, strong);
-      const cap = new T.Group(); g.add(cap); this.sticks[name] = { cap, x: 0, y: 0 };
+      const cap = new T.Group(); g.add(cap); this.sticks[name] = { cap, x: 0, y: 0, mark: mark2.uniforms };
       cap.add(at(new T.Mesh(new T.CylinderGeometry(13 * S, 15 * S, .07, 32), dark), X(x), TOP + .035, Z(y)), at(new T.Mesh(new T.CylinderGeometry(21 * S, 20 * S, .03, 40), dark), X(x), TOP + .085, Z(y)));
       draw(cap, circle(x, y, 21), TOP + .104, .010, true, strong); draw(cap, circle(x, y, 20), TOP + .068, .006, true, strong); draw(cap, circle(x, y, 14), TOP + .104, .006, true, fine); hot(name, cap);
     };
@@ -707,7 +714,7 @@ export class Scene {
     const W = 12, L = 38, bend = (cx, cy, r, from, to) => Array.from({ length: 5 }, (_, i) => { const a = (from + (to - from) * i / 4) * Math.PI / 180; return [cx + r * Math.cos(a), cy + r * Math.sin(a)]; });
     const arm = [...bend(-W - 3, -W - 3, 3, 90, 0), ...bend(-W + 4, -L + 4, 4, 180, 270), ...bend(W - 4, -L + 4, 4, 270, 360)], cross = [0, 90, 180, 270].flatMap(turn => turned(arm, 0, 0, turn)).map(([x, y]) => [x + 118, y + 193]);
     key(left, cross, .026); draw(left, circle(118, 193, 8, 28), TOP + .029, .005, true, fine);
-    for (const [name, turn] of [['UP', 0], ['RIGHT', 90], ['DOWN', 180], ['LEFT', 270]]) hot(name, left, 0, 0, [new T.Mesh(block(turned([[-W, -W], [-W, -L], [W, -L], [W, -W], [0, -4]], 0, 0, turn).map(([x, y]) => [x + 118, y + 193]), TOP, TOP + .03), dark)]);
+    for (const [name, turn] of [['UP', 0], ['RIGHT', 90], ['DOWN', 180], ['LEFT', 270]]) { const of = turned([[-W, -W], [-W, -L + 4], [-W + 4, -L], [W - 4, -L], [W, -L + 4], [W, -W], [0, -4]], 0, 0, turn).map(([x, y]) => [x + 118, y + 193]), lit2 = new T.Group(); for (const [y, w] of [[TOP + .034, .011], [TOP + .004, .008]]) draw(lit2, of, y, w, true, strong); lit2.add(new T.Mesh(block(of, TOP + .002, TOP + .034), dark)); hot(name, left, 0, 0, [lit2]); this.keys[name].pieces = []; } // above the cross: inside it nobody would see it
     for (const y of [285, 330]) named(y === 285 ? 'MENU' : 'VIEW', left, () => key(left, [[108, y - 6], [132, y - 6], [138, y], [132, y + 6], [108, y + 6], [102, y]], .018));
     for (const y of [281.5, 285, 288.5]) draw(left, [[147.5, y], [155.5, y]], up, .005, false);
     draw(left, [[146.5, 328], [153, 328], [153, 333.5], [146.5, 333.5]], up, .005); draw(left, [[149.5, 328], [149.5, 325], [156, 325], [156, 330.5], [153, 330.5]], up, .005, false);
@@ -825,11 +832,11 @@ export class Scene {
   /** Flies to a part, or back to the whole machine. `view` is one of the pages that are not a part. */
   focus(name, view) {
     const p = name && this.parts[name], wide = this.gl.domElement.clientWidth / Math.max(1, this.gl.domElement.clientHeight), narrow = wide < 1 ? 1.5 : wide < 1.3 ? 1.18 : 1, stand = this.stand;
-    this.aim = p ? name : null; this.star = !p && this.product?.back && ['lights', 'pad'].includes(view) ? view : null; this.behind = this.flipped = false; this.settle(); this.calm = 0; this.whole = !p && !view; this.zoom = 1;
+    this.aim = p ? name : null; this.star = !p && this.product?.back && ['lights', 'pad'].includes(view) ? view : null; this.facing = ''; this.flipped = false; this.settle(); this.calm = 0; this.whole = !p && !view; this.zoom = 1;
     if (p) { this.openGoal = 1; this.goal = { turn: stand ? -.3 : -.7, tilt: stand ? .12 : .5, far: (name === 'battery' || name === 'fans' ? 3.8 : 2.7) * narrow, shift: wide < 1 ? 0 : .2, rise: wide < 1 ? .2 : 0 }; if (name === 'fans' && this.product?.quiet) { this.openGoal = .4; Object.assign(this.goal, { turn: 2.78, tilt: .34, far: 3.9 * narrow }); }
       else if (this.product?.quiet) { this.openGoal = .4; Object.assign(this.goal, { cpu: { turn: -.6, tilt: .68, far: 2.15 }, battery: { turn: -.3, tilt: .75, far: 3.5 }, memory: { turn: -.35, tilt: .78, far: 2.3 } }[name] || (name.startsWith('disk.mmc') ? { turn: -.45, tilt: .8, far: 1.05 } : name === 'bios' ? { turn: -.4, tilt: .85, far: 1.35 } : null) || (name.startsWith('gpu') ? { turn: -.5, tilt: .55, far: 2.15 } : { turn: -.45, tilt: .7, far: 1.7 })); this.goal.far *= narrow; }
       if (wide >= 1) this.goal.shift = .13; if (view) { this.goal.far *= 1.3; } }
-    else if (this.star) { this.openGoal = 0; this.goal = { turn: 0, tilt: view === 'pad' ? 1.0 : 1.14, far: 9.2, shift: .115, rise: .02 }; }
+    else if (this.star) { this.openGoal = 0; this.goal = { turn: 0, tilt: view === 'pad' ? 1.0 : 1.14, far: view === 'pad' ? 8 : 9.2, shift: view === 'pad' ? .13 : .115, rise: .02 }; }
     else if (view) { this.openGoal = view === 'computer' ? 1 : this.product ? .12 : .35; this.goal = { turn: view === 'processes' ? .6 : .5, tilt: stand ? .18 : view === 'sensors' ? 1.2 : .7, far: (view === 'computer' ? 10 : 9) * narrow, shift: wide < 1 ? 0 : .24, rise: wide < 1 ? .26 : 0 }; }
     else if (this.product) { this.openGoal = .03; this.goal = { turn: 0, tilt: this.product.tilt, far: this.product.far * narrow, shift: wide < 1 ? 0 : this.product.shift || 0, rise: this.product.rise }; } // a real machine: whole, from the front, as in the maker's photo
     else { this.openGoal = .55; this.goal = { turn: this.kind === 'laptop' ? -.42 : -.5, tilt: stand ? .16 : .56, far: ({ desktop: 9.6, tower: 11.6, allinone: 9.6, mini: 7.2 }[this.kind] || (this.kind === 'laptop' ? 10.2 : this.kind === 'tablet' ? 9.4 : 8.8)) * narrow, shift: 0, rise: .085 }; }
@@ -838,23 +845,25 @@ export class Scene {
   pulse(name = 'cpu') { const p = this.parts[name] || this.parts.cpu; p.anchor.getWorldPosition(shared.uPulseFrom.value); shared.uPulse.value = 0; }
   /** The light of the sticks and of the screen, and what the hands do to the controllers. */
   _held(t, dt, soft) {
+    this.clock = t;
     const L = this.lamp, shown = this.star === 'lights' ? 1 : this.star === 'pad' ? .7 : this.aim ? .1 : .4;
     for (const ring of this.rings) {
       const speed = .15 + (L?.speed ?? 50) / 100 * 1.4; let on = L?.on ? (L.light / 100) ** .6 * shown : 0; const move = this.motion ? t * speed : 0;
-      if (L?.effect === 'rainbow' || L?.effect === 'chroma') ring.color.setHSL(move * .35 % 1, 1, .5); else { ring.color.setRGB(...(L?.color || [0, 0, 0]).map(v => (v / 100) ** 1.6)); if (L?.effect === 'breathe') on *= .5 + .5 * Math.sin(move * 2.4); }
-      ring.color.multiplyScalar(1.7); ring.opacity += (on - ring.opacity) * soft(8);
+      const u = ring.uniforms, ink2 = u.uColor.value; u.uAll.value = +(L?.effect === 'rainbow'); u.uTurn.value = move * .35 % 1; if (L?.effect === 'rainbow' || L?.effect === 'chroma') ink2.setHSL(move * .35 % 1, 1, .5); else { ink2.setRGB(...(L?.color || [0, 0, 0]).map(v => (v / 100) ** 1.6)); if (L?.effect === 'breathe') on *= .5 + .5 * Math.sin(move * 2.4); }
+      ink2.multiplyScalar(1.7); u.uOn.value += (on - u.uOn.value) * soft(8);
     }
     if (this.glass) { const l = this.light || { share: 1, warm: 0 }, w = l.warm; this.glass.color.setRGB(1, 1 - .45 * Math.max(0, w) - .12 * Math.max(0, -w), 1 - .85 * Math.max(0, w)); if (w < 0) this.glass.color.r = 1 + .35 * w; this.glass.opacity += ((this.star === 'lights' ? .03 + .20 * l.share : 0) - this.glass.opacity) * soft(5); }
     const test = this.star === 'pad' && this.hands;
-    for (const [name, k] of Object.entries(this.keys)) { k.goal = !test ? 0 : name === 'LT' ? test.lt : name === 'RT' ? test.rt : +test.on.includes(name); k.value += (k.goal - k.value) * soft(k.goal > k.value ? 45 : 10); const ok = !!test && !!this.tested?.(name); k.sure = (k.sure || 0) + ((ok ? 1 : 0) - (k.sure || 0)) * soft(6); k.material.color.setRGB(.12 + 2.1 * k.value, 1.5 - .75 * k.value, .5 - .38 * k.value); k.material.opacity = Math.max(k.value * .9, k.sure * .42); k.copy.visible = k.material.opacity > .02; if (k.value > .001 || k.moved) { k.moved = k.value > .001; for (const [o, home] of k.pieces) o.position.copy(home).addScaledVector(k.way, k.value * .017); } }
+    if (test && test.wheel && t - (this.rolledAt || -9) > 1) this.rolling = Math.sign(test.wheel) * 9; // the wheel goes on a little by itself, so that it is seen
+    const rolling = this.wheel && test && Math.abs(this.rolling || 0) > .4; if (rolling) this.wheel.rotation.x -= this.rolling * dt; this.rolling = test ? (this.rolling || 0) * (1 - soft(1.6)) : 0;
+    for (const [name, k] of Object.entries(this.keys)) { k.goal = !test ? 0 : name === 'LT' ? test.lt : name === 'RT' ? test.rt : +(test.on.includes(name) || name === 'WHEEL' && rolling); k.value += (k.goal - k.value) * soft(k.goal > k.value ? 45 : 10); const ok = !!test && !!this.tested?.(name); k.sure = (k.sure || 0) + ((ok ? 1 : 0) - (k.sure || 0)) * soft(6); k.material.color.setRGB(.12 + 2.1 * k.value, 1.5 - .75 * k.value, .5 - .38 * k.value); k.material.opacity = Math.max(k.value * .9, k.sure * .42); k.copy.visible = k.material.opacity > .02; if (k.value > .001 || k.moved) { k.moved = k.value > .001; for (const [o, home] of k.pieces) o.position.copy(home).addScaledVector(k.way, k.value * .017); } }
     if (this.print) { this.print.material.opacity += ((test ? .55 : 0) - this.print.material.opacity) * soft(6); this.print.material.visible = this.print.material.opacity > .01; }
-    for (const [name, one] of Object.entries(this.sticks)) { const at = test ? test.axes.slice(name === 'L3' ? 0 : 2) : [0, 0]; one.x += (at[0] - one.x) * soft(30); one.y += (at[1] - one.y) * soft(30); const down = (this.keys[name]?.value || 0) * .02, box = one.foot ||= new T.Box3().setFromObject(one.cap).isEmpty() ? V(0, 0, 0) : one.cap.children[0].position.clone(); one.cap.rotation.set(one.y * .42, 0, -one.x * .42); one.cap.position.copy(box).sub(box.clone().applyEuler(one.cap.rotation)).add(V(one.x * .045, -down, one.y * .045)); }
+    for (const [name, one] of Object.entries(this.sticks)) { const at = test ? test.axes.slice(name === 'L3' ? 0 : 2) : [0, 0]; one.x += (at[0] - one.x) * soft(30); one.y += (at[1] - one.y) * soft(30); { const u = one.mark, live = Math.hypot(...at) > .15, done = test && this.wound?.(name); u.uLive.value += (live - u.uLive.value) * soft(live ? 20 : 5); u.uOn.value += (+!!done - u.uOn.value) * soft(6); if (done) done.forEach((v, n) => { u.uDone.value[n] = +v; }); } const down = (this.keys[name]?.value || 0) * .02, box = one.foot ||= new T.Box3().setFromObject(one.cap).isEmpty() ? V(0, 0, 0) : one.cap.children[0].position.clone(); one.cap.rotation.set(one.y * .42, 0, -one.x * .42); one.cap.position.copy(box).sub(box.clone().applyEuler(one.cap.rotation)).add(V(one.x * .045, -down, one.y * .045)); }
     if (this.finger) { this.finger.dot.visible = !!(test && test.touch); if (test && test.touch) this.finger.put(...test.touch); }
-    if (this.wheel && test && test.wheel) this.wheel.rotation.x -= Math.sign(test.wheel) * dt * 9;
-    // the buttons behind are pressed: it turns around to show them, and comes back
-    const was = this.behind;
-    if (test && ['Y1', 'Y2', 'Y3', 'M3', 'WHEEL'].some(n => test.on.includes(n))) { this.behind = true; this.until = t + 1.8; } else if (test && test.on.length || t > (this.until || 0)) this.behind = false;
-    if (was !== this.behind) this.settle();
+    // the buttons behind, or the ones of the side, are pressed: it turns to show them, and comes back
+    const was = this.facing, on = test ? test.on : [], pull = test && (test.lt > .12 || test.rt > .12), to = ['Y1', 'Y2', 'Y3', 'M3', 'WHEEL'].some(n => on.includes(n)) || rolling ? 'back' : ['M1', 'M2'].some(n => on.includes(n)) ? 'side' : pull ? 'top' : '';
+    if (to) { this.facing = to; this.until = t + 1.8; } else if (on.some(n => this.facing !== 'top' || !['LB', 'RB'].includes(n)) || t > (this.until || 0)) this.facing = '';
+    if (was !== this.facing) { this.settle(); if (this.star) this.goal.far = this.facing === 'side' ? 6.4 : 8; }
     const held = test && test.held; this.lean = (this.lean || [0, 0, 0]).map((v, n) => v + ((held && this.follow ? held[n] * Math.PI / 180 : 0) - v) * soft(12));
     if (this.lean.some(v => Math.abs(v) > .002)) { const q = new T.Quaternion().setFromEuler(new T.Euler(-this.lean[0], this.lean[2], -this.lean[1], 'YXZ')); this.body.quaternion.multiply(q); this.body.updateMatrixWorld(true); }
   }
