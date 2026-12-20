@@ -16,6 +16,7 @@ Requires:       (typelib-1_0-WebKit2-4_1 if openSUSE-release else webkit2gtk4.1)
 Recommends:     (power-profiles-daemon or tuned-ppd)
 Recommends:     upower
 Recommends:     hwdata
+Recommends:     python3-pyyaml
 Recommends:     polkit
 
 %global __python %{nil}

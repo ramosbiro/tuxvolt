@@ -14,7 +14,7 @@ Architecture: all
 Maintainer: Leandro Ramos <ramosbiro@users.noreply.github.com>
 Installed-Size: $(du -sk "$root/usr" | cut -f1)
 Depends: python3 (>= 3.10), python3-gi, gir1.2-gtk-3.0, gir1.2-webkit2-4.1 | gir1.2-webkit2-4.0
-Recommends: power-profiles-daemon | tuned-ppd, upower, pci.ids, pkexec | policykit-1
+Recommends: power-profiles-daemon | tuned-ppd, upower, pci.ids, python3-yaml, pkexec | policykit-1
 Section: utils
 Priority: optional
 Homepage: https://ramosbiro.github.io/tuxvolt/
