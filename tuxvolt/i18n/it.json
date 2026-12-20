@@ -326,7 +326,7 @@
  "pad_test_out": "Durante la prova i pulsanti non muovono nulla in TuxVolt. Tieni premuto B per 2 secondi per uscire.",
  "stick_left": "Levetta sinistra",
  "stick_right": "Levetta destra",
- "drawing_follows": "Il disegno segue il dispositivo",
+ "drawing_follows": "Muovi il disegno con il dispositivo",
  "wheel": "Rotella",
  "now_stored": "Energia attuale",
  "charger": "Caricatore",

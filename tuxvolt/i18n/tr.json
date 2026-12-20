@@ -326,7 +326,7 @@
  "pad_test_out": "Test sırasında düğmeler TuxVolt içinde gezinmez. Çıkmak için B'yi 2 saniye basılı tut.",
  "stick_left": "Sol çubuk",
  "stick_right": "Sağ çubuk",
- "drawing_follows": "Çizim cihazı izler",
+ "drawing_follows": "Çizimi cihazla birlikte hareket ettir",
  "wheel": "Tekerlek",
  "now_stored": "Şu anki enerji",
  "charger": "Şarj aleti",

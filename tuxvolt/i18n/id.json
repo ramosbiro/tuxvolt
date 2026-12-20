@@ -326,7 +326,7 @@
  "pad_test_out": "Selama pengujian, tombol tidak menggerakkan TuxVolt. Tahan B selama 2 detik untuk keluar.",
  "stick_left": "Stik kiri",
  "stick_right": "Stik kanan",
- "drawing_follows": "Gambar mengikuti perangkat",
+ "drawing_follows": "Gerakkan gambar bersama perangkat",
  "wheel": "Roda",
  "now_stored": "Energi saat ini",
  "charger": "Pengisi daya",

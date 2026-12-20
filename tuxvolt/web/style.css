@@ -178,3 +178,4 @@ body:is([data-view=monitor],[data-view=settings],[data-view=computer],[data-view
 .tag{pointer-events:none}body[data-view=machine]:not(.near) .tag>:not(u){pointer-events:auto;width:fit-content;max-width:100%}.tag.right>*{margin-left:auto}
 [data-view=bios] #panel{width:min(38vw,520px)}[data-view=bios] #panel>p{margin:8px 0}[data-view=bios] #panel>.tools{margin:12px 0 20px}[data-view=bios] #panel section p+p{margin-top:8px}@media (max-width:760px),(max-aspect-ratio:1/1){[data-view=bios] #panel{width:auto}}
 [data-view=bios] #panel .sheet{grid-template-columns:1fr 1fr;gap:10px 14px}
+#panel .ctl.card{background:rgb(255 255 255/.035);border:1px solid rgb(255 255 255/.09);border-radius:20px;padding:14px 18px 18px;margin-top:14px}#panel .ctl.card>header h3{font-size:17px}#panel .ctl.card .both{margin-top:4px}

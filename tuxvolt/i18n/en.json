@@ -326,7 +326,7 @@
  "pad_test_out": "During the test the buttons do not move around TuxVolt. Hold B for 2 seconds to leave.",
  "stick_left": "Left stick",
  "stick_right": "Right stick",
- "drawing_follows": "The drawing follows the device",
+ "drawing_follows": "Move the drawing with the device",
  "wheel": "Wheel",
  "now_stored": "Energy now",
  "charger": "Charger",

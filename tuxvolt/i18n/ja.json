@@ -326,7 +326,7 @@
  "pad_test_out": "テスト中、ボタンではTuxVoltを操作できません。終了するにはBを2秒間長押しします。",
  "stick_left": "左スティック",
  "stick_right": "右スティック",
- "drawing_follows": "図が本体の動きに合わせて動く",
+ "drawing_follows": "本体と一緒に図を動かす",
  "wheel": "ホイール",
  "now_stored": "現在の電力量",
  "charger": "充電器",

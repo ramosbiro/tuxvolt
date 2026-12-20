@@ -326,7 +326,7 @@
  "pad_test_out": "测试期间，按键不会操作 TuxVolt。按住 B 键 2 秒可退出。",
  "stick_left": "左摇杆",
  "stick_right": "右摇杆",
- "drawing_follows": "图像跟随设备转动",
+ "drawing_follows": "图随设备一起转动",
  "wheel": "滚轮",
  "now_stored": "当前电量",
  "charger": "充电器",

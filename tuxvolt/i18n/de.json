@@ -326,7 +326,7 @@
  "pad_test_out": "Während des Tests bewegen die Tasten nichts in TuxVolt. Halte B 2 Sekunden lang, um den Test zu verlassen.",
  "stick_left": "Linker Stick",
  "stick_right": "Rechter Stick",
- "drawing_follows": "Die Zeichnung folgt dem Gerät",
+ "drawing_follows": "Zeichnung mit dem Gerät bewegen",
  "wheel": "Mausrad",
  "now_stored": "Energie jetzt",
  "charger": "Ladegerät",

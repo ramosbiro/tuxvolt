@@ -326,7 +326,7 @@
  "pad_test_out": "테스트 중에는 버튼으로 TuxVolt를 조작할 수 없습니다. 나가려면 B를 2초 동안 누르세요.",
  "stick_left": "왼쪽 스틱",
  "stick_right": "오른쪽 스틱",
- "drawing_follows": "그림이 기기를 따라 움직임",
+ "drawing_follows": "기기와 함께 그림 움직이기",
  "wheel": "휠",
  "now_stored": "현재 에너지",
  "charger": "충전기",

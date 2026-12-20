@@ -326,7 +326,7 @@
  "pad_test_out": "Pendant le test, les boutons ne déplacent rien dans TuxVolt. Maintenez B pendant 2 secondes pour quitter.",
  "stick_left": "Stick gauche",
  "stick_right": "Stick droit",
- "drawing_follows": "Le dessin suit l'appareil",
+ "drawing_follows": "Bouger le dessin avec l'appareil",
  "wheel": "Molette",
  "now_stored": "Énergie actuelle",
  "charger": "Chargeur",
