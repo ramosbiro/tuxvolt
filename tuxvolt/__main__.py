@@ -72,6 +72,9 @@ def main():
     elif words[:1] == ["--background"]:
         from .rules import background
         sys.exit(background())
+    elif words[:1] == ["--buttons"]:
+        from .buttons import watch
+        sys.exit(watch())
     elif words[:1] == ["report"]:
         report()
     elif words and words[0] in ("--help", "-h"):

@@ -342,7 +342,7 @@ let calibrating = null, borrowers = null;
 function itemBlocks(page) {
   const groups = new Map(); for (const c of hello.controls) if (c.kind === 'items') for (const i of c.value) if (i.on.includes(page)) { if (!groups.has(i.group)) groups.set(i.group, []); groups.get(i.group).push(itemRow(c, i)); }
   const first = ['g_panel', 'g_colors', 'g_night', 'g_lamps', 'g_picture', 'g_touch'], place = g => (first.indexOf(g) + 99) % 99;
-  return [...groups].sort((a, b) => page === 'lights' ? place(a[0]) - place(b[0]) : 0).map(([group, rows]) => block(_(group), null, ...rows));
+  return [...groups].sort((a, b) => page === 'lights' ? place(a[0]) - place(b[0]) : 0).map(([group, rows]) => Object.assign(block(_(group), null, ...rows), { group }));
 }
 /** Without the touch nobody could turn it on again with a finger: it stays off only when the controller says so. */
 function touchOff() {
@@ -406,11 +406,11 @@ const fresh = () => ({ keys: new Set(), sticks: [0, 1].map(() => ({ far: Array(S
 const needed = () => ['A', 'B', 'X', 'Y', 'UP', 'DOWN', 'LEFT', 'RIGHT', 'LB', 'RB', 'LT', 'RT', 'L3', 'R3', 'SL', 'SR', 'VIEW', 'MENU', ...legion() ? ['LL', 'LR', 'Y1', 'Y2', 'Y3', 'M1', 'M2', 'M3', 'WHEEL', 'ROLL', 'PAD', 'GYRO'] : [], ...hello.fingers ? ['SCREEN'] : []];
 const proved = k => !proof ? false : k === 'SL' || k === 'SR' ? proof.sticks[+(k === 'SR')].far.every(v => v > .8) : k === 'LT' || k === 'RT' ? proof.pulls[+(k === 'RT')].end >= .97 : k === 'PAD' ? proof.pad[1] - proof.pad[0] > .75 && proof.pad[3] - proof.pad[2] > .75 : k === 'GYRO' ? proof.tilt.every(v => v > 15) : k === 'SCREEN' ? proof.cells.size >= CELLS[0] * CELLS[1] : proof.keys.has(k);
 const named = k => ({ SL: `${_('stick_left')} ⟳`, SR: `${_('stick_right')} ⟳`, WHEEL: _('wheel'), ROLL: `${_('wheel')} ↕`, PAD: 'Touchpad', GYRO: _('g_gyro'), SCREEN: _('g_panel') })[k] || KEYS[k] || k;
-scene.tested = name => name === 'L3' || name === 'R3' ? proved(name) && proved(name === 'L3' ? 'SL' : 'SR') : proved(name);
+const isTested = name => name === 'L3' || name === 'R3' ? proved(name) && proved(name === 'L3' ? 'SL' : 'SR') : proved(name);
 function test(on) { if (on === testing) return; testing = on; sinceB = 0; if (on) again(); else $('#paint')?.remove(); hand.quiet(on); scene.hands = null; send({ do: 'pad', on }); if (view === 'pad') rerender(); }
 function again() { proof = fresh(); printed(); refresh?.felt?.(scene.hands); }
 function felt(said) {
-  if (!testing || said.error) return; scene.hands = said;
+  if (!testing || said.error) return; scene.hands = said; proof.ran = true;
   for (const k of said.on) proof.keys.add(k);
   if (said.wheel) proof.keys.add('ROLL');
   proof.sticks.forEach((s, n) => { const [x, y] = said.axes.slice(n * 2), far = Math.hypot(x, y); s.rest ||= far < .25 ? [x, y] : null; s.ends = [Math.max(s.ends[0], -x), Math.max(s.ends[1], x), Math.max(s.ends[2], -y), Math.max(s.ends[3], y)];
@@ -418,9 +418,61 @@ function felt(said) {
   proof.pulls.forEach((p, n) => { const v = n ? said.rt : said.lt; p.rest = Math.min(p.rest ?? 1, v); p.end = Math.max(p.end, v); });
   if (said.touch) { const [x, y] = said.touch, p = proof.pad; proof.pad = [Math.min(p[0], x), Math.max(p[1], x), Math.min(p[2], y), Math.max(p[3], y)]; }
   said.held?.forEach((v, n) => { proof.tilt[n] = Math.max(proof.tilt[n], Math.abs(v)); });
+  if (catching) { const name = said.lt > .6 ? 'LT' : said.rt > .6 ? 'RT' : said.on.find(k => doer()?.value.buttons.includes(k)); if (name) pickKey(name); return; }
   if (said.on.includes('B')) { sinceB ||= performance.now(); if (performance.now() - sinceB > 2000) return test(false); } else sinceB = 0;
   refresh?.felt?.(said);
 }
+// ---- what each button does ----
+const doer = () => hello.controls.find(c => c.kind === 'buttons');
+const KEYCAPS = { Enter: 'Enter', Space: '␣', Up: '↑', Down: '↓', Left: '←', Right: '→', LeftCtrl: 'Ctrl', LeftShift: 'Shift', LeftAlt: 'Alt', LeftMeta: 'Super', VolumeUp: 'Vol +', VolumeDown: 'Vol −', Mute: 'Mute', PlayPause: '⏯', NextSong: '⏭', PreviousSong: '⏮', PageUp: 'Page Up', PageDown: 'Page Down' };
+const said = does => { const [kind, name] = does.split(':'); return kind === 'pad' ? named(name) : kind === 'mouse' ? _('mouse_' + name) : KEYCAPS[name.slice(3)] || name.slice(3); };
+const READY = [['do_shot', ['pad:LL', 'pad:RB']], ['do_keyboard', ['pad:LL', 'pad:X']], ['do_copy', ['key:KeyLeftCtrl', 'key:KeyC']], ['do_paste', ['key:KeyLeftCtrl', 'key:KeyV']], ['do_windows', ['key:KeyLeftAlt', 'key:KeyTab']]];
+let chosen = null, kind = 'pad', together = null, catching = false;
+const BEHIND = ['Y1', 'Y2', 'Y3', 'M3'];
+function pickKey(name) { chosen = name; together = null; catching = false; test(false); rerender(); }
+function buttonBlocks() {
+  const c = doer(); if (!c) return [block(_('tab_buttons'), null, el('p', { textContent: _('buttons_none') }))];
+  const v = c.value, tell = (name, does) => send({ do: 'control', id: c.id, value: { key: name, does } });
+  const board = el('div', { className: 'board' }, ...v.buttons.map(name => { const does = v.changes[name], b = el('button', { className: (does ? 'changed ' : '') + (name === chosen ? 'on' : ''), onclick: () => pickKey(name === chosen ? null : name) }, el('b', { textContent: named(name) }), el('span', { textContent: does ? does.map(said).join(' + ') || _('do_nothing') : '' })); return b; }));
+  const find = el('button', { className: 'key' + (catching ? ' main' : ''), textContent: _(catching ? 'press_it_now' : 'find_by_press'), onclick: () => { catching = !catching; chosen = null; const on = catching; test(on); catching = on; rerender(); } }), any = Object.keys(v.changes).length, home = any > 0 && el('button', { className: 'key', textContent: _('buttons_all_back'), onclick: () => send({ do: 'control', id: c.id, value: { all: null } }) });
+  const first = block(_('tab_buttons'), null, el('p', { textContent: _('buttons_note') }), el('div', { className: 'line wrap' }, find, home), !chosen && board, c.note && el('p', { textContent: c.note }));
+  if (!chosen) return [first];
+  const now = v.changes[chosen], add = does => { if (!together) return tell(chosen, [does]); together = together.includes(does) ? together.filter(d => d !== does) : [...together, does].slice(-v.most); rerender(); }, has = does => (together || now || []).includes(does), all = { pad: v.buttons.filter(n => n !== 'M2').map(n => 'pad:' + n), key: v.keys.map(k => 'key:' + k), mouse: v.mouse.map(m => 'mouse:' + m) };
+  const options = kind === 'ready' ? READY.filter(([, does]) => does.every(d => all.pad.includes(d) || all.key.includes(d))).map(([words, does]) => el('button', { className: 'key', textContent: _(words), ariaChecked: String(JSON.stringify(now) === JSON.stringify(does)), onclick: () => { together = null; tell(chosen, does); } })) : all[kind].map(does => el('button', { className: 'key', textContent: said(does), ariaChecked: String(has(does)), onclick: () => add(does) }));
+  return [block(`${named(chosen)}  →  ${together ? together.map(said).join(' + ') || '…' : now ? now.map(said).join(' + ') || _('do_nothing') : named(chosen)}`, el('button', { className: 'key small', textContent: _('other_button'), onclick: () => pickKey(null) }),
+    el('div', { className: 'keys' }, el('button', { className: 'key', textContent: _('as_it_came'), ariaChecked: String(!now && !together), onclick: () => { together = null; tell(chosen, null); } }), el('button', { className: 'key', textContent: _('do_nothing'), ariaChecked: String(!!now && !now.length), onclick: () => { together = null; tell(chosen, []); } })),
+    choice(['pad', 'key', 'mouse', 'ready'], kind, k => { kind = k; rerender(); }, k => _('as_' + k)),
+    kind !== 'ready' && el('div', { className: 'line' }, el('b', { textContent: _('together', v.most) }), toggle(!!together, on => { together = on ? [...now || []] : null; rerender(); }), together && el('button', { className: 'key main', textContent: _('apply'), disabled: !together.length, onclick: () => { const all = together; together = null; tell(chosen, all); } })),
+    el('div', { className: 'keys options' }, ...options)), el('p', { className: 'note', textContent: _('buttons_where') })];
+}
+// ---- what can be put right, each with how it did in the test ----
+function calibrateBlocks() {
+  const done = proof?.ran ? proof : null;
+  const rows = new Map(); for (const c of hello.controls) if (c.kind === 'items') for (const i of c.value) if (i.group === 'g_calibrate') rows.set(i.key, itemRow(c, i));
+  const how = words => el('p', { textContent: done ? words : _('test_first') }), off = done?.sticks.map(s => s.rest ? Math.round(Math.hypot(...s.rest) * 100) : null), go2 = t => () => { step = t; rerender(); };
+  const go = (words, act) => el('button', { className: 'key', textContent: _(words), onclick: act });
+  return [!done && block(_('test_before'), go('tab_test', go2('test')), el('p', { textContent: _('test_before_note') })),
+    rows.get('calibrate_joystick') && block(_('s_calibrate_joystick'), null, how(done && [0, 1].map(n => `${_(n ? 'stick_right' : 'stick_left')}: ${off[n] == null ? '?' : _('rest_at', num(off[n]))}, ${_('reach')} ${num(Math.round(Math.min(1, ...proof.sticks[n].ends) * 100))}%`).join('.  ')), rows.get('calibrate_joystick')),
+    rows.get('calibrate_trigger') && block(_('s_calibrate_trigger'), null, how(done && ['LT', 'RT'].map((k, n) => `${k}: ${num(Math.round((proof.pulls[n].rest || 0) * 100))}% → ${num(Math.round(proof.pulls[n].end * 100))}%`).join('   ')), rows.get('calibrate_trigger')),
+    rows.get('calibrate_gyro') && block(_('s_calibrate_gyro'), null, how(done && proof.tilt.map(v => `${num(Math.round(v))}°`).join('   ')), rows.get('calibrate_gyro')),
+    hello.fingers && block(_('g_touch'), null, el('p', { textContent: _('touch_aim_note') }), aimed && el('p', { textContent: _('touch_aim_said', num(aimed[0]), num(aimed[1])) }), el('div', { className: 'line wrap' }, go('screen_test', () => { testing || (proof ||= fresh()); paintScreen(); }), go('touch_aim', aimScreen))),
+    block(_('g_panel'), null, el('p', { textContent: _('colors_note') }), el('div', { className: 'line wrap' }, go('colors_test', showColors), hello.controls.some(c => c.kind === 'items' && c.value.some(i => i.group === 'g_colors')) && go('colors_set', () => window.tuxvolt.go('lights'))))].filter(Boolean);
+}
+let aimed = null;
+/** Five crosses to be touched: how far from each the finger was felt. */
+function aimScreen() {
+  const spots = [[.5, .5], [.1, .12], [.9, .12], [.9, .88], [.1, .88]], miss = [], mark = el('i'), box = el('div', { id: 'aim' }, mark, el('p', { textContent: _('touch_aim_do') })); let n = 0;
+  const put = () => { mark.style.left = `${spots[n][0] * 100}%`; mark.style.top = `${spots[n][1] * 100}%`; }, feel = e => { e.preventDefault(); e.stopPropagation(); miss.push(Math.hypot(e.clientX - spots[n][0] * innerWidth, e.clientY - spots[n][1] * innerHeight)); if (++n < spots.length) return put(); removeEventListener('pointerdown', feel, true); aimed = [miss.reduce((a, b) => a + b) / miss.length, Math.max(...miss)]; setTimeout(() => { box.remove(); rerender(); }, 350); };
+  document.body.append(box); put(); addEventListener('pointerdown', feel, true);
+}
+/** Plain colors, one after the other: a dead dot, a stain or an uneven light is seen at once. */
+function showColors() {
+  const all = ['#f00', '#0f0', '#00f', '#fff', '#000', '#777', 'linear-gradient(90deg,#000,#fff)', 'linear-gradient(90deg,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00)'], box = el('div', { id: 'colors' }, el('p', { textContent: _('colors_next') })); let n = 0;
+  const put = () => { box.style.background = all[n]; box.firstChild.hidden = n > 0; }, next = e => { e.preventDefault(); e.stopPropagation(); if (++n < all.length) return put(); removeEventListener('pointerdown', next, true); setTimeout(() => box.remove(), 350); };
+  document.body.append(box); put(); addEventListener('pointerdown', next, true);
+}
+let step = 'test';
+function tabs(...more) { const row = choice(['test', 'calibrate', 'buttons', 'settings'], step, t => { if (t !== 'test') test(false); step = t; chosen = null; catching = false; scene.hands = null; rerender(); panel.scrollTop = 0; }, t => _('tab_' + t)); row.classList.add('tabs'); return [row, ...more]; }
 /** The same cells, small, on the screen of the drawing. */
 function printed() { const p = scene.print; if (!p) return; const g = p.paper.getContext('2d'), w = p.paper.width / CELLS[0], h = p.paper.height / CELLS[1]; g.clearRect(0, 0, p.paper.width, p.paper.height); g.fillStyle = 'rgb(40 230 130)'; for (const c of proof?.cells || []) g.fillRect(c % CELLS[0] * w + .6, Math.floor(c / CELLS[0]) * h + .6, w - 1.2, h - 1.2); p.map.needsUpdate = true; }
 /** The whole screen to be painted with the fingers: where it stays dark, it does not feel. */
@@ -439,10 +491,15 @@ function dial(canvas, s, x, y) {
   g.fillStyle = '#ffcf6b'; g.beginPath(); g.arc(r + x * R, r + y * R, 10, 0, 7); g.fill();
 }
 function padPage() {
-  paint(); printed(); const stick = n => { const c = el('canvas', { width: 220, height: 220 }), bars = ['←', '→', '↑', '↓'].map(a => el('div', { className: 'pull' }, el('b', { textContent: a }), el('i', {}, el('u'), el('s')), el('output'))), rest = el('small'); const one = el('div', { className: 'stick' }, c, el('div', {}, el('b', { textContent: _(n ? 'stick_right' : 'stick_left') }), ...bars, rest)); return Object.assign(one, { c, bars, rest }); };
+  paint(); if (step !== 'test') {
+    page('controller', tabs(...step === 'calibrate' ? calibrateBlocks() : step === 'buttons' ? buttonBlocks() : [...itemBlocks('pad').filter(b => b.group !== 'g_calibrate'), ...hello.controls.filter(c => c.facts?.length).map(c => { const list = facts(); list.fill(c.facts.map(([k, v]) => [says(k), v])); return block(_('firmware'), null, list); })]));
+    const show = step === 'buttons' && chosen && { on: [chosen], axes: [0, 0, 0, 0], lt: +(chosen === 'LT'), rt: +(chosen === 'RT') }; if (!catching) { scene.hands = show || null; scene.tested = () => false; }
+    return { leave: () => { if (view !== 'pad') { scene.hands = null; test(false); chosen = null; catching = false; } } };
+  }
+  scene.tested = isTested; printed(); const stick = n => { const c = el('canvas', { width: 220, height: 220 }), bars = ['←', '→', '↑', '↓'].map(a => el('div', { className: 'pull' }, el('b', { textContent: a }), el('i', {}, el('u'), el('s')), el('output'))), rest = el('small'); const one = el('div', { className: 'stick' }, c, el('div', {}, el('b', { textContent: _(n ? 'stick_right' : 'stick_left') }), ...bars, rest)); return Object.assign(one, { c, bars, rest }); };
   const sticks = [stick(0), stick(1)], pulls = ['LT', 'RT'].map(name => el('div', { className: 'pull big' }, el('b', { textContent: name }), el('i', {}, el('u'), el('s')), el('output'))), keys = el('div', { className: 'pressed' }), held = el('output'), count = el('output'), bar = el('div', { className: 'proof' }, el('i')), state = el('p'), follow = toggle(!!scene.follow, on => { scene.follow = on; if (on) send({ do: 'pad', zero: true }); });
   const live = testing && el('div', { className: 'live' }, el('header', { className: 'row' }, state, count), bar, keys, el('p', { className: 'legend' }, ...['st_now', 'st_done', 'st_left'].map(k => el('span', { className: k, textContent: _(k) }))), el('div', { className: 'line' }, hello.fingers && el('button', { className: 'key main', textContent: _('screen_test'), onclick: paintScreen }), el('button', { className: 'key', textContent: _('test_again'), onclick: again })), ...sticks, el('b', { textContent: _('s_calibrate_trigger') }), ...pulls, legion() && el('div', { className: 'line' }, el('b', { textContent: _('g_gyro') }), held), legion() && el('div', { className: 'line' }, el('b', { textContent: _('drawing_follows') }), follow));
-  page('controller', [block(_('pad_test'), toggle(testing, test), el('p', { textContent: _(testing ? 'pad_test_out' : 'pad_test_note') }), live), ...itemBlocks('pad')]);
+  page('controller', tabs(block(_('pad_test'), toggle(testing, test), el('p', { textContent: _(testing ? 'pad_test_out' : 'pad_test_note') }), live)));
   const list = needed(), chips = list.map(k => el('span', { textContent: named(k) })); keys.append(...chips);
   const fill = (row, v, end, rest) => { row.children[1].children[0].style.width = `${Math.min(1, v) * 100}%`; row.children[1].children[1].style.left = `${Math.min(1, end) * 100}%`; row.children[1].children[1].hidden = !end; row.classList.toggle('ok', end >= .97); row.children[2].textContent = `${num(Math.round(v * 100))}%${end ? `  ${_('reach')} ${num(Math.round(end * 100))}%` : ''}`; };
   const api = { leave: () => { scene.hands = null; if (view !== 'pad') { scene.follow = false; test(false); } }, felt(h) {

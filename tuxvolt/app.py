@@ -21,7 +21,7 @@ for version in ("4.1", "4.0"):
         continue
 from gi.repository import WebKit2  # noqa: E402
 
-from . import APP_ID, __version__, controls as system_controls, display, fwupd, health, i18n, items, peripherals, profile, rules  # noqa: E402
+from . import APP_ID, __version__, buttons, controls as system_controls, display, fwupd, health, i18n, items, peripherals, profile, rules  # noqa: E402
 from .hardware import borrowers, firmware  # noqa: E402
 from .history import History  # noqa: E402
 from .config import Config  # noqa: E402
@@ -59,7 +59,7 @@ class App(Gtk.Application):
         self.sampler.heard.append(self._heard)
         self.controls = self._find(self.sampler.files, lambda: GLib.idle_add(self._changed), chosen=self.config["asus_lights"])
         self.items, self._page, self._part, self._reader = items.find(self.sampler.files) if self._root == "/" else [], "machine", "", None
-        self.controls = [*self.controls, *self.items]
+        self.controls = [*self.controls, *self.items, *(buttons.find() if self._root == "/" else [])]
         GLib.timeout_add_seconds(3, self._look_again)
         self.updater = Updater(self.config, lambda: False, self._update_ready, self._restart)
         self.updater.watch = self._updating
@@ -196,12 +196,12 @@ class App(Gtk.Application):
 
     @staticmethod
     def _control(one):
-        return {"id": one.id, "kind": one.kind, "value": one.value, "note": getattr(one, "note", ""), **{name: getattr(one, name) for name in ("options", "top", "limit") if hasattr(one, name)}}
+        return {"id": one.id, "kind": one.kind, "value": one.value, "note": getattr(one, "note", ""), **{name: getattr(one, name) for name in ("options", "top", "limit") if hasattr(one, name)}, **({"facts": one.facts()} if hasattr(one, "facts") else {})}
 
     def _do_control(self, what):
         one = next((one for one in self.controls if one.id == what.get("id")), None)
         value = what.get("value")
-        if one and (one.kind == "choice" and value in one.options or one.kind == "switch" and isinstance(value, bool) or one.kind == "range" and type(value) is int or one.kind == "asus" and isinstance(value, dict) or one.kind in ("care", "hhd", "powerstation", "items") and isinstance(value, dict)):
+        if one and (one.kind == "choice" and value in one.options or one.kind == "switch" and isinstance(value, bool) or one.kind == "range" and type(value) is int or one.kind == "asus" and isinstance(value, dict) or one.kind in ("care", "hhd", "powerstation", "items", "buttons") and isinstance(value, dict)):
             def done(worked):
                 if one.kind == "asus":
                     self.config.change(asus_lights=self.config["asus_lights"])
