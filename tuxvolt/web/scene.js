@@ -35,10 +35,10 @@ function rim(heat = .55, strength = .8) {
 }
 
 /** The body of a machine drawn in ink: dark, so that the lines over it are what is read. */
-function ink(strength = 1) {
-  return new T.ShaderMaterial({ polygonOffset: true, polygonOffsetFactor: 1.5, polygonOffsetUnits: 2, side: T.DoubleSide, uniforms: { ...shared, uStrength: { value: strength } }, vertexShader: VERTEX,
-    fragmentShader: `${PAINT}${SWEEP} uniform float uStrength; void main(){float e=edge();if(e<0.)discard;vec3 n=normalize(vNormalW),v=normalize(cameraPosition-vWorld);float f=pow(1.-abs(dot(n,v)),3.);
-      vec3 c=(vec3(.010,.013,.024)+paint(.2)*(.035+.05*max(n.y,0.)))*uStrength+paint(.4)*f*.12;c+=paint(.8)*exp(-e*9.)*.8+paint(.86)*ring()*.35;gl_FragColor=vec4(c,1.);}` });
+function ink(strength = 1, halo = .12) {
+  return new T.ShaderMaterial({ polygonOffset: true, polygonOffsetFactor: 1.5, polygonOffsetUnits: 2, side: T.DoubleSide, uniforms: { ...shared, uStrength: { value: strength }, uHalo: { value: halo } }, vertexShader: VERTEX,
+    fragmentShader: `${PAINT}${SWEEP} uniform float uStrength,uHalo; void main(){float e=edge();if(e<0.)discard;vec3 n=normalize(vNormalW),v=normalize(cameraPosition-vWorld);float f=pow(1.-abs(dot(n,v)),3.);
+      vec3 c=(vec3(.010,.013,.024)+paint(.2)*(.035+.05*max(n.y,0.)))*uStrength+paint(.4)*f*uHalo;c+=paint(.8)*exp(-e*9.)*.8+paint(.86)*ring()*.35;gl_FragColor=vec4(c,1.);}` });
 }
 /** A line with a width, lying flat: what a pen would leave. `points` are [x, z]. */
 function pen(points, width = .009, closed = false) {
@@ -160,8 +160,8 @@ export class Scene {
     this.world = new T.Scene();
     this.camera = new T.PerspectiveCamera(34, 1, .1, 60);
     this.look = V(0, 0, 0); this.eye = { turn: -.55, tilt: .62, far: 8.4 }; this.goal = { look: V(0, 0, 0), turn: -.55, tilt: .62, far: 7.2, shift: 0, rise: 0 }; this.shift = 0; this.rise = 0;
-    this.tumbled = 0;
-    this.hand = { turn: 0, tilt: 0, vt: 0, vl: 0 };
+    this.spin = new T.Quaternion(); this.upright = true; // how the machine was turned by a hand: to any side, with no end
+    this.hand = { x: 0, y: 0 };
     this.open = 0; this.openGoal = .5; this.parts = {}; this.links = []; this.layers = []; this.fans = []; this.motion = true; this.started = 0; this.revealed = 0; this.calm = 0;
     const context = this.gl.getContext(), about = context.getExtension('WEBGL_debug_renderer_info'), soft = /swiftshader|llvmpipe|softpipe|software|basic render/i.test(about ? context.getParameter(about.UNMASKED_RENDERER_WEBGL) : ''); // no graphics card: the processor draws
     this.composer = new EffectComposer(this.gl, new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType, samples: soft ? 0 : 4 }));
@@ -202,13 +202,27 @@ export class Scene {
       if (pinch && fingers.size === 2) { const d = apart(); this.zoom = Math.min(1.6, Math.max(.55, pinch.zoom * pinch.d / Math.max(1, d))); if (this.zoom >= 1.6 && d < pinch.d * .55 && this.aim) { pinch = null; this.back?.(); } return; }
       if (!from) { if (!fingers.size) this.over?.(this.hit(e.clientX, e.clientY)); return; }
       const dx = e.clientX - from[0], dy = e.clientY - from[1]; from = [e.clientX, e.clientY]; moved += Math.abs(dx) + Math.abs(dy);
-      this.hand.vt = -dx * .006; this.hand.vl = dy * .004; this.hand.turn += this.hand.vt; this.hand.tilt += this.hand.vl; this.calm = 0;
+      this.hand.x = dx * .006; this.hand.y = dy * .006; this.roll(this.hand.x, this.hand.y);
     });
     const end = e => { if (from && moved < 8) this.touched?.(this.hit(e.clientX, e.clientY)); from = null; };
     const lift = e => { fingers.delete(e.pointerId); if (fingers.size < 2) pinch = null; };
     c.addEventListener('pointerup', e => { lift(e); end(e); }); c.addEventListener('pointercancel', e => { lift(e); from = null; });
     c.addEventListener('wheel', e => { e.preventDefault(); near(Math.exp(e.deltaY * (e.ctrlKey ? .01 : .0012))); }, { passive: false });  // ctrl: the pinch of a touchpad
-    c.addEventListener('dblclick', () => { this.zoom = 1; this.hand.turn = this.hand.tilt = 0; });
+    c.addEventListener('dblclick', () => { this.zoom = 1; this.settle(); });
+  }
+
+  /** Turns the machine as if a hand held it: about the up and the right of whoever looks, so it never gets to an end. */
+  roll(x, y) {
+    const m = this.camera.matrixWorld, up = V(0, 0, 0).setFromMatrixColumn(m, 1), right = V(0, 0, 0).setFromMatrixColumn(m, 0), q = new T.Quaternion();
+    this.spin.premultiply(q.setFromAxisAngle(up, x)).premultiply(q.setFromAxisAngle(right, y)).normalize(); this.upright = false; this.calm = 0;
+  }
+  settle() { this.upright = true; this.hand.x = this.hand.y = 0; }
+  /** By itself, after a while with nobody touching: a whole turn, slow, nodding so that the top and the bottom are seen too. */
+  _show(dt) {
+    const m = this.camera.matrixWorld, up = V(0, 0, 0).setFromMatrixColumn(m, 1), right = V(0, 0, 0).setFromMatrixColumn(m, 0), q = new T.Quaternion();
+    const pose = a => new T.Quaternion().setFromAxisAngle(right, Math.sin(a * .5) * .75).multiply(q.setFromAxisAngle(up, a));
+    if (this.turning == null) { this.turning = 0; let best = 9; for (let i = 0; i < 48; i++) { const a = i / 48 * 4 * Math.PI, d = this.spin.angleTo(pose(a)); if (d < best) { best = d; this.turning = a; } } } // goes on from where it is
+    this.turning += dt * .24; this.spin.slerp(pose(this.turning), 1 - Math.exp(-dt * 1.6));
   }
 
   hit(x, y) {
@@ -225,7 +239,7 @@ export class Scene {
     if (this.body) this.world.remove(this.body);
     this.links.forEach(l => this.world.remove(l.stream.points));
     this.parts = {}; this.links = []; this.layers = []; this.fans = []; this.air = [];
-    const P = PRODUCTS[info.product], K = P || KINDS[kind] || KINDS.laptop, body = this.body = new T.Group(), board = this.board = new T.Group(), line = rim(.3, .8), hot = rim(.62, .8);
+    const P = PRODUCTS[info.product], K = P || KINDS[kind] || KINDS.laptop, body = this.body = new T.Group(), _ = this.stance = null, board = this.board = new T.Group(), line = rim(.3, .8), hot = rim(.62, .8);
     if (P) kind = P.kind;
     this.kind = KINDS[kind] ? kind : 'laptop'; this.product = P || null; this.stand = !!K.stand; const box = kind === 'desktop' || kind === 'tower';
     this.world.add(body); body.add(board);
@@ -350,7 +364,7 @@ export class Scene {
    */
   _legionGo(layer) {
     const body = this.body, S = .0032, X = x => (x - 499.5) * S, Z = y => (y - 224) * S, P = list => list.map(([x, y]) => [X(x), Z(y)]);
-    const strong = rim(.6, 1.15), fine = rim(.5, .8), glow = rim(.72, 1.7), dark = ink(), darker = ink(.6);
+    const strong = rim(.6, 1.15), fine = rim(.5, .8), glow = rim(.72, 1.7), dark = ink(), darker = ink(.6), round3 = ink(1, 1.1);
     for (const m of [strong, fine, glow]) m.side = T.DoubleSide;
     body.rotation.set(0, 0, 0); body.position.y = 0;
     const draw = (to, list, y, width = .008, closed = true, material = fine) => { const m = new T.Mesh(pen(P(list), width, closed), material); m.position.y = y; to.add(m); return m; };
@@ -363,26 +377,86 @@ export class Scene {
     // the back: the shell, the grille of the fan across the top, the kickstand over most of the rest
     const frame = round(176, 21, 648, 406, 5);
     const back = layer(new T.Group(), -.12, -.5); back.add(new T.Mesh(block(frame, -.03, .03), darker)); draw(back, frame, -.032, .009, true, fine); draw(back, frame, .032, .009, true, fine);
-    for (let i = 0; i < 8; i++) for (const y of [-.034, .034]) draw(back, [[300, 44 + i * 9], [700, 44 + i * 9]], y, .006, false, fine);
-    const stand = layer(new T.Group(), -.2, -.75); stand.add(new T.Mesh(block(round(206, 214, 588, 196, 14), -.006, .006), darker)); for (const y of [-.008, .008]) draw(stand, round(206, 214, 588, 196, 14), y, .009, true, strong);
+    for (let i = 0; i < 11; i++) for (const y of [-.034, .034]) draw(back, [[216, 68 + i * 10.5], [742, 68 + i * 10.5]], y, .006, false, fine);
+    draw(back, round(751, 67, 26, 106, 3), -.034, .007, true, fine);
+    const kick = round(225, 208, 550, 217, 5), stand = layer(new T.Group(), -.2, -.75); stand.add(new T.Mesh(block(kick, -.006, .006), darker)); for (const y of [-.008, .008]) draw(stand, kick, y, .009, true, strong);
     // the front: only its lines, so that everything inside is seen through it. The screen is 189.5 x 118.4 mm
     const glass = layer(new T.Group(), .1, .7); draw(glass, frame, 0, .013, true, strong); draw(glass, round(203, 39, 593, 370, 4), 0, .007, true, fine);
     const trace = this._screen(1.895, 1.184); trace.position.y = -.002; glass.add(trace);
     // what holds front and back together at the corners
     const side = new T.Mesh(block(frame, -.15, .1), shell(.5, .7)); layer(side, 0, 0);
 
+    /** A face of the machine to draw on, in the same points as the rest: `right` is the right of whoever reads it, `out` is where it looks. */
+    const face = (to, x, height, y, right, out) => { const u = V(...right).normalize(), n = V(...out).normalize(), g = new T.Group(); g.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(u, n, V(0, 0, 0).crossVectors(u, n))); g.position.set(X(x), height, Z(y)); to.add(g); return g; };
+    const mark = (to, list, width = .007, closed = true, material = strong) => to.add(new T.Mesh(pen(list.map(([x, y]) => [x * S, y * S]), width, closed), material));
+    const ABC = { A: [[[-4.5, 6], [0, -6], [4.5, 6]], [[-2.8, 2], [2.8, 2]]], B: [[[-3.5, 6], [-3.5, -6], [1.5, -6], [3.5, -4.4], [3.5, -1.6], [1.5, 0], [-3.5, 0]], [[1.5, 0], [4, 1.6], [4, 4.4], [1.5, 6], [-3.5, 6]]], E: [[[4, -6], [-3.5, -6], [-3.5, 6], [4, 6]], [[-3.5, 0], [2.6, 0]]], F: [[[4, -6], [-3.5, -6], [-3.5, 6]], [[-3.5, 0], [2.6, 0]]],
+      G: [[[4, -4], [2, -6], [-2, -6], [-4, -4], [-4, 4], [-2, 6], [2, 6], [4, 4], [4, .5], [.8, .5]]], I: [[[0, -6], [0, 6]]], L: [[[-3.5, -6], [-3.5, 6], [4, 6]]], M: [[[-5, 6], [-5, -6], [0, 2], [5, -6], [5, 6]]], N: [[[-4, 6], [-4, -6], [4, 6], [4, -6]]], O: [[[-2, -6], [2, -6], [4, -4], [4, 4], [2, 6], [-2, 6], [-4, 4], [-4, -4], [-2, -6]]],
+      P: [[[-3.5, 6], [-3.5, -6], [2, -6], [4, -4], [4, -1.6], [2, .4], [-3.5, .4]]], R: [[[-3.5, 6], [-3.5, -6], [2, -6], [4, -4], [4, -1.6], [2, .4], [-3.5, .4]], [[.6, .4], [4, 6]]], S: [[[4, -4.4], [2, -6], [-2, -6], [-4, -4.2], [-4, -1.8], [-2, 0], [2, 0], [4, 1.8], [4, 4.2], [2, 6], [-2, 6], [-4, 4.4]]], T: [[[-4.5, -6], [4.5, -6]], [[0, -6], [0, 6]]], X: [[[-4.5, -6], [4.5, 6]], [[4.5, -6], [-4.5, 6]]], Y: [[[-4.5, -6], [0, 0], [4.5, -6]], [[0, 0], [0, 6]]],
+      1: [[[-2.5, -3.5], [.5, -6], [.5, 6]]], 2: [[[-3.5, -3.5], [-1.5, -6], [1.5, -6], [3.5, -3.8], [3.5, -1.5], [-3.5, 6], [3.8, 6]]], 3: [[[-3.5, -6], [3.5, -6], [0, -1], [2.2, -.8], [3.6, 1], [3.6, 3.6], [1.8, 6], [-1.6, 6], [-3.6, 4.4]]] };
+    const write = (to, words, size = 1, cx = 0, cy = 0, width = .007) => [...words].forEach((one, n) => { for (const stroke of ABC[one]) mark(to, stroke.map(([x, y]) => [cx + (x + (n - (words.length - 1) / 2) * 13) * size, cy + y * size]), width, false); });
+    const low = (to, x, height, y) => face(to, x, height, y, [-1, 0, 0], [0, -1, 0]);  // what is read from behind
+    write(low(stand, 500, -.012, 321), 'LEGION', 2.7, 0, 0, .010);
+
+    // the top edge, from the maker's own view of it: volume, USB-C, the card; the air, the headphones and the power button
+    const top = face(side, 499.5, -.025, 19.8, [-1, 0, 0], [0, 0, -1]), along = x => 499.5 - x;
+    for (const x of [209, 253]) { mark(top, circle(along(x), -14, 12, 32), .008); mark(top, [[along(x) - 5, -14], [along(x) + 5, -14]], .006, false); } mark(top, [[along(253), -19], [along(253), -9]], .006, false);
+    mark(top, round(along(305) - 14, -19, 28, 10, 5), .008); mark(top, round(along(384) - 19, -14, 38, 4, 2), .006);
+    for (const x of [587, 660]) for (const y of [-7, 20]) { const w = 34, h = 9, c = along(x); mark(top, [[c - w, y], [c - w + 6, y - h], [c + w - 6, y - h], [c + w, y], [c + w - 6, y + h], [c - w + 6, y + h]], .008); }
+    mark(top, circle(along(745), -14, 6, 24), .008);
+    mark(top, circle(along(792), -12, 14, 36), .012, true, glow); mark(top, [[along(792), -18], [along(792), -12]], .006, false); mark(top, Array.from({ length: 13 }, (_, i) => { const a = (-50 + i * 280 / 12) * Math.PI / 180; return [along(792) + 6 * Math.cos(a), -12 + 6 * Math.sin(a)]; }), .006, false);
+    for (const from of [204, 725]) for (let i = 0; i < 9; i++) mark(top, [[along(from + i * 9) - 3, 18 + i % 2 * 7], [along(from + i * 9) + 3, 18 + i % 2 * 7]], .005, false, fine);
+    // the bottom edge: the other USB-C, and where a nail opens the stand
+    const foot = face(side, 499.5, -.025, 428.2, [1, 0, 0], [0, 0, 1]); mark(foot, round(240 - 499.5 - 14, -20, 28, 10, 5), .008); mark(foot, [[-33, 37], [-27, 31], [27, 31], [33, 37]], .007, false);
+
     const LEFT = [[176, 21], [164, 22], [130, 32], [89, 47], [61, 60], [50, 68], [42, 78], [36, 90], [31, 102], [31, 346], [36, 358], [42, 370], [50, 380], [61, 388], [89, 401], [130, 416], [164, 426], [176, 427]];
     const RIGHT = [[824, 21], [836, 21], [846, 24], [905, 44], [940, 59], [950, 66], [957, 74], [962, 82], [966, 95], [968, 110], [968, 338], [966, 353], [962, 366], [957, 374], [950, 382], [940, 389], [905, 404], [846, 424], [836, 427], [824, 427]];
     const TOP = .1, up = TOP + .004;
-    const pad = shape => {
-      const g = new T.Group(); g.add(new T.Mesh(block(shape, -.12, TOP), dark)); draw(g, shape, up, .013, true, strong); draw(g, shape, -.12, .007, true, fine);
-      const grip = around(shape, .95); g.add(new T.Mesh(block(grip, -.28, -.12), darker)); draw(g, grip, -.28, .007, true, fine);  // the grip, deeper than the tablet
+    // behind each one, the grip the palm closes around: half a round bar that goes on from the trigger down to the bottom edge
+    const RIM = -.045, DEEP = .285, HALF = 72.5, bulge = u => (1 - Math.min(1, Math.abs(u)) ** 2.3) ** (1 / 2.3);
+    const MEET = 87, waist = y => { const d = y - MEET, ease = (a, b) => { const t = Math.min(1, Math.max(0, (d - a) / (b - a))); return t * t * (3 - 2 * t); }; return 1 - .20 * ease(13, 36) + .11 * ease(36, 95) - .10 * ease(215, 340); }; // a collar, the waist for the finger, the swell for the palm
+    const pad = (shape, middle) => {
+      const g = new T.Group(), curve = (x, y = MEET) => RIM - DEEP * bulge((x - middle) / HALF) * waist(y); g.add(new T.Mesh(block(shape, RIM, TOP), dark)); draw(g, shape, up, .013, true, strong); draw(g, shape, RIM, .008, true, fine);
+      const end = x => { const d = middle < 500 ? 176 - x : x - 824; return 427 - .335 * d - 45 * Math.max(0, (d - 95) / 49) ** 2.5; }, turn = d => .72 + .28 * (1 - (1 - Math.min(1, d / 36)) ** 2.4) ** (1 / 2.4); // the heel: round on every side, no corner
+      const N = 48, M = 56, spots = [], faces = [], rim3 = [], collar = [], foot3 = [], row = M + 5;
+      for (let i = 0; i <= N; i++) {
+        const x = middle - HALF * Math.cos(i / N * Math.PI), y1 = end(x), put = (y, h) => spots.push(X(x), h, Z(y));
+        put(MEET, RIM); put(MEET, curve(x));                                                       // the top of the collar
+        for (let k = 0; k <= M; k++) { const y = MEET + (y1 - MEET) * (1 - (1 - k / M) ** 1.6); put(y, RIM + (curve(x, y) - RIM) * turn(y1 - y)); }  // the bar itself
+        const heel = RIM + (curve(x, y1) - RIM) * turn(0); put(y1, heel); put(y1, RIM);                                                       // the bottom edge
+        rim3.push(V(X(x), curve(x) - .003, Z(MEET))); collar.push(V(X(x), curve(x, MEET + 14) - .002, Z(MEET + 14))); foot3.push(V(X(x), heel - .002, Z(y1) + .002));
+        if (i) for (let k = 0; k < row - 1; k++) if (k !== 1 && k !== M + 2) { const a = (i - 1) * row + k, b = i * row + k; faces.push(a, a + 1, b, b, a + 1, b + 1); }
+      }
+      const skin = new T.BufferGeometry(); skin.setAttribute('position', new T.Float32BufferAttribute(spots, 3)); skin.setIndex(faces); skin.computeVertexNormals(); g.add(new T.Mesh(skin, round3));
+      for (const [points, width, material] of [[rim3, .0048, strong], [collar, .0026, fine], [foot3, .003, fine]]) g.add(new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(points), 96, width, 6), material));
+      /** What sits on the curve of the grip, turned as the curve is there. */
+      g.on = (list, height = .03, name = '', size = 1, width = .008) => {
+        const xs = list.map(p => p[0]), ys = list.map(p => p[1]), cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2, lean = (curve(cx + 2, cy) - curve(cx - 2, cy)) / (4 * S), wide = Math.min(1.35, Math.hypot(1, lean));
+        const f = face(g, cx, curve(cx, cy), cy, [-1, -lean, 0], [lean, -1, 0]), flat = list.map(([x, y]) => [(cx - x) * wide, y - cy]);
+        if (height > .01) { const solid = new T.ExtrudeGeometry(new T.Shape(flat.map(([x, y]) => new T.Vector2(x * S, -y * S))), { depth: height + .03, bevelEnabled: false }); solid.rotateX(-Math.PI / 2); solid.translate(0, -.03, 0); f.add(new T.Mesh(solid, dark)); }
+        const over = new T.Group(); over.position.y = height + .003; f.add(over); mark(over, flat, width); if (name) write(over, name, size); return over;
+      };
       return layer(g, 0, .3);
     };
-    /** LB / RB lie along the slope of the top; the trigger comes out behind them. */
-    const shoulder = (g, edge, out) => {
-      const far = by => edge.map(([x, y]) => [x + out * by * .45, y - by]);
-      for (const [low, high, by, width] of [[-.02, TOP - .01, 11, .009], [-.2, -.05, 24, .008]]) { const shape = [...edge, ...far(by).reverse()]; g.add(new T.Mesh(block(shape, low, high), dark)); draw(g, shape, high + .003, width, true, strong); }
+    /** LB / RB: the band along the slope of the top. Behind it LT / RT, one large piece that goes down to the back, round as a finger wants it. */
+    const shoulder = (g, edge, sign, name) => {
+      const shape = [...edge, ...edge.map(([x, y], i) => { const a = edge[Math.max(0, i - 1)], b = edge[Math.min(edge.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]); return [x + sign * (b[1] - a[1]) / l * -11.5, y - Math.abs(b[0] - a[0]) / l * 11.5]; }).reverse()];
+      g.add(new T.Mesh(block(shape, -.045, TOP - .01), dark)); for (const y of [-.048, TOP - .007]) draw(g, shape, y, .009, true, strong);
+      write(face(g, sign > 0 ? 121.5 : 877.5, .022, 20, [-75, 0, 24.2 * sign], [-24.2 * sign, 0, -75]), name + 'B', 1.8, 0, 0, .009);
+      // a hollow for the finger: it leaves from the top of the band, sinks, and comes out again along the whole rim of the grip
+      const middle = sign > 0 ? 103.5 : 896, BACK = DEEP - .004, N = 48, M = 18, spots = [], faces = [], tip = [], mouth = [];
+      const top = x => { let y = 102; for (let i = 1; i < edge.length; i++) { const [a, b] = [edge[i - 1], edge[i]]; if ((x - a[0]) * (x - b[0]) <= 0 && a[0] !== b[0]) { y = a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0]); break; } } if (y === 102 && Math.abs(x - 499.5) < 340) y = 21; const d = sign > 0 ? x - 31 : 968 - x; return Math.min(y, 102 - Math.min(24, d * 2.2)) - 11 * Math.min(1, d / 40); };
+      const spot = (u, t) => { const x = middle + u * HALF * .985, b = bulge(u), to = MEET - 9 - 19 * b ** 2, from = Math.min(top(x), to - 2); return [X(x), RIM - .006 - BACK * b * t, Z(from + (to - from) * t + 88 * t * (1 - t) * b)]; };
+      for (let i = 0; i <= N; i++) {
+        const u = -Math.cos(i / N * Math.PI), last = spot(u, 1);
+        for (let k = 0; k <= M; k++) spots.push(...spot(u, k / M));
+        spots.push(...last, X(middle + u * HALF * .9), RIM - BACK * bulge(u) * .86, Z(MEET)); // under its lip, what it turns on, set back from the edge
+        tip.push(V(...last)); mouth.push(V(...spot(u, 0)));
+        if (i) for (let k = 0; k <= M + 1; k++) if (k !== M) { const a = (i - 1) * (M + 3) + k, b = i * (M + 3) + k; faces.push(a, a + 1, b, b, a + 1, b + 1); }
+      }
+      const skin = new T.BufferGeometry(); skin.setAttribute('position', new T.Float32BufferAttribute(spots, 3)); skin.setIndex(faces); skin.computeVertexNormals(); g.add(new T.Mesh(skin, round3));
+      for (const line of [tip, mouth]) g.add(new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(line), 96, .0052, 6), strong));
+      const at = .3 * sign, o = V(...spot(at, .5)), along = V(...spot(at + .1, .5)).sub(V(...spot(at - .1, .5))).normalize().negate(), down = V(...spot(at, .65)).sub(V(...spot(at, .35))).normalize(), out = V(0, 0, 0).crossVectors(down, along).normalize();
+      const words = face(g, 0, 0, 0, along.toArray(), out.toArray()); words.position.copy(o).addScaledVector(out, .012); write(words, name + 'T', 1.6, 0, 0, .009);
     };
     const stick = (g, x, y) => {
       draw(g, circle(x, y, 33), up, .016, true, glow);  // the ring of light
@@ -393,7 +467,7 @@ export class Scene {
     const key = (g, list, high = .022, width = .008) => { g.add(new T.Mesh(block(list, TOP, TOP + high), dark)); draw(g, list, TOP + high + .003, width, true, strong); };
 
     // left: the stick, the Legion button, the cross, Menu and View below it
-    const left = pad(LEFT); shoulder(left, [[164, 22.4], [130, 32], [89, 46.6], [61, 59.6], [50, 68]], -1);
+    const left = pad(LEFT, 103.5); shoulder(left, [[164, 22.4], [130, 32], [89, 46.6], [61, 59.6], [50, 68], [42, 78], [36, 90], [31, 104]], 1, 'L');
     stick(left, 78, 113);
     key(left, turned([[116, 69.5], [121.5, 64], [142.5, 64], [148, 69.5], [142.5, 75], [121.5, 75]], 132, 69.5, 45));
     draw(left, circle(149, 54, 4.2, 20), up, .006);
@@ -404,28 +478,31 @@ export class Scene {
     draw(left, [[146.5, 328], [153, 328], [153, 333.5], [146.5, 333.5]], up, .005); draw(left, [[149.5, 328], [149.5, 325], [156, 325], [156, 330.5], [153, 330.5]], up, .005, false);
 
     // right: the quick access button, A B X Y with their letters, the stick, the touchpad
-    const right = pad(RIGHT); shoulder(right, [[836, 21.2], [846, 24], [905, 43.9], [940, 59.3], [950, 66.4]], 1);
+    const right = pad(RIGHT, 896); shoulder(right, [[836, 21.2], [846, 24], [905, 43.9], [940, 59.3], [950, 66.4], [957, 74], [962, 82], [966, 95], [968, 110], [968, 166]], -1, 'R');
     key(right, turned([[847, 66.5], [852.5, 61], [873.5, 61], [879, 66.5], [873.5, 72], [852.5, 72]], 863, 66.5, -45));
     draw(right, [[842, 49], [856, 49]], up, .005, false); draw(right, [[842, 56], [856, 56]], up, .005, false); draw(right, circle(852, 49, 2, 12), up, .005); draw(right, circle(846, 56, 2, 12), up, .005);
-    const LETTERS = { A: [[[-4.5, 6], [0, -6], [4.5, 6]], [[-2.8, 2], [2.8, 2]]], B: [[[-3.5, 6], [-3.5, -6], [1.5, -6], [3.5, -4.4], [3.5, -1.6], [1.5, 0], [-3.5, 0]], [[1.5, 0], [4, 1.6], [4, 4.4], [1.5, 6], [-3.5, 6]]], X: [[[-4.5, -6], [4.5, 6]], [[4.5, -6], [-4.5, 6]]], Y: [[[-4.5, -6], [0, 0], [4.5, -6]], [[0, 0], [0, 6]]] };
-    for (const [name, x, y] of [['Y', 914, 87], ['X', 886, 114], ['B', 941, 114], ['A', 914, 142]]) { key(right, circle(x, y, 13, 32), .035); for (const stroke of LETTERS[name]) draw(right, stroke.map(([a, b]) => [x + a, y + b]), TOP + .040, .007, false, strong); }
+    for (const [name, x, y] of [['Y', 914, 87], ['X', 886, 114], ['B', 941, 114], ['A', 914, 142]]) { key(right, circle(x, y, 13, 32), .035); for (const stroke of ABC[name]) draw(right, stroke.map(([a, b]) => [x + a, y + b]), TOP + .040, .007, false, strong); }
     stick(right, 873, 193);
     draw(right, round(834, 245, 91, 90, 4), up, .010, true, strong);
 
-    // behind: the triggers, Y1 and Y2 on the left; the wheel, Y3 and M3 on the right; the latches that let the controllers go
-    const low = -.28, behind = (g, list, high = .03, width = .008) => { g.add(new T.Mesh(block(list, low - high, low), dark)); draw(g, list, low - high - .003, width, true, strong); };
-    const trigger = [[166, 30.2], [156.8, 32.5], [98.2, 52.3], [64, 67.3], [55.9, 73.2], [56.8, 79], [61, 82.8], [67.9, 84], [166, 84]];
-    behind(left, trigger, .05); behind(right, trigger.map(([x, y]) => [1000 - x, y]), .05);
-    behind(left, round(132, 175, 35, 73, 9)); behind(left, round(132, 260, 35, 70, 9));
-    behind(right, round(832, 178, 35, 70, 10)); behind(right, round(879, 178, 52, 70, 9));
-    const MARKS = { Y: LETTERS.Y, M: [[[-5, 6], [-5, -6], [0, 2], [5, -6], [5, 6]]], 1: [[[-2.5, -3.5], [.5, -6], [.5, 6]]], 2: [[[-3.5, -3.5], [-1.5, -6], [1.5, -6], [3.5, -3.8], [3.5, -1.5], [-3.5, 6], [3.8, 6]]], 3: [[[-3.5, -6], [3.5, -6], [0, -1], [2.2, -.8], [3.6, 1], [3.6, 3.6], [1.8, 6], [-1.6, 6], [-3.6, 4.4]]] };
-    const name = (g, words, x, y) => [...words].forEach((one, n) => { for (const stroke of MARKS[one]) draw(g, stroke.map(([a, b]) => [x - (n ? 7 : -7) - a * .85, y + b * .85]), low - .036, .007, false, strong); });  // written to be read from behind
-    name(left, 'Y1', 149.5, 211.5); name(left, 'Y2', 149.5, 295); name(right, 'Y3', 849.5, 213); name(right, 'M3', 905, 213);
-    const wheel = turned(round(834, 104, 16, 34, 6), 842, 121, -28); behind(right, wheel, .05);
-    for (const y of [-11, -5.5, 0, 5.5, 11]) draw(right, turned([[836, 121 + y], [848, 121 + y]], 842, 121, -28), low - .055, .005, false, fine);
-    for (const [g, x] of [[left, 149], [right, 838]]) draw(g, round(x, 350, 13, 28, 5), low - .004, .006, true, fine);
-    // on the outer side of the right one: M1 and M2
-    for (const [y, h] of [[100, 65], [170, 68]]) { const shape = round(963, y, 17, h, 6); right.add(new T.Mesh(block(shape, -.16, -.02), dark)); draw(right, shape, -.017, .008, true, strong); draw(right, shape, -.163, .008, true, strong); }
+    // under the right one: the switch between OFF and FPS, and the eye of the laser below it
+    const under = face(right, 908.6, .014, 404.2, [56, 0, -21], [21, 0, 56]);
+    mark(under, round(-31, -11, 62, 22, 11), .009); mark(under, circle(0, 0, 9, 28), .009, true, glow); mark(under, round(-8, 26, 16, 16, 2), .009); mark(under, circle(0, 34, 4, 16), .008, true, glow);
+    mark(under, [[0, -6], [0, 6]], .012, false); write(under, 'FPS', .42, -19, 0, .005); write(under, 'OFF', .42, 19, 0, .005);
+
+    // behind: Y1 and Y2 on the left; the wheel, Y3 and M3 on the right; the latches that let the controllers go
+    left.on(round(132, 175, 35, 73, 9), .03, 'Y1', .85); left.on(round(132, 260, 35, 70, 9), .03, 'Y2', .85);
+    right.on(round(832, 178, 35, 70, 10), .03, 'Y3', .85); right.on(round(879, 178, 52, 70, 9), .03, 'M3', 1.1);
+    const wheel = right.on(turned(round(836, 106, 16, 34, 6), 844, 123, -28), .045);
+    for (const y of [-11, -5.5, 0, 5.5, 11]) mark(wheel, turned([[-7, y], [7, y]], 0, 0, 28), .005, false, fine);
+    left.on(round(149, 350, 13, 28, 5), .004, '', 1, .006); right.on(round(838, 350, 13, 28, 5), .004, '', 1, .006);
+    // on the outer side: M1, where RB comes down around the corner, all one piece; and M2 below it
+    const WIDE = -.088, side3 = (list, name, y) => { // seen from the side: [depth, place]
+      const f = face(right, 979.6, 0, 224, [0, 0, -1], [1, 0, 0]), flat = list.map(([h, at]) => [-Z(at) / S, -h / S]), solid = new T.ExtrudeGeometry(new T.Shape(flat.map(([x, y]) => new T.Vector2(x * S, -y * S))), { depth: 13 * S, bevelEnabled: false });
+      solid.rotateX(-Math.PI / 2); solid.translate(0, -13 * S, 0); f.add(new T.Mesh(solid, dark)); mark(f, flat, .009); write(f, name, 1.7, -Z(y) / S, 0, .009);
+    };
+    side3([[TOP - .01, 112], [TOP - .01, 168], [WIDE, 168], [WIDE, 120], [RIM, 112]], 'M1', 140);
+    side3([[TOP - .01, 173], [TOP - .01, 240], [.02, 252], [WIDE, 240], [WIDE, 173]], 'M2', 206);
   }
 
   /** ASUS ROG Flow Z13 (2022): the tablet with its kickstand, and the keyboard cover lying in front of it (ASUS spec sheet). */
@@ -490,9 +567,8 @@ export class Scene {
 
   /** Flies to a part, or back to the whole machine. `view` is one of the pages that are not a part. */
   focus(name, view) {
-    this.behind = false;
     const p = name && this.parts[name], wide = this.gl.domElement.clientWidth / Math.max(1, this.gl.domElement.clientHeight), narrow = wide < 1 ? 1.5 : wide < 1.3 ? 1.18 : 1, stand = this.stand;
-    this.aim = p ? name : null; this.hand.turn = this.hand.tilt = this.hand.vt = this.hand.vl = 0; this.zoom = 1;
+    this.aim = p ? name : null; this.settle(); this.calm = 0; this.whole = !p && !view; this.zoom = 1;
     if (p) { this.openGoal = 1; this.goal = { turn: stand ? -.3 : -.7, tilt: stand ? .12 : .5, far: (name === 'battery' || name === 'fans' ? 3.8 : 2.7) * narrow, shift: wide < 1 ? 0 : .2, rise: wide < 1 ? .2 : 0 }; }
     else if (view) { this.openGoal = view === 'computer' ? 1 : this.product ? .12 : .35; this.goal = { turn: view === 'processes' ? .6 : .5, tilt: stand ? .18 : view === 'sensors' ? 1.2 : .7, far: (view === 'computer' ? 10 : 9) * narrow, shift: wide < 1 ? 0 : .24, rise: wide < 1 ? .26 : 0 }; }
     else if (this.product) { this.openGoal = .03; this.goal = { turn: 0, tilt: this.product.tilt, far: this.product.far * narrow, shift: wide < 1 ? 0 : this.product.shift || 0, rise: this.product.rise }; } // a real machine: whole, from the front, as in the maker's photo
@@ -523,11 +599,18 @@ export class Scene {
     const back = color(.02); this.ground.setRGB(back[0] * .006, back[1] * .006, back[2] * .010); this.gl.setClearColor(this.ground, 1);
     this.revealed += dt; shared.uReveal.value = this.motion ? -3.2 + Math.min(1, this.revealed / 2.4) ** 1.3 * 9 : 9;
     if (shared.uPulse.value < 20) shared.uPulse.value += dt * 5.5;
-    this.tumbled += ((this.behind && this.product?.back ? 1 : 0) - this.tumbled) * soft(3.2); if (this.product?.back) this.body.rotation.z = this.tumbled * Math.PI;  // turned over, to see what is behind
     CASE.value += ((this.aim ? .16 : 1) - CASE.value) * soft(3);
     this.open += (this.openGoal - this.open) * soft(2.6);
     for (const l of this.layers) l.position.y = l.userData.y + l.userData.gap * this.open;
     const breathe = this.motion ? Math.sin(t * .7) * .035 : 0; this.body.position.y = ({ desktop: .35, tower: .62, allinone: .55 }[this.kind] ?? -.05) + breathe;
+    const body = this.body, pivot = V(0, 0, 0); this.calm += dt;
+    this.stance ||= body.quaternion.clone(); body.quaternion.copy(this.stance); body.position.x = body.position.z = 0;
+    if (this.aim && this.parts[this.aim]) this.parts[this.aim].anchor.getWorldPosition(pivot); else pivot.set(0, { laptop: .62, tower: .5, desktop: .25, allinone: .35 }[this.kind] ?? (this.product?.back ? body.position.y : .08), this.kind === 'tablet' ? .4 : 0);
+    const shows = this.motion && this.whole && this.product?.back && this.calm > 6; if (!shows) this.turning = null;
+    if (shows) this._show(dt);
+    else if (this.upright || this.calm > 12) this.spin.slerp(new T.Quaternion(), soft(3));
+    else if (this.calm > .05 && Math.abs(this.hand.x) + Math.abs(this.hand.y) > 1e-4) { const quiet = this.calm; this.hand.x *= Math.exp(-dt * 3); this.hand.y *= Math.exp(-dt * 3); this.roll(this.hand.x, this.hand.y); this.calm = quiet; } // it goes on a little after the finger
+    body.quaternion.premultiply(this.spin); body.position.sub(pivot).applyQuaternion(this.spin).add(pivot); body.updateMatrixWorld(true);
     for (const p of Object.values(this.parts)) {
       if (p.goal == null) continue;
       p.heat += (p.goal - p.heat) * soft(2); p.shown = (p.shown || 0) + ((p.load || 0) - (p.shown || 0)) * soft(3);
@@ -541,25 +624,24 @@ export class Scene {
     for (const l of this.links) {
       const s = l.stream;
       if (s.from) { // the air: it leaves as warm as the chips are
-        s.from.getWorldPosition(a); s.u.uA.value.copy(a); const up = this.stand; b.copy(a).add(up ? V(0, 1.4, .5) : V(0, .9, -2.4)); s.u.uB.value.copy(b); s.u.uC.value.copy(a).lerp(b, .45).add(up ? V(0, 0, .3) : V(0, -.1, 0)); s.goal = Math.min(1, (this.fans[s.fan]?.speed || 0) / 5200); s.u.uHeat.value = this.parts.cpu.heat;
+        s.from.getWorldPosition(a); s.u.uA.value.copy(a); const up = this.stand; b.copy(a).add((up ? V(0, 1.4, .5) : V(0, .9, -2.4)).applyQuaternion(this.spin)); s.u.uB.value.copy(b); s.u.uC.value.copy(a).lerp(b, .45).add(up ? V(0, 0, .3) : V(0, -.1, 0)); s.goal = Math.min(1, (this.fans[s.fan]?.speed || 0) / 5200); s.u.uHeat.value = this.parts.cpu.heat;
       } else {
         const from = this.parts[l.a], to = this.parts[l.b]; from.anchor.getWorldPosition(a); to.anchor.getWorldPosition(b); s.u.uA.value.copy(a); s.u.uB.value.copy(b);
-        s.u.uC.value.copy(a).add(b).multiplyScalar(.5).add(this.stand ? V(0, 0, l.arc) : V(0, l.arc, 0)); s.goal = Math.max(from.shown || 0, from.busy || 0) * .5 + (to.shown || 0) * .5; s.u.uHeat.value = .35 + .6 * Math.max(from.heat, to.heat) * .8;
+        s.u.uC.value.copy(a).add(b).multiplyScalar(.5).add((this.stand ? V(0, 0, l.arc) : V(0, l.arc, 0)).applyQuaternion(this.spin)); s.goal = Math.max(from.shown || 0, from.busy || 0) * .5 + (to.shown || 0) * .5; s.u.uHeat.value = .35 + .6 * Math.max(from.heat, to.heat) * .8;
       }
       if (this.motion) s.move(dt);
     }
     let n = 0;
     for (const [name, p] of Object.entries(this.parts)) if (n < 6 && name !== 'fans') { p.anchor.getWorldPosition(a); this.warm[n++].set(a.x, a.z, .10 + p.heat * .42 * (name === 'cpu' || name.startsWith('gpu') ? 1 : .4), name === 'battery' ? 1.6 : .9); }
     // the camera flies, and a hand can turn the machine while it does
-    const e = this.eye, g = this.goal, k = soft(2.4); this.calm += dt;
-    if (this.calm > .05) { this.hand.vt *= Math.exp(-dt * 3); this.hand.vl *= Math.exp(-dt * 5); this.hand.turn += this.hand.vt; this.hand.tilt += this.hand.vl; }
-    this.hand.tilt = Math.min(1.45 - g.tilt, Math.max(-.2 - g.tilt, this.hand.tilt));
-    const drift = this.motion && this.calm > 4 ? Math.sin(t * .16) * .16 : 0;
-    e.turn += (g.turn + this.hand.turn + drift - e.turn) * k * 1.4; e.tilt += (g.tilt + this.hand.tilt - e.tilt) * k * 1.4; e.far += (g.far * (this.zoom || 1) - e.far) * k; this.shift += (g.shift - this.shift) * k; this.rise += (g.rise - this.rise) * k;
-    if (this.aim && this.parts[this.aim]) this.parts[this.aim].anchor.getWorldPosition(a); else a.set(0, { laptop: .62, tower: .5, desktop: .25, allinone: .35 }[this.kind] ?? .08, this.kind === 'tablet' ? .4 : 0);
-    this.look.lerp(a, k);
+    const e = this.eye, g = this.goal, k = soft(2.4);
+    const drift = this.motion && this.calm > 4 && !shows ? Math.sin(t * .16) * .16 : 0;
+    e.turn += (g.turn + drift - e.turn) * k * 1.4; e.tilt += (g.tilt - e.tilt) * k * 1.4; e.far += (g.far * (this.zoom || 1) - e.far) * k; this.shift += (g.shift - this.shift) * k; this.rise += (g.rise - this.rise) * k;
+    this.look.lerp(pivot, k);
     this.camera.position.set(this.look.x + Math.sin(e.turn) * Math.cos(e.tilt) * e.far, this.look.y + Math.sin(e.tilt) * e.far, this.look.z + Math.cos(e.turn) * Math.cos(e.tilt) * e.far);
     this.camera.lookAt(this.look);
+    const away = !!this.product?.back && !!this.whole && V(0, 1, 0).applyQuaternion(body.quaternion).dot(V(0, 0, 0).subVectors(this.camera.position, this.look).normalize()) < .25;
+    if (away !== this.away) { this.away = away; this.turned?.(away); } // its front is not seen: nothing to point at
     const w = this.canvas.clientWidth, h = this.canvas.clientHeight; this.camera.setViewOffset(w, h, this.shift * w, this.rise * h, w, h);
     this.composer.render(dt);
   }
