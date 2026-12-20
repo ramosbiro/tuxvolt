@@ -34,6 +34,26 @@ function rim(heat = .55, strength = .8) {
     fragmentShader: `${PAINT}${SWEEP} uniform float uHeat,uStrength; void main(){float e=edge();if(e<0.)discard;vec3 c=paint(uHeat)*uStrength+paint(.95)*exp(-e*7.)+paint(.9)*ring()*1.4;gl_FragColor=vec4(c,1.);}` });
 }
 
+/** The body of a machine drawn in ink: dark, so that the lines over it are what is read. */
+function ink(strength = 1) {
+  return new T.ShaderMaterial({ polygonOffset: true, polygonOffsetFactor: 1.5, polygonOffsetUnits: 2, side: T.DoubleSide, uniforms: { ...shared, uStrength: { value: strength } }, vertexShader: VERTEX,
+    fragmentShader: `${PAINT}${SWEEP} uniform float uStrength; void main(){float e=edge();if(e<0.)discard;vec3 n=normalize(vNormalW),v=normalize(cameraPosition-vWorld);float f=pow(1.-abs(dot(n,v)),3.);
+      vec3 c=(vec3(.010,.013,.024)+paint(.2)*(.035+.05*max(n.y,0.)))*uStrength+paint(.4)*f*.12;c+=paint(.8)*exp(-e*9.)*.8+paint(.86)*ring()*.35;gl_FragColor=vec4(c,1.);}` });
+}
+/** A line with a width, lying flat: what a pen would leave. `points` are [x, z]. */
+function pen(points, width = .009, closed = false) {
+  const n = points.length, at = [], index = [], count = closed ? n : n - 1;
+  for (let i = 0; i < n; i++) {
+    const a = closed || i ? points[(i - 1 + n) % n] : points[i], b = points[i], c = closed || i < n - 1 ? points[(i + 1) % n] : points[i];
+    const way = (p, q) => { const x = q[0] - p[0], z = q[1] - p[1], l = Math.hypot(x, z); return l ? [x / l, z / l] : null; }, u = way(a, b) || way(b, c), v = way(b, c) || u;
+    let x = u[0] + v[0], z = u[1] + v[1]; const l = Math.hypot(x, z) || 1; x /= l; z /= l;
+    const reach = width / 2 / Math.max(.5, x * u[0] + z * u[1]);
+    at.push(b[0] - z * reach, 0, b[1] + x * reach, b[0] + z * reach, 0, b[1] - x * reach);
+  }
+  for (let i = 0; i < count; i++) { const a = i * 2, b = (i + 1) % n * 2; index.push(a, a + 1, b, b, a + 1, b + 1); }
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(at, 3)); g.setIndex(index); return g;
+}
+
 function plate(w, h, d, radius = .1) {
   const s = new T.Shape(), x = w / 2, y = d / 2, r = Math.min(radius, x, y);
   s.moveTo(-x + r, -y); s.lineTo(x - r, -y); s.quadraticCurveTo(x, -y, x, -y + r); s.lineTo(x, y - r); s.quadraticCurveTo(x, y, x - r, y); s.lineTo(-x + r, y); s.quadraticCurveTo(-x, y, -x, y - r); s.lineTo(-x, -y + r); s.quadraticCurveTo(-x, -y, -x + r, -y);
@@ -129,7 +149,7 @@ const PRODUCTS = {
   // Legion Go 8APU1: gamepad 210 × 131 × 20.1 mm, 298.83 × 131 × 40.7 mm with the controllers; 8.8" 16:10 screen
   // ROG Flow Z13 2022 (GZ301): tablet 302 × 204 × 12–15.9 mm, 13.4" 16:10; keyboard cover 302 × 220 × 5.6 mm
   'flow-z13-2022': { kind: 'tablet', size: [2.8, 1.86], cpu: [-.42, -.34, .52], gpu: [.42, -.34, .44], memory: [-.42, .12, .7, .16], disk: [.5, .1, .5, .16], battery: [0, .56, 2.4, .42], net: [-1.15, -.2, .24, .22], fans: [[-1.12, -.62, .3], [1.12, -.62, .3]], build: 'flowZ13', far: 9.6, tilt: .86, rise: .2 },
-  'legion-go': { kind: 'handheld', size: [2.0, 1.22], cpu: [-.22, -.12, .46], gpu: [.3, -.12, .3], memory: [-.22, .26, .5, .12], disk: [.42, .26, .42, .14], battery: [0, .44, 1.7, .26], net: [-.78, -.3, .2, .18], fans: [[.72, -.3, .26]], build: 'legionGo', far: 5.4, tilt: 1.02, rise: .05 },
+  'legion-go': { kind: 'handheld', size: [2.0, 1.22], cpu: [-.22, -.12, .46], gpu: [.3, -.12, .3], memory: [-.22, .26, .5, .12], disk: [.42, .26, .42, .14], battery: [0, .44, 1.7, .26], net: [-.78, -.3, .2, .18], fans: [[.72, -.3, .26]], build: 'legionGo', far: 6.5, tilt: 1.14, rise: .03, shift: -.075 },
 };
 
 export class Scene {
@@ -323,36 +343,73 @@ export class Scene {
     }
   }
 
-  /** Lenovo Legion Go: the tablet with its kickstand and vents, and the two controllers as they really are (PSREF photo). */
-  _legionGo(layer, line) {
-    const body = this.body, TW = 2.1, TD = 1.31, CW = .444, cx = TW / 2 + CW / 2 + .006, button = (r, h = .03) => solid(new T.CylinderGeometry(r, r, h, 24), chip(.55), null);
+  /**
+   * Lenovo Legion Go (8APU1, Z1 Extreme), drawn in ink over its own parts. The measures come from the front drawing of the whole
+   * machine, 1000 x 448 points for 298.8 x 131 mm: every number below is a place in that drawing.
+   */
+  _legionGo(layer) {
+    const body = this.body, S = .0032, X = x => (x - 499.5) * S, Z = y => (y - 224) * S, P = list => list.map(([x, y]) => [X(x), Z(y)]);
+    const strong = rim(.6, 1.15), fine = rim(.5, .8), glow = rim(.72, 1.7), dark = ink(), darker = ink(.6);
+    for (const m of [strong, fine, glow]) m.side = T.DoubleSide;
     body.rotation.set(0, 0, 0); body.position.y = 0;
-    // back: the shell, the grille of the fan across the top, the kickstand over most of the rest
-    const back = layer(solid(plate(TW, .06, TD, .12), chip(.16), line), -.18, -.46);
-    for (let i = 0; i < 9; i++) back.add(at(solid(plate(TW * .62, .012, .022, .01), chip(.3), null), 0, -.035, -TD * .36 + i * .04));
-    const stand = layer(solid(plate(TW * .9, .016, TD * .58, .05), chip(.14), line), -.3, -.7); stand.position.z = TD * .17; stand.rotation.x = .18;
-    // front: the glass and the 8.8" screen (189.5 × 118.4 mm)
-    const glass = layer(solid(plate(TW, .03, TD, .1), shell(.5, .8), line), .18, .62); glass.add(at(this._screen(1.895, 1.184), 0, .025, 0));
-    // the controllers: 44 mm wide, the grip going down to 40.7 mm at the back
-    [-1, 1].forEach(side => {
-      const pad = new T.Group(), x = side * cx;
-      pad.add(solid(plate(CW, .2, TD, .16), chip(.18), line));
-      pad.add(at(solid(plate(CW * .8, .2, TD * .64, .14), chip(.15), line), side * .03, -.2, TD * .12)); // the grip
-      pad.add(at(solid(plate(CW * .78, .07, .07, .03), chip(.2), line), 0, .06, -TD / 2 - .03)); // LB / RB on the top edge
-      pad.add(at(solid(plate(CW * .7, .16, .09, .04), chip(.17), line), side * .02, -.12, -TD / 2 - .02)); // the trigger behind it
-      if (side < 0) { // left: stick above, D-pad below, two function buttons by the screen
-        pad.add(at(button(.15, .03), 0, .115, -.27), at(button(.115, .07), 0, .15, -.27));
-        pad.add(at(solid(plate(.21, .03, .065, .015), chip(.55), null), 0, .115, .2), at(solid(plate(.065, .03, .21, .015), chip(.55), null), 0, .115, .2));
-        [-.06, .08].forEach(dx => pad.add(at(solid(plate(.07, .025, .035, .012), chip(.6), null), dx, .11, -.56)));
-      } else { // right: A B X Y above, stick below them, the touchpad (28.5 mm) and a function button
-        [[0, -.1], [.1, 0], [0, .1], [-.1, 0]].forEach(([dx, dz]) => pad.add(at(button(.042, .04), dx, .12, -.3 + dz)));
-        pad.add(at(button(.15, .03), 0, .115, .1), at(button(.115, .07), 0, .15, .1));
-        pad.add(at(solid(plate(.285, .012, .285, .03), shell(.55, .9), line), 0, .105, .43));
-        pad.add(at(solid(plate(.07, .025, .035, .012), chip(.6), null), .06, .11, -.56));
-        pad.add(at(solid(new T.CylinderGeometry(.05, .05, .05, 20).rotateZ(Math.PI / 2), chip(.6), null), .1, -.33, -.2)); // the mouse wheel at the back
-      }
-      layer(at(pad, x, 0, 0), .08, .3);
-    });
+    const draw = (to, list, y, width = .008, closed = true, material = fine) => { const m = new T.Mesh(pen(P(list), width, closed), material); m.position.y = y; to.add(m); return m; };
+    const circle = (x, y, r, n = 48) => Array.from({ length: n }, (_, i) => [x + r * Math.cos(i / n * 2 * Math.PI), y + r * Math.sin(i / n * 2 * Math.PI)]);
+    const round = (x, y, w, h, r) => [[x + w - r, y + r, -90], [x + w - r, y + h - r, 0], [x + r, y + h - r, 90], [x + r, y + r, 180]].flatMap(([cx, cy, from]) => Array.from({ length: 6 }, (_, i) => { const a = (from + i * 18) * Math.PI / 180; return [cx + r * Math.cos(a), cy + r * Math.sin(a)]; }));
+    const turned = (list, cx, cy, degrees) => { const a = degrees * Math.PI / 180, c = Math.cos(a), s = Math.sin(a); return list.map(([x, y]) => [cx + (x - cx) * c - (y - cy) * s, cy + (x - cx) * s + (y - cy) * c]); };
+    const block = (list, low, high) => { const s = new T.Shape(P(list).map(([x, z]) => new T.Vector2(x, -z))), g = new T.ExtrudeGeometry(s, { depth: high - low, bevelEnabled: false }); g.rotateX(-Math.PI / 2); g.translate(0, low, 0); return g; };
+    const around = (list, by) => { const n = list.length, cx = list.reduce((t, p) => t + p[0], 0) / n, cy = list.reduce((t, p) => t + p[1], 0) / n; return list.map(([x, y]) => [cx + (x - cx) * by, cy + (y - cy) * by]); };
+
+    // the back: the shell, the grille of the fan across the top, the kickstand over most of the rest
+    const frame = round(176, 21, 648, 406, 5);
+    const back = layer(new T.Group(), -.12, -.5); back.add(new T.Mesh(block(frame, -.03, .03), darker)); draw(back, frame, -.032, .009, true, fine); draw(back, frame, .032, .009, true, fine);
+    for (let i = 0; i < 8; i++) draw(back, [[300, 44 + i * 9], [700, 44 + i * 9]], .034, .006, false, fine);
+    const stand = layer(new T.Group(), -.2, -.75); stand.add(new T.Mesh(block(round(206, 214, 588, 196, 14), -.006, .006), darker)); draw(stand, round(206, 214, 588, 196, 14), .008, .008, true, fine);
+    // the front: only its lines, so that everything inside is seen through it. The screen is 189.5 x 118.4 mm
+    const glass = layer(new T.Group(), .1, .7); draw(glass, frame, 0, .013, true, strong); draw(glass, round(203, 39, 593, 370, 4), 0, .007, true, fine);
+    const trace = this._screen(1.895, 1.184); trace.position.y = -.002; glass.add(trace);
+    // what holds front and back together at the corners
+    const side = new T.Mesh(block(frame, -.15, .1), shell(.5, .7)); layer(side, 0, 0);
+
+    const LEFT = [[176, 21], [164, 22], [130, 32], [89, 47], [61, 60], [50, 68], [42, 78], [36, 90], [31, 102], [31, 346], [36, 358], [42, 370], [50, 380], [61, 388], [89, 401], [130, 416], [164, 426], [176, 427]];
+    const RIGHT = [[824, 21], [836, 21], [846, 24], [905, 44], [940, 59], [950, 66], [957, 74], [962, 82], [966, 95], [968, 110], [968, 338], [966, 353], [962, 366], [957, 374], [950, 382], [940, 389], [905, 404], [846, 424], [836, 427], [824, 427]];
+    const TOP = .1, up = TOP + .004;
+    const pad = shape => {
+      const g = new T.Group(); g.add(new T.Mesh(block(shape, -.12, TOP), dark)); draw(g, shape, up, .013, true, strong); draw(g, shape, -.12, .007, true, fine);
+      const grip = around(shape, .8); g.add(new T.Mesh(block(grip, -.28, -.12), darker)); draw(g, grip, -.28, .007, true, fine);  // the grip, deeper than the tablet
+      return layer(g, 0, .3);
+    };
+    /** LB / RB lie along the slope of the top; the trigger comes out behind them. */
+    const shoulder = (g, edge, out) => {
+      const far = by => edge.map(([x, y]) => [x + out * by * .45, y - by]);
+      for (const [low, high, by, width] of [[-.02, TOP - .01, 11, .009], [-.2, -.05, 24, .008]]) { const shape = [...edge, ...far(by).reverse()]; g.add(new T.Mesh(block(shape, low, high), dark)); draw(g, shape, high + .003, width, true, strong); }
+    };
+    const stick = (g, x, y) => {
+      draw(g, circle(x, y, 33), up, .016, true, glow);  // the ring of light
+      draw(g, circle(x, y, 28), up, .006, true, fine);
+      g.add(at(new T.Mesh(new T.CylinderGeometry(13 * S, 15 * S, .07, 32), dark), X(x), TOP + .035, Z(y)), at(new T.Mesh(new T.CylinderGeometry(21 * S, 20 * S, .03, 40), dark), X(x), TOP + .085, Z(y)));
+      draw(g, circle(x, y, 21), TOP + .104, .010, true, strong); draw(g, circle(x, y, 14), TOP + .104, .006, true, fine);
+    };
+    const key = (g, list, high = .022, width = .008) => { g.add(new T.Mesh(block(list, TOP, TOP + high), dark)); draw(g, list, TOP + high + .003, width, true, strong); };
+
+    // left: the stick, the Legion button, the cross, Menu and View below it
+    const left = pad(LEFT); shoulder(left, [[164, 22.4], [130, 32], [89, 46.6], [61, 59.6], [50, 68]], -1);
+    stick(left, 78, 113);
+    key(left, turned([[116, 69.5], [121.5, 64], [142.5, 64], [148, 69.5], [142.5, 75], [121.5, 75]], 132, 69.5, 45));
+    draw(left, circle(149, 54, 4.2, 20), up, .006);
+    const arm = [[106, 183], [106, 159], [110, 155], [126, 155], [130, 159], [130, 183], [118, 193]];
+    for (const turn of [0, 90, 180, 270]) key(left, turned(arm, 118, 193, turn), .03);
+    for (const y of [285, 330]) key(left, [[108, y - 6], [132, y - 6], [138, y], [132, y + 6], [108, y + 6], [102, y]], .016);
+    for (const y of [281.5, 285, 288.5]) draw(left, [[147.5, y], [155.5, y]], up, .005, false);
+    draw(left, [[146.5, 328], [153, 328], [153, 333.5], [146.5, 333.5]], up, .005); draw(left, [[149.5, 328], [149.5, 325], [156, 325], [156, 330.5], [153, 330.5]], up, .005, false);
+
+    // right: the quick access button, A B X Y with their letters, the stick, the touchpad
+    const right = pad(RIGHT); shoulder(right, [[836, 21.2], [846, 24], [905, 43.9], [940, 59.3], [950, 66.4]], 1);
+    key(right, turned([[847, 66.5], [852.5, 61], [873.5, 61], [879, 66.5], [873.5, 72], [852.5, 72]], 863, 66.5, -45));
+    draw(right, [[842, 49], [856, 49]], up, .005, false); draw(right, [[842, 56], [856, 56]], up, .005, false); draw(right, circle(852, 49, 2, 12), up, .005); draw(right, circle(846, 56, 2, 12), up, .005);
+    const LETTERS = { A: [[[-4.5, 6], [0, -6], [4.5, 6]], [[-2.8, 2], [2.8, 2]]], B: [[[-3.5, 6], [-3.5, -6], [1.5, -6], [3.5, -4.4], [3.5, -1.6], [1.5, 0], [-3.5, 0]], [[1.5, 0], [4, 1.6], [4, 4.4], [1.5, 6], [-3.5, 6]]], X: [[[-4.5, -6], [4.5, 6]], [[4.5, -6], [-4.5, 6]]], Y: [[[-4.5, -6], [0, 0], [4.5, -6]], [[0, 0], [0, 6]]] };
+    for (const [name, x, y] of [['Y', 914, 87], ['X', 886, 114], ['B', 941, 114], ['A', 914, 142]]) { key(right, circle(x, y, 13, 32), .035); for (const stroke of LETTERS[name]) draw(right, stroke.map(([a, b]) => [x + a, y + b]), TOP + .040, .007, false, strong); }
+    stick(right, 873, 193);
+    draw(right, round(834, 245, 91, 90, 4), up, .010, true, strong);
   }
 
   /** ASUS ROG Flow Z13 (2022): the tablet with its kickstand, and the keyboard cover lying in front of it (ASUS spec sheet). */
@@ -421,7 +478,7 @@ export class Scene {
     this.aim = p ? name : null; this.hand.turn = this.hand.tilt = this.hand.vt = this.hand.vl = 0; this.zoom = 1;
     if (p) { this.openGoal = 1; this.goal = { turn: stand ? -.3 : -.7, tilt: stand ? .12 : .5, far: (name === 'battery' || name === 'fans' ? 3.8 : 2.7) * narrow, shift: wide < 1 ? 0 : .2, rise: wide < 1 ? .2 : 0 }; }
     else if (view) { this.openGoal = view === 'computer' ? 1 : this.product ? .12 : .35; this.goal = { turn: view === 'processes' ? .6 : .5, tilt: stand ? .18 : view === 'sensors' ? 1.2 : .7, far: (view === 'computer' ? 10 : 9) * narrow, shift: wide < 1 ? 0 : .24, rise: wide < 1 ? .26 : 0 }; }
-    else if (this.product) { this.openGoal = .03; this.goal = { turn: 0, tilt: this.product.tilt, far: this.product.far * narrow, shift: 0, rise: this.product.rise }; } // a real machine: whole, from the front, as in the maker's photo
+    else if (this.product) { this.openGoal = .03; this.goal = { turn: 0, tilt: this.product.tilt, far: this.product.far * narrow, shift: wide < 1 ? 0 : this.product.shift || 0, rise: this.product.rise }; } // a real machine: whole, from the front, as in the maker's photo
     else { this.openGoal = .55; this.goal = { turn: this.kind === 'laptop' ? -.42 : -.5, tilt: stand ? .16 : .56, far: ({ desktop: 9.6, tower: 11.6, allinone: 9.6, mini: 7.2 }[this.kind] || (this.kind === 'laptop' ? 10.2 : this.kind === 'tablet' ? 9.4 : 8.8)) * narrow, shift: 0, rise: .085 }; }
   }
   /** Energy goes through the whole machine: a change of mode. */

@@ -111,4 +111,8 @@ body:not([data-view=machine]) #who{opacity:0;pointer-events:none}
 .fingers input[type=range]::-webkit-slider-thumb{width:32px;height:32px;margin-top:-12px}.fingers td{height:48px}
 .pad :focus,.pad #panel :focus{outline:3px solid var(--ink);outline-offset:4px;border-radius:12px}
 .pad .key:focus,.pad .sw:focus,.pad #back:focus{border-radius:28px}.pad #dock button:focus{outline-offset:-3px;border-radius:16px}.pad .swatch:focus{border-radius:50%}
-.pad #panel:focus{outline:none}.pad #panel input[type=range]:focus{outline-offset:-4px;border-radius:20px}.pad tr:focus{outline-offset:-3px}.dot.held{fill:var(--light)}
+.pad #panel:focus{outline:none}.pad #panel input[type=range]:focus{outline:none}
+/* a slider is framed together with its name and value, with room around: the bar never touches the frame */
+.fingers .rule{margin:24px 0 14px}.pad #panel .rule:has(>input[type=range]:focus),.pad #panel .ctl:has(>input[type=range]:focus){outline:3px solid var(--ink);outline-offset:10px;border-radius:8px}.fingers .ctl:has(>input[type=range]){padding:6px 0;margin-top:26px;border-top:0}.fingers .ctl:has(>input[type=range])>.note:empty{display:none}
+/* no arrow under a finger or with a controller: it comes back when a mouse moves */
+.bare,.bare *{cursor:none!important}.pad tr:focus{outline-offset:-3px}.dot.held{fill:var(--light)}

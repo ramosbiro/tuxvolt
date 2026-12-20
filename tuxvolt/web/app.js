@@ -429,7 +429,7 @@ function tint() { const s = document.documentElement.style, light = color(.8); s
 let built = '';
 function receive(message) {
   if (message.hello) {
-    hello = message.hello; config = hello.config; texts = hello.texts; digits = {}; body.classList.toggle('fingers', !!hello.fingers); document.documentElement.lang = hello.language.replace('_', '-'); document.documentElement.dir = /^(ar|fa|he|ur)/.test(hello.language) ? 'rtl' : 'ltr';
+    hello = message.hello; config = hello.config; texts = hello.texts; digits = {}; body.classList.toggle('fingers', !!hello.fingers); if (hello.fingers) hand.bare(); document.documentElement.lang = hello.language.replace('_', '-'); document.documentElement.dir = /^(ar|fa|he|ur)/.test(hello.language) ? 'rtl' : 'ltr';
     $('#who h1').textContent = hello.machine.name || hello.system.host || _('computer'); $('#who p').textContent = [hello.system.system, hello.system.kernel].filter(Boolean).join('   ');
     $('#dock').append(...Object.keys(PAGES).filter(p => !HAS[p] || HAS[p]()).map(p => { const b = el('button', { onclick: () => go(p), ariaLabel: _(p === 'machine' ? 'home' : p === 'lights' ? 'screen_lights' : p) }); b.dataset.page = p; b.innerHTML = `<svg viewBox="0 0 24 24">${ICONS[p]}</svg>`; b.append(el('span', { textContent: _(p === 'machine' ? 'home' : p === 'lights' ? 'screen_lights' : p) })); return b; }));
     dress(); modes(); light();

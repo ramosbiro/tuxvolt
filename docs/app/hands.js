@@ -60,6 +60,18 @@ export function hands(does) {
   addEventListener('click', e => { if (swallow && e.timeStamp - swallow < 350 && box(e.target)) { e.preventDefault(); e.stopPropagation(); } swallow = 0; }, true);
   addEventListener('dragstart', e => e.preventDefault());
 
+  // ---- the arrow of the mouse: only for who is using one ----
+
+  // a finger goes straight to its place and presses; a mouse gets there little by little, with nothing pressed
+  let steps = 0, moved = 0;
+  const bare = () => { steps = 0; body.classList.add('bare'); };
+  addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse' || body.classList.contains('fingers') && steps < 4) bare(); steps = 0; }, true);
+  addEventListener('pointermove', e => {
+    if (e.pointerType !== 'mouse' || e.buttons) { steps = 0; return; }
+    steps = e.timeStamp - moved < 120 ? steps + 1 : 1; moved = e.timeStamp;
+    if (steps > 6) body.classList.remove('bare');
+  }, true);
+
   // ---- where the controller is ----
 
   const seen = e => { const b = e.getBoundingClientRect(), s = getComputedStyle(e); return !e.disabled && b.width > 0 && b.height > 0 && s.visibility !== 'hidden' && s.pointerEvents !== 'none'; };
@@ -146,7 +158,7 @@ export function hands(does) {
     }
     if (!told && !document.hasFocus()) { down = on; walk = null; return; }
     const fresh = [...on].filter(n => !down.has(n)); down = on;
-    if (fresh.length || Math.hypot(x, y) > DEAD || Math.hypot(rx, ry) > .25) { body.classList.add('pad'); panel.style.scrollBehavior = ''; }
+    if (fresh.length || Math.hypot(x, y) > DEAD || Math.hypot(rx, ry) > .25) { body.classList.add('pad'); bare(); panel.style.scrollBehavior = ''; }
     for (const n of fresh) if (BUTTONS[n]) press[BUTTONS[n]]();
     const arrow = Object.keys(MOVES).find(n => on.has(+n)), way = arrow ? MOVES[arrow] : Math.hypot(x, y) > DEAD ? Math.abs(x) > Math.abs(y) ? [Math.sign(x), 0] : [0, Math.sign(y)] : null, name = way && way.join();
     if (!name) walk = null;
@@ -159,7 +171,7 @@ export function hands(does) {
   const start = () => { if (!polling) { polling = true; then = performance.now(); requestAnimationFrame(poll); } };
   const tell = list => {  // a button pressed and let go between two frames still counts
     const was = told || []; told = list;
-    list.forEach((p, i) => p.buttons.forEach((b, n) => { if (b > .5 && !(was[i]?.buttons[n] > .5) && !polling && BUTTONS[n]) { body.classList.add('pad'); press[BUTTONS[n]](); down.add(n); } }));
+    list.forEach((p, i) => p.buttons.forEach((b, n) => { if (b > .5 && !(was[i]?.buttons[n] > .5) && !polling && BUTTONS[n]) { body.classList.add('pad'); bare(); press[BUTTONS[n]](); down.add(n); } }));
     if (list.length) start();
   };
   addEventListener('gamepadconnected', start); if (pads().length) start();
@@ -172,7 +184,7 @@ export function hands(does) {
   });
 
   return {
-    pads: tell,
+    pads: tell, bare,
     /** Before the page is made again; what it gives back puts the focus and the scroll where they were. */
     keep() {
       const a = here(), n = a && panel.contains(a) ? [...panel.querySelectorAll(REACH)].indexOf(a) : -1, top = panel.scrollTop;
