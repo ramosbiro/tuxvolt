@@ -31,13 +31,16 @@ def find():
     return None
 
 
+def sticks(four):
+    return [0.0 if abs((v - 128) / 127) < .03 else round(max(-1, (v - 128) / 127), 3) for v in four]
+
+
 def buttons(data):
     """{on: [names], axes: [lx, ly, rx, ry], lt, rt, touch: [x, y] or None, wheel} of one report."""
-    axis = lambda v: 0.0 if abs((v - 128) / 127) < .03 else round(max(-1, (v - 128) / 127), 3)  # noqa: E731
     on = [name for at, names in BITS.items() for bit, name in enumerate(names) if name and data[at] >> bit & 1]
     wheel = data[25] - 128 if data[25] else 0
     x, y = struct.unpack_from(">HH", data, 26)
-    return {"on": on, "axes": [axis(v) for v in data[14:18]], "lt": round(data[22] / 255, 3), "rt": round(data[23] / 255, 3), "touch": [round(min(1, x / 1000), 3), round(min(1, y / 1000), 3)] if x or y else None, "wheel": wheel - 128 if 64 <= wheel <= 127 else wheel}
+    return {"on": on, "axes": sticks(data[14:18]), "lt": round(data[22] / 255, 3), "rt": round(data[23] / 255, 3), "touch": [round(min(1, x / 1000), 3), round(min(1, y / 1000), 3)] if x or y else None, "wheel": wheel - 128 if 64 <= wheel <= 127 else wheel}
 
 
 class Level:
@@ -81,7 +84,7 @@ def main():
     if not place:
         print('{"error": 1}', flush=True)
         return 1
-    wire, level, last, told, before = os.open(place, os.O_RDONLY), Level(), None, 0.0, None
+    wire, level, last, told, before, way = os.open(place, os.O_RDONLY), Level(), None, 0.0, None, []
     while True:
         ready, _w, _x = select.select([wire, sys.stdin], [], [], 5)
         if sys.stdin in ready:
@@ -98,10 +101,13 @@ def main():
         pull_x, pull_z, pull_y, turn_x, turn_z, turn_y = struct.unpack_from(">hhhhhh", data, 35)
         held = level.step((-pull_x, pull_y, pull_z), (-turn_x, turn_y, turn_z), min(.05, now - before) if before else .008, now)
         before = now
+        if not way or way[-1] != data[14:18]:
+            way = [*way[-31:], data[14:18]]  # where the sticks went between two messages: a fast turn would lose pieces of its circle
         if data[18:22] != (last or b"")[4:8] or data[14:30] != last and now - told > .015 or now - told > .04:
             last, told = data[14:30], now
             try:
-                print(json.dumps({**buttons(data), "held": held}, separators=(",", ":")), flush=True)
+                print(json.dumps({**buttons(data), "held": held, "way": [sticks(one) for one in way]}, separators=(",", ":")), flush=True)
+                way = []
             except BrokenPipeError:
                 return 0
 

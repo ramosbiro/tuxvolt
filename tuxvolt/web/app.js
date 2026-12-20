@@ -421,7 +421,7 @@ function felt(said) {
   if (!testing || said.error) return; scene.hands = said; proof.ran = true;
   for (const k of said.on) proof.keys.add(k);
   if (said.wheel) proof.keys.add('ROLL');
-  proof.sticks.forEach((s, n) => { const [x, y] = said.axes.slice(n * 2), far = Math.hypot(x, y); s.rest ||= far < .25 ? [x, y] : null; s.ends = [Math.max(s.ends[0], -x), Math.max(s.ends[1], x), Math.max(s.ends[2], -y), Math.max(s.ends[3], y)];
+  for (const axes of said.way?.length ? said.way : [said.axes]) proof.sticks.forEach((s, n) => { const [x, y] = axes.slice(n * 2), far = Math.hypot(x, y); s.rest ||= far < .25 ? [x, y] : null; s.ends = [Math.max(s.ends[0], -x), Math.max(s.ends[1], x), Math.max(s.ends[2], -y), Math.max(s.ends[3], y)];
     if (far > .3) { const at = (Math.atan2(y, x) / (2 * Math.PI) + 1) * SECTORS; for (const by of [-.5, 0, .5]) { const i = Math.round(at + by) % SECTORS; s.far[i] = Math.max(s.far[i], far); } } });
   proof.pulls.forEach((p, n) => { const v = n ? said.rt : said.lt; p.rest = Math.min(p.rest ?? 1, v); p.end = Math.max(p.end, v); });
   if (said.touch) { const [x, y] = said.touch, p = proof.pad; proof.pad = [Math.min(p[0], x), Math.max(p[1], x), Math.min(p[2], y), Math.max(p[3], y)]; }
