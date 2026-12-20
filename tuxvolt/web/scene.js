@@ -149,7 +149,7 @@ const PRODUCTS = {
   // Legion Go 8APU1: gamepad 210 × 131 × 20.1 mm, 298.83 × 131 × 40.7 mm with the controllers; 8.8" 16:10 screen
   // ROG Flow Z13 2022 (GZ301): tablet 302 × 204 × 12–15.9 mm, 13.4" 16:10; keyboard cover 302 × 220 × 5.6 mm
   'flow-z13-2022': { kind: 'tablet', size: [2.8, 1.86], cpu: [-.42, -.34, .52], gpu: [.42, -.34, .44], memory: [-.42, .12, .7, .16], disk: [.5, .1, .5, .16], battery: [0, .56, 2.4, .42], net: [-1.15, -.2, .24, .22], fans: [[-1.12, -.62, .3], [1.12, -.62, .3]], build: 'flowZ13', far: 9.6, tilt: .86, rise: .2 },
-  'legion-go': { kind: 'handheld', size: [2.0, 1.22], cpu: [-.22, -.12, .46], gpu: [.3, -.12, .3], memory: [-.22, .26, .5, .12], disk: [.42, .26, .42, .14], battery: [0, .44, 1.7, .26], net: [-.78, -.3, .2, .18], fans: [[.72, -.3, .26]], build: 'legionGo', far: 6.5, tilt: 1.14, rise: .03, shift: -.075 },
+  'legion-go': { kind: 'handheld', size: [2.0, 1.22], cpu: [-.22, -.12, .46], gpu: [.3, -.12, .3], memory: [-.22, .26, .5, .12], disk: [.42, .26, .42, .14], battery: [0, .44, 1.7, .26], net: [-.78, -.3, .2, .18], fans: [[.72, -.3, .26]], build: 'legionGo', far: 6.5, tilt: 1.14, rise: .03, shift: -.075, back: true },
 };
 
 export class Scene {
@@ -160,6 +160,7 @@ export class Scene {
     this.world = new T.Scene();
     this.camera = new T.PerspectiveCamera(34, 1, .1, 60);
     this.look = V(0, 0, 0); this.eye = { turn: -.55, tilt: .62, far: 8.4 }; this.goal = { look: V(0, 0, 0), turn: -.55, tilt: .62, far: 7.2, shift: 0, rise: 0 }; this.shift = 0; this.rise = 0;
+    this.tumbled = 0;
     this.hand = { turn: 0, tilt: 0, vt: 0, vl: 0 };
     this.open = 0; this.openGoal = .5; this.parts = {}; this.links = []; this.layers = []; this.fans = []; this.motion = true; this.started = 0; this.revealed = 0; this.calm = 0;
     const context = this.gl.getContext(), about = context.getExtension('WEBGL_debug_renderer_info'), soft = /swiftshader|llvmpipe|softpipe|software|basic render/i.test(about ? context.getParameter(about.UNMASKED_RENDERER_WEBGL) : ''); // no graphics card: the processor draws
@@ -362,8 +363,8 @@ export class Scene {
     // the back: the shell, the grille of the fan across the top, the kickstand over most of the rest
     const frame = round(176, 21, 648, 406, 5);
     const back = layer(new T.Group(), -.12, -.5); back.add(new T.Mesh(block(frame, -.03, .03), darker)); draw(back, frame, -.032, .009, true, fine); draw(back, frame, .032, .009, true, fine);
-    for (let i = 0; i < 8; i++) draw(back, [[300, 44 + i * 9], [700, 44 + i * 9]], .034, .006, false, fine);
-    const stand = layer(new T.Group(), -.2, -.75); stand.add(new T.Mesh(block(round(206, 214, 588, 196, 14), -.006, .006), darker)); draw(stand, round(206, 214, 588, 196, 14), .008, .008, true, fine);
+    for (let i = 0; i < 8; i++) for (const y of [-.034, .034]) draw(back, [[300, 44 + i * 9], [700, 44 + i * 9]], y, .006, false, fine);
+    const stand = layer(new T.Group(), -.2, -.75); stand.add(new T.Mesh(block(round(206, 214, 588, 196, 14), -.006, .006), darker)); for (const y of [-.008, .008]) draw(stand, round(206, 214, 588, 196, 14), y, .009, true, strong);
     // the front: only its lines, so that everything inside is seen through it. The screen is 189.5 x 118.4 mm
     const glass = layer(new T.Group(), .1, .7); draw(glass, frame, 0, .013, true, strong); draw(glass, round(203, 39, 593, 370, 4), 0, .007, true, fine);
     const trace = this._screen(1.895, 1.184); trace.position.y = -.002; glass.add(trace);
@@ -375,7 +376,7 @@ export class Scene {
     const TOP = .1, up = TOP + .004;
     const pad = shape => {
       const g = new T.Group(); g.add(new T.Mesh(block(shape, -.12, TOP), dark)); draw(g, shape, up, .013, true, strong); draw(g, shape, -.12, .007, true, fine);
-      const grip = around(shape, .8); g.add(new T.Mesh(block(grip, -.28, -.12), darker)); draw(g, grip, -.28, .007, true, fine);  // the grip, deeper than the tablet
+      const grip = around(shape, .95); g.add(new T.Mesh(block(grip, -.28, -.12), darker)); draw(g, grip, -.28, .007, true, fine);  // the grip, deeper than the tablet
       return layer(g, 0, .3);
     };
     /** LB / RB lie along the slope of the top; the trigger comes out behind them. */
@@ -410,6 +411,21 @@ export class Scene {
     for (const [name, x, y] of [['Y', 914, 87], ['X', 886, 114], ['B', 941, 114], ['A', 914, 142]]) { key(right, circle(x, y, 13, 32), .035); for (const stroke of LETTERS[name]) draw(right, stroke.map(([a, b]) => [x + a, y + b]), TOP + .040, .007, false, strong); }
     stick(right, 873, 193);
     draw(right, round(834, 245, 91, 90, 4), up, .010, true, strong);
+
+    // behind: the triggers, Y1 and Y2 on the left; the wheel, Y3 and M3 on the right; the latches that let the controllers go
+    const low = -.28, behind = (g, list, high = .03, width = .008) => { g.add(new T.Mesh(block(list, low - high, low), dark)); draw(g, list, low - high - .003, width, true, strong); };
+    const trigger = [[166, 30.2], [156.8, 32.5], [98.2, 52.3], [64, 67.3], [55.9, 73.2], [56.8, 79], [61, 82.8], [67.9, 84], [166, 84]];
+    behind(left, trigger, .05); behind(right, trigger.map(([x, y]) => [1000 - x, y]), .05);
+    behind(left, round(132, 175, 35, 73, 9)); behind(left, round(132, 260, 35, 70, 9));
+    behind(right, round(832, 178, 35, 70, 10)); behind(right, round(879, 178, 52, 70, 9));
+    const MARKS = { Y: LETTERS.Y, M: [[[-5, 6], [-5, -6], [0, 2], [5, -6], [5, 6]]], 1: [[[-2.5, -3.5], [.5, -6], [.5, 6]]], 2: [[[-3.5, -3.5], [-1.5, -6], [1.5, -6], [3.5, -3.8], [3.5, -1.5], [-3.5, 6], [3.8, 6]]], 3: [[[-3.5, -6], [3.5, -6], [0, -1], [2.2, -.8], [3.6, 1], [3.6, 3.6], [1.8, 6], [-1.6, 6], [-3.6, 4.4]]] };
+    const name = (g, words, x, y) => [...words].forEach((one, n) => { for (const stroke of MARKS[one]) draw(g, stroke.map(([a, b]) => [x - (n ? 7 : -7) - a * .85, y + b * .85]), low - .036, .007, false, strong); });  // written to be read from behind
+    name(left, 'Y1', 149.5, 211.5); name(left, 'Y2', 149.5, 295); name(right, 'Y3', 849.5, 213); name(right, 'M3', 905, 213);
+    const wheel = turned(round(834, 104, 16, 34, 6), 842, 121, -28); behind(right, wheel, .05);
+    for (const y of [-11, -5.5, 0, 5.5, 11]) draw(right, turned([[836, 121 + y], [848, 121 + y]], 842, 121, -28), low - .055, .005, false, fine);
+    for (const [g, x] of [[left, 149], [right, 838]]) draw(g, round(x, 350, 13, 28, 5), low - .004, .006, true, fine);
+    // on the outer side of the right one: M1 and M2
+    for (const [y, h] of [[100, 65], [170, 68]]) { const shape = round(963, y, 17, h, 6); right.add(new T.Mesh(block(shape, -.16, -.02), dark)); draw(right, shape, -.017, .008, true, strong); draw(right, shape, -.163, .008, true, strong); }
   }
 
   /** ASUS ROG Flow Z13 (2022): the tablet with its kickstand, and the keyboard cover lying in front of it (ASUS spec sheet). */
@@ -474,6 +490,7 @@ export class Scene {
 
   /** Flies to a part, or back to the whole machine. `view` is one of the pages that are not a part. */
   focus(name, view) {
+    this.behind = false;
     const p = name && this.parts[name], wide = this.gl.domElement.clientWidth / Math.max(1, this.gl.domElement.clientHeight), narrow = wide < 1 ? 1.5 : wide < 1.3 ? 1.18 : 1, stand = this.stand;
     this.aim = p ? name : null; this.hand.turn = this.hand.tilt = this.hand.vt = this.hand.vl = 0; this.zoom = 1;
     if (p) { this.openGoal = 1; this.goal = { turn: stand ? -.3 : -.7, tilt: stand ? .12 : .5, far: (name === 'battery' || name === 'fans' ? 3.8 : 2.7) * narrow, shift: wide < 1 ? 0 : .2, rise: wide < 1 ? .2 : 0 }; }
@@ -506,6 +523,7 @@ export class Scene {
     const back = color(.02); this.ground.setRGB(back[0] * .006, back[1] * .006, back[2] * .010); this.gl.setClearColor(this.ground, 1);
     this.revealed += dt; shared.uReveal.value = this.motion ? -3.2 + Math.min(1, this.revealed / 2.4) ** 1.3 * 9 : 9;
     if (shared.uPulse.value < 20) shared.uPulse.value += dt * 5.5;
+    this.tumbled += ((this.behind && this.product?.back ? 1 : 0) - this.tumbled) * soft(3.2); if (this.product?.back) this.body.rotation.z = this.tumbled * Math.PI;  // turned over, to see what is behind
     CASE.value += ((this.aim ? .16 : 1) - CASE.value) * soft(3);
     this.open += (this.openGoal - this.open) * soft(2.6);
     for (const l of this.layers) l.position.y = l.userData.y + l.userData.gap * this.open;

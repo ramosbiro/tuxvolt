@@ -116,3 +116,6 @@ body:not([data-view=machine]) #who{opacity:0;pointer-events:none}
 .fingers .rule{margin:24px 0 14px}.pad #panel .rule:has(>input[type=range]:focus),.pad #panel .ctl:has(>input[type=range]:focus){outline:3px solid var(--ink);outline-offset:10px;border-radius:8px}.fingers .ctl:has(>input[type=range]){padding:6px 0;margin-top:26px;border-top:0}.fingers .ctl:has(>input[type=range])>.note:empty{display:none}
 /* no arrow under a finger or with a controller: it comes back when a mouse moves */
 .bare,.bare *{cursor:none!important}.pad tr:focus{outline-offset:-3px}.dot.held{fill:var(--light)}
+/* to see the machine from behind */
+#turn{position:fixed;left:calc(50% + var(--side) / 2);bottom:34px;transform:translateX(-50%);backdrop-filter:blur(10px)}#turn:active{transform:translateX(-50%) scale(.96)}#turn[hidden]{display:none}
+#lines{transition:opacity .4s}.behind #lines{opacity:0}

@@ -77,7 +77,7 @@ export function hands(does) {
   const seen = e => { const b = e.getBoundingClientRect(), s = getComputedStyle(e); return !e.disabled && b.width > 0 && b.height > 0 && s.visibility !== 'hidden' && s.pointerEvents !== 'none'; };
   const all = root => [...root.querySelectorAll(REACH)].filter(seen);
   const home = () => ['machine', 'part'].includes(does.view());
-  const zone = () => does.view() === 'machine' ? [...all($('#tags')), ...all($('#modes'))] : does.view() === 'part' ? [$('#back'), ...all(panel)].filter(seen) : all(panel);
+  const zone = () => does.view() === 'machine' ? [...all($('#tags')), ...all($('#modes')), ...[$('#turn')].filter(seen)] : does.view() === 'part' ? [$('#back'), ...all(panel)].filter(seen) : all(panel);
   const here = () => { const a = document.activeElement; return a && a !== body && a !== panel && a.matches(REACH) ? a : null; };
   let held = null;  // a point of a fan curve, picked up with A
 
@@ -133,13 +133,13 @@ export function hands(does) {
   const press = {
     ok() { const a = here(); if (!a) return inside(); if (a.matches('.dot')) { held = held === a ? null : a; a.classList.toggle('held', !!held); return; } if (a.type === 'range') return; a.click(); if (dock.contains(a) && does.view() !== 'machine') inside(); },
     back() { const a = here(); if (held) { held.classList.remove('held'); held = null; return; } if (does.view() === 'part') return does.back(); if (a && !dock.contains(a) || !a) return toDock(); if (!home()) { does.back(); toDock(); } },
-    left() { does.step(-1); toDock(); }, right() { does.step(1); toDock(); },
+    left() { does.step(-1); toDock(); }, right() { does.step(1); toDock(); }, over() { does.over(); },
   };
 
   // ---- the controller ----
 
   // the numbers of the standard layout: https://w3c.github.io/gamepad/#remapping
-  const BUTTONS = { 0: 'ok', 1: 'back', 4: 'left', 5: 'right' }, MOVES = { 12: [0, -1], 13: [0, 1], 14: [-1, 0], 15: [1, 0] };
+  const BUTTONS = { 0: 'ok', 1: 'back', 4: 'left', 5: 'right', 3: 'over' }, MOVES = { 12: [0, -1], 13: [0, 1], 14: [-1, 0], 15: [1, 0] };
   let down = new Set(), walk = null, polling = false, then = 0;
   let told = null;  // what the program reads by itself (pad.py); in a browser, the browser knows
   const pads = () => told || [...(navigator.getGamepads?.() || [])].filter(p => p && p.connected);

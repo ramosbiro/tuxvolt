@@ -396,12 +396,17 @@ const ICONS = { machine: '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><pa
 /** A page only shows up when this machine has something for it. */
 const HAS = { fans: () => now?.fans?.length || hello.controls.some(c => c.kind === 'asus' && Object.keys(c.value.fans).length), battery: () => now?.battery || hello.controls.some(c => ['switch', 'care'].includes(c.kind)), lights: () => hello.controls.some(c => c.kind === 'range' || c.kind === 'asus' && (c.value.lights.length || Object.keys(c.value.settings).some(n => SCREEN.includes(n)))) };
 function go(where, id = null) {
-  if (where === view && id === part) { if (where === 'machine') scene.focus(null); return; }
+  if (where === view && id === part) { if (where === 'machine') { scene.focus(null); sides(); } return; }
   refresh?.leave?.(); refresh = null; view = where; part = id; body.dataset.view = where; panel.scrollTop = 0;
   back.hidden = where !== 'part'; back.lastChild.textContent = _('overview');
   if (where === 'part') { scene.focus(id); refresh = partPage(id); } else if (where === 'machine') { scene.focus(null); } else { scene.focus(null, where); refresh = PAGES[where](); }
-  refresh?.now?.(); light(); if (where !== 'machine') { panel.focus({ preventScroll: true }); send({ do: 'page', page: where }); }
+  refresh?.now?.(); light(); sides(); if (where !== 'machine') { panel.focus({ preventScroll: true }); send({ do: 'page', page: where }); }
 }
+// the machine turned over, for the ones drawn with what they have behind
+const over = $('#turn');
+function turnOver(on = !scene.behind) { if (view !== 'machine' || !scene.product?.back) return; scene.behind = on; scene.hand.turn = scene.hand.tilt = 0; sides(); }
+function sides() { body.classList.toggle('behind', view === 'machine' && !!scene.behind); over.hidden = view !== 'machine' || !scene.product?.back; over.textContent = _(scene.behind ? 'see_front' : 'see_back'); }
+over.addEventListener('click', () => turnOver());
 // back to the whole machine: the button, Esc, the back button of a mouse, Alt+Left, and a pinch that closes past the end
 const back = $('#back');
 back.addEventListener('click', () => go('machine'));
@@ -439,7 +444,7 @@ function receive(message) {
     remember('cpu', now.cpu.load); remember('memory', now.memory.load); remember('battery', now.battery?.watts); now.fans.forEach((f, n) => remember('fan.' + n, f[1])); now.graphics.forEach(g => remember('gpu.' + g.card, g.load ?? 0)); now.disks.forEach(d => remember('disk.' + d.name, d.load)); now.network.forEach(n => { remember(`net.${n.name}.received`, n.received); remember(`net.${n.name}.sent`, n.sent); });
     const info = { threads: hello.cpu.threads, efficient: hello.cpu.efficient, graphics: now.graphics.map(g => g.card), disks: now.disks.map(d => d.name), battery: !!now.battery, net: now.network[0]?.name, fans: now.fans.length }, same = JSON.stringify(info);
     if (same !== built) { built = same; scene.build(form(), { ...info, product: (config.form || 'auto') === 'auto' ? hello.machine.product : null }); resized = true; }
-    scene.feed(now); scene.history(history.cpu); tagAll(); refresh?.now?.();
+    sides(); scene.feed(now); scene.history(history.cpu); tagAll(); refresh?.now?.();
   }
   if (message.control) { const c = hello.controls.find(c => c.id === message.control.id); if (c) { const changed = c.value !== message.control.value; Object.assign(c, { value: message.control.value, said: ['asus', 'hhd', 'powerstation'].includes(c.kind) && message.control.worked ? _('asus_done') : message.control.worked === false ? _('did_not_take') : message.control.note ? _('holding_back', message.control.note) : '' }); if (message.control.worked === false) toast(_('did_not_take')); modes(); if (['performance', 'fans', 'battery', 'lights'].includes(view) && (changed || c.said || ['asus', 'hhd', 'powerstation'].includes(c.kind)) && c.kind !== 'range') rerender(); } }
   if (message.pads) hand.pads(message.pads);
@@ -471,7 +476,7 @@ scene.touched = id => id ? go('part', id) : view !== 'machine' && go('machine');
 scene.over = id => { $('#scene').classList.toggle('over', !!id); for (const [k, t] of tags) t.node.classList.toggle('lit', k === id); };
 
 const hand = hands({
-  go, view: () => view, back: () => go('machine'),
+  go, view: () => view, back: () => go('machine'), over: () => turnOver(),
   step(by) { const all = [...document.querySelectorAll('#dock button')].map(b => b.dataset.page); go(all[(all.indexOf(view === 'part' ? 'machine' : view) + by + all.length) % all.length]); },
   turn(x, y, near) { if (x || y) { scene.hand.turn += x * .0022; scene.hand.tilt += y * .0014; scene.calm = 0; } if (near) scene.zoom = Math.min(1.6, Math.max(.55, (scene.zoom || 1) * Math.exp(-near * .0012))); },
 });
