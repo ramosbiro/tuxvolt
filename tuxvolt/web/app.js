@@ -501,7 +501,7 @@ function paintScreen() {
 }
 function dial(canvas, s, x, y) {
   const g = canvas.getContext('2d'), r = canvas.width / 2, R = r - 10, whole = s.far.every(v => v > FULL); g.clearRect(0, 0, 2 * r, 2 * r); g.lineWidth = 2; g.strokeStyle = 'rgb(255 255 255/.22)'; g.beginPath(); g.arc(r, r, R, 0, 7); g.moveTo(r - R, r); g.lineTo(r + R, r); g.moveTo(r, r - R); g.lineTo(r, r + R); g.stroke();
-  g.beginPath(); s.far.forEach((v, n) => { const a = n / SECTORS * 2 * Math.PI, d = Math.min(1.08, v) * R; g[n ? 'lineTo' : 'moveTo'](r + Math.cos(a) * d, r + Math.sin(a) * d); }); g.closePath(); g.fillStyle = whole ? 'rgb(40 210 120/.35)' : 'rgb(59 175 255/.28)'; g.strokeStyle = whole ? 'rgb(60 235 140)' : 'rgb(59 175 255)'; g.fill(); g.stroke();
+  g.beginPath(); if (whole) g.arc(r, r, R, 0, 7); else s.far.forEach((v, n) => { const a = n / SECTORS * 2 * Math.PI, d = (v > FULL ? 1 : v) * R; g[n ? 'lineTo' : 'moveTo'](r + Math.cos(a) * d, r + Math.sin(a) * d); }); g.closePath(); g.fillStyle = whole ? 'rgb(40 210 120/.35)' : 'rgb(59 175 255/.28)'; g.strokeStyle = whole ? 'rgb(60 235 140)' : 'rgb(59 175 255)'; g.fill(); g.stroke();
   g.fillStyle = '#ffcf6b'; g.beginPath(); g.arc(r + x * R, r + y * R, 10, 0, 7); g.fill();
 }
 function padPage() {
