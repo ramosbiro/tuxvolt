@@ -36,6 +36,7 @@ function glideAll(dt) {
 
 // ---- the labels around the machine -----------------------------------------
 
+let fastest = 6000;  // the bar of the fans is full at the fastest they were seen
 const tags = new Map(), lines = $('#lines'), NS = 'http://www.w3.org/2000/svg';
 function wanted() {
   const gpu = now.graphics[0] && 'gpu.' + now.graphics[0].card, disk = now.disks[0] && 'disk.' + now.disks[0].name, net = now.network[0] && 'net.' + now.network[0].name, fans = now.fans.length && 'fans', power = now.battery ? 'battery' : net;
@@ -48,7 +49,7 @@ function tell(id) {
   if (kind === 'memory') return { title: _('memory'), n: now.memory.load, unit: '%', sub: ['', `${size(now.memory.used)} / ${size(now.memory.total, 0)}`] };
   if (kind === 'gpu') { const g = now.graphics.find(g => g.card === name); if (!g) return null; return g.load == null ? { title: g.name, words: _(g.state === 'awake' ? 'no_reading' : g.state), share: 0, sub: ['', ''] } : { title: g.name, n: g.load, unit: '%', sub: [warm(g.temperature), g.watts && `${num(g.watts)} W`], heat: g.temperature }; }
   if (kind === 'disk') { const d = now.disks.find(d => d.name === name); if (!d) return null; return { title: d.model, n: d.load, unit: '%', sub: [warm(d.temperature), `${size(d.read + d.write)}/s`], heat: d.temperature }; }
-  if (kind === 'fans') { const top = Math.max(...now.fans.map(f => f[1])); return { title: _('fans'), n: top, unit: 'rpm', share: top / 6000, sub: ['', now.fans.length > 1 ? now.fans.slice(0, 3).map(f => num(f[1])).join('  ') : ''] }; }
+  if (kind === 'fans') { const top = Math.max(...now.fans.map(f => f[1])); return { title: _('fans'), n: top, unit: 'rpm', share: top / (fastest = Math.max(fastest, top)), sub: ['', now.fans.length > 1 ? now.fans.slice(0, 3).map(f => num(f[1])).join('  ') : ''] }; }
   if (kind === 'battery') { const b = now.battery; if (!b) return null; return { title: _('battery'), n: b.level, unit: '%', sub: ['', [b.watts > .5 && `${num(b.watts, 1)} W`, _({ discharging: 'on_battery', charging: 'charging', full: 'full' }[b.state] || 'plugged')].filter(Boolean).join('  ')] }; }
   const n = now.network.find(n => n.name === name); if (!n) return null;
   const amount = size(n.received).split(' '); return { title: `${_(n.kind)}  ${n.name}`, n: parseFloat((n.received / 1024 ** ['B', 'KB', 'MB', 'GB'].indexOf(amount[1])).toFixed(1)), d: 1, unit: amount[1] + '/s', share: Math.min(1, Math.log10(1 + n.received / 1e4) / 4), sub: ['', `↑ ${size(n.sent)}/s`] };
@@ -429,7 +430,7 @@ function tint() { const s = document.documentElement.style, light = color(.8); s
 let built = '';
 function receive(message) {
   if (message.hello) {
-    hello = message.hello; config = hello.config; texts = hello.texts; digits = {}; body.classList.toggle('fingers', !!hello.fingers); if (hello.fingers) hand.bare(); document.documentElement.lang = hello.language.replace('_', '-'); document.documentElement.dir = /^(ar|fa|he|ur)/.test(hello.language) ? 'rtl' : 'ltr';
+    hello = message.hello; config = hello.config; texts = hello.texts; digits = {}; body.classList.toggle('fingers', !!hello.fingers); if (hello.fingers) { hand.bare(); scene.budget = 1.7e6; scene.resize(); } document.documentElement.lang = hello.language.replace('_', '-'); document.documentElement.dir = /^(ar|fa|he|ur)/.test(hello.language) ? 'rtl' : 'ltr';
     $('#who h1').textContent = hello.machine.name || hello.system.host || _('computer'); $('#who p').textContent = [hello.system.system, hello.system.kernel].filter(Boolean).join('   ');
     $('#dock').append(...Object.keys(PAGES).filter(p => !HAS[p] || HAS[p]()).map(p => { const b = el('button', { onclick: () => go(p), ariaLabel: _(p === 'machine' ? 'home' : p === 'lights' ? 'screen_lights' : p) }); b.dataset.page = p; b.innerHTML = `<svg viewBox="0 0 24 24">${ICONS[p]}</svg>`; b.append(el('span', { textContent: _(p === 'machine' ? 'home' : p === 'lights' ? 'screen_lights' : p) })); return b; }));
     dress(); modes(); light();
@@ -461,6 +462,7 @@ function frame(time) {
   const dt = Math.min(.1, (time - last) / 1000);
   if (resized) fit(); else if (config.motion === false && time - last < 200) return; // without movement, a few times a second are enough
   else if (document.hidden || bridge && (!document.hasFocus() || now?.battery?.state === 'discharging' && scene.calm > 5) && !scene.fixed && (skip ^= 1)) return; // half as often on battery, or behind another window
+  if (hello?.fingers && !resized && time - last < (scene.calm > 1.2 && scene.revealed > 4 ? 31 : 15)) return; // a handheld: the picture must not spend what the games need
   last = time; if (!now) return;
   slow += (dt - slow) * .12; if (!scene.fixed && slow > .042 && scene.quality > .5 && scene.revealed > 1.5) { scene.lighter(); slow = .02; scene.resize(); } // a modest card gets a lighter picture
   scene.frame(dt); glideAll(dt); connect(); if (view !== 'machine') refresh?.frame?.(); if (still < 60) { tint(); still++; }

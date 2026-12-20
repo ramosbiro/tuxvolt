@@ -107,7 +107,7 @@ class Fan {
     this.ring = new T.Mesh(new T.TorusGeometry(radius, .012, 8, 64), rim(.34, 1)); this.ring.rotation.x = Math.PI / 2;
     this.group.add(this.blades, this.ring);
   }
-  move(dt) { this.blades.rotation.y -= dt * Math.min(16, this.speed / 190); }
+  move(dt) { this.blades.rotation.y -= dt * Math.min(7.5, this.speed / 400); }
 }
 
 /** Light that runs along a curve, as fast as what it stands for: current, data, air. */
@@ -622,7 +622,7 @@ export class Scene {
   where(name) { const p = this.parts[name]; if (!p) return null; const v = p.anchor.getWorldPosition(V(0, 0, 0)).project(this.camera), w = this.canvas.clientWidth, h = this.canvas.clientHeight; return [(v.x + 1) / 2 * w, (1 - v.y) / 2 * h]; }
 
   resize() {
-    const w = this.canvas.clientWidth, h = this.canvas.clientHeight, ratio = Math.min(window.devicePixelRatio || 1, 2) * this.quality;
+    const w = this.canvas.clientWidth, h = this.canvas.clientHeight, ratio = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt((this.budget || 1e9) / Math.max(1, w * h))) * this.quality;
     if (!w || !h || this.sized === [w, h, ratio].join()) return;
     this.sized = [w, h, ratio].join();
     this.gl.setPixelRatio(ratio); this.gl.setSize(w, h, false); this.composer.setPixelRatio(ratio); this.composer.setSize(w, h);

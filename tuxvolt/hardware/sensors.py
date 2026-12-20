@@ -38,4 +38,6 @@ class Sensors:
 
 def fans(chips):
     """Only the fans, one after the other: [(label, turns per minute)]."""
-    return [(one["label"] or f"#{one['number']}", one["value"]) for chip in chips for one in chip["sensors"] if one["kind"] == "fan"]
+    # this driver, told to show every fan, also shows the ones the machine does not have: they never turn
+    ghost = lambda chip, one: chip["chip"] == "lenovo_wmi_other" and one["number"] > 1 and not one["value"]
+    return [(one["label"] or f"#{one['number']}", one["value"]) for chip in chips for one in chip["sensors"] if one["kind"] == "fan" and not ghost(chip, one)]
