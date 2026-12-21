@@ -62,6 +62,29 @@ def report():
         print("All firmware attributes: " + (" ".join(files.list(asus.ARMOURY)) or "none"))
 
 
+def without_overlay(preload):
+    """What is left of LD_PRELOAD without the overlay of Steam."""
+    return ":".join(one for one in preload.replace(" ", ":").split(":") if one and not one.endswith("gameoverlayrenderer.so"))
+
+
+def _leave_overlay():
+    """Steam puts its overlay inside whatever it opens. After half an hour it held the window for 50 ms several times a
+    second, waiting for itself. The program starts again without it, in the same process, and Steam still sees it open."""
+    import os
+    preload = os.environ.get("LD_PRELOAD", "")
+    if "gameoverlayrenderer.so" not in preload:
+        return
+    left = without_overlay(preload)
+    if left:
+        os.environ["LD_PRELOAD"] = left
+    else:
+        del os.environ["LD_PRELOAD"]
+    try:
+        os.execv(sys.executable, [sys.executable, *sys.orig_argv[1:]])
+    except OSError:
+        pass  # with the overlay, then
+
+
 def main():
     words = sys.argv[1:]
     if "--version" in words:
@@ -80,6 +103,7 @@ def main():
     elif words and words[0] in ("--help", "-h"):
         print("tuxvolt            opens the window\ntuxvolt report     the computer in text\ntuxvolt --background  the automations, without the window\ntuxvolt --version")
     else:
+        _leave_overlay()
         from .app import App
         sys.exit(App().run(sys.argv))
 

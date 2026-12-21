@@ -6,6 +6,7 @@ import tempfile
 import unittest
 
 from tuxvolt import controls, i18n
+from tuxvolt.__main__ import without_overlay
 from tuxvolt.config import Config
 from tuxvolt.facts import disk_size, size
 from tuxvolt.update import newest, numbers
@@ -59,6 +60,10 @@ class SmallThings(unittest.TestCase):
         sums = "a" * 64 + "  tuxvolt_0.2.0_all.deb\n" + "b" * 64 + "  tuxvolt-0.2.0-1.noarch.rpm\n"
         self.assertEqual(newest(sums, "rpm"), ("0.2.0", "tuxvolt-0.2.0-1.noarch.rpm", "b" * 64))
         self.assertGreater(numbers("0.10.0"), numbers("0.9.9"))
+
+    def test_the_overlay_of_steam_stays_out(self):
+        self.assertEqual(without_overlay("/a/steamrt64/gameoverlayrenderer.so:/a/steamrt32/gameoverlayrenderer.so"), "")
+        self.assertEqual(without_overlay("/a/gameoverlayrenderer.so:/b/other.so"), "/b/other.so")
 
     def test_the_screen_is_never_left_black(self):
         class Service:
