@@ -29,7 +29,7 @@ function glideAll(dt) {
     g.v += (g.goal - g.v) * k; g.s += (g.share - g.s) * k;
     const words = num(Math.abs(g.goal - g.v) < .05 ? g.goal : g.v, g.d);
     if (g.t.data !== words) g.t.data = words;
-    const w = Math.round(320 + 480 * g.s), s = Math.round(70 + 52 * g.s);
+    const w = 640, s = 92; // every number alike: how much is shown by the bar, not by the thickness of the figure
     if (g.w !== w || g.x !== s) { g.w = w; g.x = s; node.style.fontWeight = w; node.style.fontStretch = s + '%'; }
   }
 }
@@ -54,7 +54,7 @@ function speed(b) {
 function tell(id) {
   const [kind, ...rest] = id.split('.'), name = rest.join('.');
   if (kind === 'screen') { const c = hello.controls.find(c => c.id === 'screen'), rate = hello.controls.flatMap(c => c.kind === 'items' ? c.value : []).find(i => i.key === 'refresh')?.value; return { title: _('screen'), model: scene.product?.panel, n: c ? Math.round(100 * c.value / c.top) : 0, unit: '%', sub: ['', [rate && `${rate} Hz`, _('screen_light')].filter(Boolean).join('  ')] }; }
-  if (kind === 'pad') { const p = padState; return p ? { title: _('controller'), model: scene.product?.pads, n: Math.min(p.left, p.right), unit: '%', sub: ['', `◀ ${num(p.left)}%   ${num(p.right)}% ▶`] } : { title: _('controller'), model: scene.product?.pads, words: '…', share: 0, sub: ['', ''] }; }
+  if (kind === 'pad') { const p = padState, side = n => padSide(p, n), charge = n => side(n) === 'pad_off' ? '—' : `${num(n ? p.right : p.left)}%`; return p ? { title: _('controller'), model: _('battery'), words: `${charge(0)} ${charge(1)}`, bold: true, share: Math.min(p.left, p.right) / 100, sub: ['', `${_(side(0))}  |  ${_(side(1))}`] } : { title: _('controller'), model: _('battery'), words: '…', share: 0, sub: ['', ''] }; }
   if (kind === 'system') { const up = Math.round(hello.system.up + (performance.now() - started) / 1000), d = Math.floor(up / 86400), h = Math.floor(up % 86400 / 3600), m = Math.floor(up % 3600 / 60); return { title: _('system'), model: hello.system.kernel, words: hello.system.system || 'Linux', share: 0, sub: ['', `${_('running_for')} ${d ? d + ' d ' : ''}${h} h ${m} min`] }; }
   if (kind === 'cpu') return { title: _('processor'), model: hello.cpu.name, n: now.cpu.load, unit: '%', sub: [warm(now.cpu.temperature), now.cpu.clock && `${num(now.cpu.clock, 2)} GHz`], heat: now.cpu.temperature };
   if (kind === 'memory') return { title: _('ram'), model: scene.product?.ram, n: now.memory.load, unit: '%', sub: ['', `${size(now.memory.used)} / ${size(now.memory.total, 0)}`] };
@@ -88,7 +88,7 @@ function tagAll() {
     const says = tell(id); if (!says) continue;
     const [title, n, sub, bar] = t.node.children, share = says.share ?? says.n / 100;
     if (title.textContent !== says.title) title.textContent = says.title; if ((title.dataset.model || '') !== (says.model || '')) title.dataset.model = says.model || '';
-    if (says.words) { gliding.delete(n); n.textContent = says.words; n.style.fontWeight = 350; n.style.fontStretch = '80%'; } else glide(n, says.n, says.unit, share, says.d);
+    if (says.words) { gliding.delete(n); if (says.bold) n.replaceChildren(...says.words.split(/(%)/).filter(Boolean).map(w => w === '%' ? el('small', { textContent: '%' }) : document.createTextNode(w))); else n.textContent = says.words; n.style.fontWeight = says.bold ? 640 : 350; n.style.fontStretch = says.bold ? '92%' : '80%'; } else glide(n, says.n, says.unit, share, says.d);
     sub.children[0].textContent = says.sub[0] || ''; sub.children[1].textContent = says.sub[1] || ''; sub.children[0].style.color = says.heat > 62 ? css(heatOf(says.heat)) : '';
     bar.style.setProperty('--v', Math.max(.02, share)); t.node.setAttribute('aria-label', `${says.title}: ${says.words || num(says.n) + says.unit}`);
   }

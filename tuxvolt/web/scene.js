@@ -847,7 +847,7 @@ export class Scene {
   /** The light of the sticks and of the screen, and what the hands do to the controllers. */
   _held(t, dt, soft) {
     this.clock = t;
-    const L = this.lamp, shown = this.star === 'lights' ? 1 : this.star === 'pad' ? .7 : this.aim ? .1 : .4;
+    const L = this.lamp, dawn = this.motion ? Math.min(1, Math.max(0, (this.revealed - 2.4) / .8)) : 1, shown = (this.star === 'lights' ? 1 : this.star === 'pad' ? .7 : this.aim ? .1 : .4) * dawn; // the lights come on once the machine is drawn
     for (const ring of this.rings) {
       const speed = .15 + (L?.speed ?? 50) / 100 * 1.4; let on = L?.on ? (L.light / 100) ** .6 * shown : 0; const move = this.motion ? t * speed : 0;
       const u = ring.uniforms, ink2 = u.uColor.value; u.uAll.value = +(L?.effect === 'rainbow'); u.uTurn.value = move * .35 % 1; if (L?.effect === 'rainbow' || L?.effect === 'chroma') ink2.setHSL(move * .35 % 1, 1, .5); else { ink2.setRGB(...(L?.color || [0, 0, 0]).map(v => (v / 100) ** 1.6)); if (L?.effect === 'breathe') on *= .5 + .5 * Math.sin(move * 2.4); }
