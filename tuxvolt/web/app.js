@@ -152,26 +152,27 @@ function partPage(id) {
   const jump = by => { const all = order(); go('part', all[(all.indexOf(id) + by + all.length) % all.length]); };
   title.textContent = tell(id)?.title ?? '';
   const grid = kind === 'cpu' && el('div', { className: 'threads' }, ...now.cpu.threads.map((v, i) => el('i', {}, el('span', { textContent: hello.cpu.efficient.includes(i) ? `${i} E` : i }))));
-  panel.replaceChildren(turn, title, what, el('div', { className: 'big' }, n, side), line, ...(grid ? [grid] : []), dl);
+  const hero = card(el('div', { className: 'big' }, n, side), line, grid), sheet = card(dl);
+  panel.replaceChildren(turn, title, what, hero, sheet);
   keep = {}; what.textContent = ((kind === 'cpu' ? hello.cpu.full || hello.cpu.name : tell(id)?.model) || '').replace(/\((R|TM)\)/g, '');
   const slow = kind === 'battery' && el('p', { className: 'note', hidden: true, textContent: _('speed_slow_note') }); if (slow) line.after(slow);
   const split = kind === 'memory' && el('div', { className: 'split' }, el('div', { className: 'bar4' }, ...[1, 2, 3, 4].map(() => el('i'))), el('ul', {}, ...[1, 2, 3, 4].map(() => el('li', {}, el('i'), el('span'), el('b')))));
-  if (split) line.after(split);
-  const plate = hello.profile?.find(one => one[2] === id)?.[1], about = plate && facts(); if (about) { about.classList.add('more'); panel.append(about); }
+  if (split) hero.after(card(split));
+  const plate = hello.profile?.find(one => one[2] === id)?.[1], about = plate && facts(); 
   const series = { cpu: ['cpu'], memory: ['memory'], battery: ['battery'], fans: now.fans.slice(0, 2).map((f, i) => 'fan.' + i) }[kind] || (kind === 'net' ? [`${id}.received`, `${id}.sent`] : [id]);
   const top = ['net', 'battery', 'fans'].includes(kind) ? null : 100, unit = { net: v => `${size(v)}/s`, battery: v => `${num(v)} W`, fans: v => `${num(v)} rpm` }[kind] || (v => `${num(v)}%`);
-  const pieces = kind === 'disk' && el('div', { className: 'pieces' }); if (pieces) line.after(pieces);
+  const pieces = kind === 'disk' && el('div', { className: 'pieces' }); const parted = pieces && card(pieces); if (parted) { parted.hidden = true; hero.after(parted); }
   let drawn = '';
   const divide = () => {
-    const found = hello.profile?.find(one => one[2] === id)?.[3], same = JSON.stringify(found); if (!found?.parts.length || same === drawn) return; drawn = same; const all = found.parts.reduce((t, p) => t + p.size, 0);
+    const found = hello.profile?.find(one => one[2] === id)?.[3], same = JSON.stringify(found); if (!found?.parts.length || same === drawn) return; drawn = same; parted.hidden = false; const all = found.parts.reduce((t, p) => t + p.size, 0);
     pieces.replaceChildren(el('h4', { textContent: `${_('partitions')}  ${found.table}` }), el('div', { className: 'bar4' }, ...found.parts.map(p => { const i = el('i', {}, el('u')); i.style.flex = Math.max(.02, p.size / all); i.firstChild.style.width = `${p.room ? 100 * p.used / p.room : 0}%`; return i; })),
       ...found.parts.map(p => { const full = p.room ? p.used / p.room : 0, one = el('div', { className: 'piece' + (full > .9 ? ' full' : '') }, el('b', { textContent: p.label || p.name }), el('span', { textContent: p.room ? `${size(p.used)} / ${size(p.room)}  ${num(100 * full)}%` : size(p.size) }), el('small', { textContent: [p.name, p.system, p.where].filter(Boolean).join('  ·  ') })); return one; }));
   };
   const days = Object.entries(hello.battery_days || {}), past = kind === 'battery' && days.length > 1 && block(_('battery_history'), null, el('p', { textContent: _('battery_history_text', days[0][0].split('-').reverse().join('/'), num(days[0][1][0], 1), num(days[days.length - 1][1][0], 1), days.length) }));
-  if (kind === 'battery') { dl.before(...made(kind).filter(Boolean)); dl.classList.add('after'); } // what can be changed comes before what can only be read
-  panel.append(...[...(kind === 'battery' ? [] : made(kind)), ...itemBlocks(kind), past].filter(Boolean));
-  const lists = { cpu: ['cpu'], gpu: ['gpu'], memory: ['cpu', 'gpu'] }[kind]?.map(of => { const list = el('ul', { className: 'users' }); list.of = of; return [list, el('div', { className: 'owners' }, el('h4', { textContent: `${_('ram')}: ${_(of === 'cpu' ? 'ram_programs' : 'ram_graphics')}` }), list)]; }) || [];
-  if (lists.length) dl.after(...lists.map(l => l[1]));
+  sheet.before(...[...made(kind), ...itemBlocks(kind)].filter(Boolean)); // what can be changed comes before what can only be read
+  const lists = { cpu: ['cpu'], gpu: ['gpu'], memory: ['cpu', 'gpu'] }[kind]?.map(of => { const list = el('ul', { className: 'users' }); list.of = of; return [list, el('section', { className: 'ctl card plain owners' }, el('h4', { textContent: `${_('ram')}: ${_(of === 'cpu' ? 'ram_programs' : 'ram_graphics')}` }), list)]; }) || [];
+  if (lists.length) sheet.after(...lists.map(l => l[1]));
+  panel.append(...[about && card(about), past].filter(Boolean));
   const owners = () => lists.forEach(([list, box]) => { const all = (borrowers?.[list.of] || []), top = all[0]?.[1] || 1; box.hidden = !all.length; list.replaceChildren(...all.map(([name, amount]) => { const li = el('li', {}, el('span', { textContent: name }), el('b', { textContent: size(amount) })); li.style.setProperty('--v', amount / top); li.className = list.of; return li; })); }); owners();
   const tellMore = () => { if (pieces) divide(); if (about) { const said = new Set([...dl.querySelectorAll('dt')].map(t => t.textContent)); about.fill(plate.filter(r => !said.has(r[0]) && r[1] !== what.textContent)); } };
   return { owners, frame: () => line.hidden || chart(line, series, top, unit), now() {
@@ -199,7 +200,7 @@ function processes() {
   const find = el('input', { type: 'search', placeholder: _('search'), oninput: () => api.now() }), only = el('button', { className: 'key', textContent: _('only_mine'), ariaPressed: 'false', onclick: () => { mine = !mine; only.ariaPressed = mine; api.now(); } }), count = el('span');
   const heads = [['name', 'name'], ['load', 'processor'], ['memory', 'memory'], ['user', 'user'], ['pid', 'PID']].map(([key, words]) => { const th = el('th', { textContent: texts[words] || words, onclick: () => { up = sort === key ? !up : key === 'name' || key === 'user'; sort = key; api.now(); } }); th.key = key; return th; });
   const rows = el('tbody');
-  panel.replaceChildren(el('h2', { textContent: _('processes') }, count), el('div', { className: 'tools' }, find, only), el('table', {}, el('thead', {}, el('tr', {}, ...heads)), rows));
+  panel.replaceChildren(el('h2', { textContent: _('processes') }, count), el('div', { className: 'tools' }, find, only), card(el('table', {}, el('thead', {}, el('tr', {}, ...heads)), rows)));
   send({ do: 'want', processes: true });
   const api = { leave: () => send({ do: 'want', processes: false }), now() {
     if (!now.processes) return;
@@ -218,7 +219,7 @@ function sensors() {
   panel.replaceChildren(el('h2', { textContent: _('sensors') }), el('p', { textContent: now.sensors.length ? _('since_open') : _('no_sensors') }), list);
   return { now() {
     const same = now.sensors.map(c => c.chip + c.sensors.length).join();
-    if (same !== shape) { shape = same; list.replaceChildren(...now.sensors.flatMap(c => [el('h3', {}, _({ cpu: 'processor', gpu: 'graphics', disk: 'disk', board: 'motherboard', wifi: 'wifi', battery: 'battery' }[c.part] || 'other'), el('small', { textContent: `  ${c.chip}`, style: 'color:var(--faint);font-weight:400' })), ...c.sensors.map((s, n) => el('div', { className: 'sense' }, el('b', { textContent: s.kind === 'fan' ? fanName(s.label, n) : s.label || `${_(s.kind)} ${s.number}` }), el('s'), el('em')))])); }
+    if (same !== shape) { shape = same; list.replaceChildren(...now.sensors.map(c => el('section', { className: 'ctl card plain' }, el('h3', {}, _({ cpu: 'processor', gpu: 'graphics', disk: 'disk', board: 'motherboard', wifi: 'wifi', battery: 'battery' }[c.part] || 'other'), el('small', { textContent: `  ${c.chip}`, style: 'color:var(--faint);font-weight:400' })), ...c.sensors.map((s, n) => el('div', { className: 'sense' }, el('b', { textContent: s.kind === 'fan' ? fanName(s.label, n) : s.label || `${_(s.kind)} ${s.number}` }), el('s'), el('em')))))); }
     const rows = [...list.querySelectorAll('.sense')];
     now.sensors.flatMap(c => c.sensors).forEach((s, n) => { const [low, high] = s.kind === 'temperature' ? [20, Math.max(100, s.high)] : [0, Math.max(s.high * 1.15, .001)], at = v => Math.min(1, Math.max(0, (v - low) / (high - low))), bar = rows[n].children[1].style; bar.setProperty('--v', at(s.value)); bar.setProperty('--a', at(s.low)); bar.setProperty('--b', at(s.high)); bar.setProperty('--c', css(s.kind === 'temperature' ? Math.max(.4, heatOf(s.value)) : .62)); rows[n].children[2].textContent = { temperature: () => warm(s.value), fan: () => `${num(s.value)} rpm`, power: () => `${num(s.value, 1)} W`, voltage: () => `${num(s.value, 2)} V`, current: () => `${num(s.value, 2)} A` }[s.kind](); });
   } };
@@ -226,7 +227,10 @@ function sensors() {
 
 const toggle = (on, act) => { const b = el('button', { className: 'sw', role: 'switch', ariaChecked: String(!!on), onclick: () => { b.ariaChecked = String(b.ariaChecked !== 'true'); act(b.ariaChecked === 'true'); } }); return b; };
 const choice = (options, value, act, words = v => v) => { const row = el('div', { className: 'keys', role: 'radiogroup' }, ...options.map(o => el('button', { className: 'key', role: 'radio', ariaChecked: String(o === value), textContent: words(o), onclick: e => { [...row.children].forEach(c => c.ariaChecked = String(c === e.currentTarget)); act(o); } }))); return row; };
-const block = (title, aside, ...more) => el('section', { className: 'ctl' }, el('header', {}, el('h3', { textContent: title }), aside), ...more);
+const block = (title, aside, ...more) => el('section', { className: 'ctl card' }, el('header', {}, el('h3', { textContent: title }), aside), ...more);
+/** A card with no title of its own, and a block of several settings: its name on top and a card for each of them. */
+const card = (...inside) => el('section', { className: 'ctl card plain' }, ...inside.filter(Boolean));
+const each = (section, alone = '') => { section.className = [...section.children].filter(c => c.classList.contains('rule')).length > 1 ? 'ctl group' : `ctl card ${alone}`; return section; };
 
 // ───── ASUS: settings, fan curves and lights. The same safety rules as hardware/asus.py, so a bad curve never leaves. ─────
 const curveWrong = p => { const t = p.map(x => x[0]), s = p.map(x => x[1]); if (t.some((v, i) => v < 20 || v > 110 || i && v <= t[i - 1])) return 'curve_temps'; if (s.some((v, i) => v < 0 || v > 100 || i && v < s[i - 1])) return 'curve_speeds'; return p.some(([a, b]) => a >= 75 && b < 40) || s[7] < 60 ? 'curve_too_slow' : null; };
@@ -309,7 +313,7 @@ function hhdBlocks(c) {
       default: return [];
     }
   };
-  for (const [name, tree] of Object.entries(c.value.tree)) out.push(block(_('power_title'), el('small', { className: 'tag', textContent: 'Handheld Daemon' }), el('p', { textContent: _('hhd_note') }), el('p', { className: 'note', textContent: c.said || '' }), ...draw(tree, name, c.value.state, 0)));
+  for (const [name, tree] of Object.entries(c.value.tree)) out.push(each(block(_('power_title'), el('small', { className: 'tag', textContent: 'Handheld Daemon' }), el('p', { className: 'note', textContent: c.said || '' }), ...draw(tree, name, c.value.state, 0))));
   return out;
 }
 
@@ -320,7 +324,7 @@ function powerBlocks(c, only = null) {
     oninput: () => { show(); clearTimeout(r.wait); r.wait = setTimeout(() => set(what, +r.value), 450); } }), show = () => { out.textContent = `${num(+r.value)} ${unit}`; r.style.setProperty('--v', (r.value - low) / ((high - low) || 1)); };
     show(); return el('div', { className: 'rule' }, el('header', { className: 'row' }, el('b', { textContent: title }), out), r); };
   const want = kind => !only || only.includes(kind);
-  return [block(_('power_title'), el('small', { className: 'tag', textContent: 'PowerStation' }), !only && el('p', { textContent: _('ps_note') }), el('p', { className: 'note', textContent: c.said || '' }),
+  return [each(block(_('power_title'), el('small', { className: 'tag', textContent: 'PowerStation' }), el('p', { className: 'note', textContent: c.said || '' }),
     want('tdp') && v.tdp != null && slider('tdp', _('tdp'), Math.round(v.tdp), Math.round(v.min || 3), Math.round(v.max || 30), 'W'),
     want('tdp') && v.max_boost > 0 && slider('boost', _('tdp_boost'), Math.round(v.boost || 0), 0, Math.round(v.max_boost), 'W'),
     want('tdp') && v.profile && el('div', { className: 'rule' }, el('b', { textContent: _('ps_profile') }), choice(v.profiles || [], v.profile, x => set('profile', x), x => _({ 'low-power': 'power-saver', 'power-saving': 'power-saver', 'max-performance': 'performance', custom: 'ps_custom' }[x] || x))),
@@ -328,7 +332,7 @@ function powerBlocks(c, only = null) {
     want('cpu') && v.cpu_boost != null && el('div', { className: 'rule line' }, el('b', { textContent: _('cpu_boost') }), toggle(v.cpu_boost, on => set('cpu_boost', on))),
     want('cpu') && v.smt != null && el('div', { className: 'rule line' }, el('b', { textContent: _('smt') }), toggle(v.smt, on => set('smt', on))),
     want('gpu') && v.manual_clock != null && el('div', { className: 'rule line' }, el('b', { textContent: _('gpu_clock_manual') }), toggle(v.manual_clock, on => set('manual_clock', on))),
-    want('gpu') && v.manual_clock && v.clock_high > v.clock_low && slider('clock', _('gpu_clock'), Math.round(v.clock), Math.round(v.clock_low), Math.round(v.clock_high), 'MHz'))];
+    want('gpu') && v.manual_clock && v.clock_high > v.clock_low && slider('clock', _('gpu_clock'), Math.round(v.clock), Math.round(v.clock_low), Math.round(v.clock_high), 'MHz')), only ? 'alone' : '')];
 }
 
 function rangeBlock(c, set, said) {
@@ -352,7 +356,7 @@ let calibrating = null, borrowers = null;
 function itemBlocks(page) {
   const groups = new Map(); for (const c of hello.controls) if (c.kind === 'items') for (const i of c.value) if (i.on.includes(page)) { if (!groups.has(i.group)) groups.set(i.group, []); groups.get(i.group).push(itemRow(c, i)); }
   const first = ['g_panel', 'g_colors', 'g_night', 'g_lamps', 'g_picture', 'g_touch'], place = g => (first.indexOf(g) + 99) % 99;
-  return [...groups].sort((a, b) => page === 'lights' ? place(a[0]) - place(b[0]) : 0).map(([group, rows]) => Object.assign(block(_(group), null, ...rows), { group, from: group }));
+  return [...groups].sort((a, b) => page === 'lights' ? place(a[0]) - place(b[0]) : 0).map(([group, rows]) => Object.assign(each(block(_(group), null, ...rows)), { group, from: group }));
 }
 /** Without the touch nobody could turn it on again with a finger: it stays off only when the controller says so. */
 function touchOff() {
@@ -575,12 +579,12 @@ function rerender() {
 // ───── the battery, the way the kernel offers it for every maker (hardware/firmware.py) ─────
 function careBlock(c, set, said) {
   const v = c.value, go = (what, value) => { c.said = _('waiting'); set({ what, value }); }, near = (list, now) => [...new Set([...list, now].filter(x => x != null))].sort((a, b) => a - b);
-  return block(_('battery_care'), null,
+  return each(block(_('battery_care'), null,
     v.types && el('div', { className: 'rule' }, el('b', { textContent: _('charge_how') }), choice(v.types.options, v.types.value, x => go('charge_type', x), x => _('ct_' + x)), el('p', { className: 'note', textContent: _('ct_' + v.types.value + '_note') })),
     v.end != null && el('div', { className: 'rule' }, el('b', { textContent: _('charge_level') }), choice(near([60, 70, 80, 90, 100], v.end), v.end, x => go('charge', x), x => `${x}%`)),
     v.start != null && el('div', { className: 'rule' }, el('b', { textContent: _('charge_start') }), choice(near([40, 50, 60, 70, 75, 85, 95], v.start).filter(x => x <= v.end - 5), v.start, x => go('charge_start', x), x => `${x}%`)),
     v.behaviour && el('div', { className: 'rule line' }, el('b', { textContent: _('charge_hold') }), toggle(v.behaviour.value !== 'auto', on => go('charge_behaviour', on ? (v.behaviour.options.includes('inhibit-charge') ? 'inhibit-charge' : 'inhibit-charge-awake') : 'auto'))),
-    el('p', { textContent: _('charge_level_note') }), said);
+    el('p', { textContent: _('charge_level_note') }), said));
 }
 // ───── the computer page: settings of the firmware and its updates ─────
 /** Into the BIOS at the next start: pressed twice, because it restarts. */
@@ -597,7 +601,7 @@ function setupButton() {
 function biosPage() {
   const sheet = hello.profile?.find(([title]) => title === 'BIOS'), dl = facts(), known = scene.product?.quiet, set = now?.graphics?.[0]?.memory, one = (name, words, value) => block(name, null, value && el('p', { className: 'note', textContent: value }), el('p', { textContent: words }));
   if (sheet) { dl.classList.add('sheet'); dl.fill(sheet[1]); }
-  panel.replaceChildren(...[el('h2', { textContent: 'BIOS' }), el('p', { textContent: _('bios_what') }), ...setupButton(), sheet && dl,
+  panel.replaceChildren(...[el('h2', { textContent: 'BIOS' }), card(el('p', { textContent: _('bios_what') }), ...setupButton()), sheet && card(dl),
     ...known ? [one('Charging Speed Selection', _('speed_bios_note')), one('UMA Frame Buffer Size', _('bios_uma'), set && _('bios_now', size(set))), one('Maximum Memory Data Clock Speed', _('bios_mem')), one('Core Number', _('bios_core'), _('bios_now', hello.cpu.cores || '')), block(_('settings'), null, el('p', { textContent: _('bios_leave') }), el('p', { textContent: _('bios_hands') }))] : []].filter(Boolean));
 }
 function firmwareBlocks() {
