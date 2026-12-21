@@ -107,14 +107,17 @@ def main():
         print('{"error": 1}', flush=True)
         return 1
     if sys.argv[1:] == ["--state"]:  # one look, for the first page: the charge of each side and the bytes that say how they are
-        wire, until = os.open(place, os.O_RDONLY), time.monotonic() + 2
-        while time.monotonic() < until:
+        wire, until, seen = os.open(place, os.O_RDONLY), time.monotonic() + 2, []
+        while time.monotonic() < until and len(seen) < 20:  # a few looks: one alone may be the instant of a change
             if select.select([wire], [], [], .5)[0]:
                 data = os.read(wire, 64)
                 if len(data) >= 60 and data[0] == 4 and data[2] == 0x74:
-                    print(json.dumps({"left": data[5], "right": data[7], "bytes": list(data[3:14])}), flush=True)
-                    return 0
-        return 1
+                    seen.append(bytes(data[3:14]))
+        if not seen:
+            return 1
+        most = max(set(seen), key=seen.count)
+        print(json.dumps({"left": most[2], "right": most[4], "bytes": list(most)}), flush=True)
+        return 0
     wire, level, last, told, before, way = os.open(place, os.O_RDONLY), Level(), None, 0.0, None, []
     while True:
         ready, _w, _x = select.select([wire, sys.stdin], [], [], 5)
