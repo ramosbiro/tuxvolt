@@ -168,8 +168,7 @@ function partPage(id) {
       ...found.parts.map(p => { const full = p.room ? p.used / p.room : 0, one = el('div', { className: 'piece' + (full > .9 ? ' full' : '') }, el('b', { textContent: p.label || p.name }), el('span', { textContent: p.room ? `${size(p.used)} / ${size(p.room)}  ${num(100 * full)}%` : size(p.size) }), el('small', { textContent: [p.name, p.system, p.where].filter(Boolean).join('  ·  ') })); return one; }));
   };
   const days = Object.entries(hello.battery_days || {}), past = kind === 'battery' && days.length > 1 && block(_('battery_history'), null, el('p', { textContent: _('battery_history_text', days[0][0].split('-').reverse().join('/'), num(days[0][1][0], 1), num(days[days.length - 1][1][0], 1), days.length) }));
-  const fast = kind === 'battery' && hello.setup && scene.product?.quiet && block(_('charge_speed'), null, el('p', { textContent: 'BIOS → More Settings → Configuration → Charging Speed Selection → Slow · Medium · Fast' }), setupButton().pop()); // the names on the maker's own screen: only there can it be changed
-  if (kind === 'battery') { dl.before(...[...made(kind), fast].filter(Boolean)); dl.classList.add('after'); } // what can be changed comes before what can only be read
+  if (kind === 'battery') { dl.before(...made(kind).filter(Boolean)); dl.classList.add('after'); } // what can be changed comes before what can only be read
   panel.append(...[...(kind === 'battery' ? [] : made(kind)), ...itemBlocks(kind), past].filter(Boolean));
   const lists = { cpu: ['cpu'], gpu: ['gpu'], memory: ['cpu', 'gpu'] }[kind]?.map(of => { const list = el('ul', { className: 'users' }); list.of = of; return [list, el('div', { className: 'owners' }, el('h4', { textContent: `${_('ram')}: ${_(of === 'cpu' ? 'ram_programs' : 'ram_graphics')}` }), list)]; }) || [];
   if (lists.length) dl.after(...lists.map(l => l[1]));
