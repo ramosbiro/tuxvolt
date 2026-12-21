@@ -532,5 +532,5 @@
  "pad_docked": "Encaixado",
  "pad_wireless": "Solto, sem fio 2,4 GHz",
  "pad_off": "Desligado ou fora de alcance",
- "pad_receiver_note": "Soltos, os controles falam com um receptor de 2,4 GHz que fica dentro do aparelho. Não é Bluetooth nem Wi-Fi. Encaixados, carregam pela bateria do aparelho."
+ "pad_receiver_note": "Receptor sem fio 2,4 GHz"
 }

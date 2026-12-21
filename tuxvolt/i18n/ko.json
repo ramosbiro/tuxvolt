@@ -532,5 +532,5 @@
  "pad_docked": "장착됨",
  "pad_wireless": "분리됨, 무선 2.4 GHz",
  "pad_off": "꺼짐 또는 범위 밖",
- "pad_receiver_note": "분리하면 컨트롤러는 기기 안의 2.4 GHz 수신기와 통신합니다. 블루투스도 Wi-Fi도 아닙니다. 장착하면 기기 배터리로 충전됩니다."
+ "pad_receiver_note": "2.4 GHz 무선 수신기"
 }

@@ -532,5 +532,5 @@
  "pad_docked": "Terpasang",
  "pad_wireless": "Terlepas, nirkabel 2,4 GHz",
  "pad_off": "Mati atau di luar jangkauan",
- "pad_receiver_note": "Saat terlepas, kontroler terhubung ke penerima 2,4 GHz di dalam perangkat. Bukan Bluetooth atau Wi-Fi. Saat terpasang, kontroler diisi dari baterai perangkat."
+ "pad_receiver_note": "Penerima nirkabel 2,4 GHz"
 }

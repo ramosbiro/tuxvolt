@@ -532,5 +532,5 @@
  "pad_docked": "Angesteckt",
  "pad_wireless": "Abgenommen, kabellos 2,4 GHz",
  "pad_off": "Aus oder außer Reichweite",
- "pad_receiver_note": "Abgenommen sprechen die Controller mit einem 2,4-GHz-Empfänger im Gerät. Das ist weder Bluetooth noch WLAN. Angesteckt laden sie über den Akku des Geräts."
+ "pad_receiver_note": "2,4-GHz-Funkempfänger"
 }

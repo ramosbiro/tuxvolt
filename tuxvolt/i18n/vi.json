@@ -532,5 +532,5 @@
  "pad_docked": "Đang gắn",
  "pad_wireless": "Đã tháo, không dây 2,4 GHz",
  "pad_off": "Tắt hoặc ngoài tầm",
- "pad_receiver_note": "Khi tháo ra, tay cầm kết nối với bộ thu 2,4 GHz bên trong máy. Không phải Bluetooth hay Wi-Fi. Khi gắn vào, tay cầm sạc từ pin của máy."
+ "pad_receiver_note": "Bộ thu không dây 2,4 GHz"
 }

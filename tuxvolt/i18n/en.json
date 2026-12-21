@@ -532,5 +532,5 @@
  "pad_docked": "Attached",
  "pad_wireless": "Detached, wireless 2.4 GHz",
  "pad_off": "Off or out of reach",
- "pad_receiver_note": "Detached, the controllers talk to a 2.4 GHz receiver inside the device. It is neither Bluetooth nor Wi-Fi. Attached, they charge from the device battery."
+ "pad_receiver_note": "2.4 GHz wireless receiver"
 }

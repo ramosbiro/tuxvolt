@@ -532,5 +532,5 @@
  "pad_docked": "Fixée",
  "pad_wireless": "Détachée, sans fil 2,4 GHz",
  "pad_off": "Éteinte ou hors de portée",
- "pad_receiver_note": "Détachées, les manettes parlent à un récepteur 2,4 GHz à l'intérieur de l'appareil. Ce n'est ni du Bluetooth ni du Wi-Fi. Fixées, elles se chargent sur la batterie de l'appareil."
+ "pad_receiver_note": "Récepteur sans fil 2,4 GHz"
 }

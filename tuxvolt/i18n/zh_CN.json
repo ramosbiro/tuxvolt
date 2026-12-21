@@ -532,5 +532,5 @@
  "pad_docked": "已安装",
  "pad_wireless": "已拆下，2.4 GHz 无线",
  "pad_off": "已关闭或超出范围",
- "pad_receiver_note": "拆下后，手柄与设备内部的 2.4 GHz 接收器通信，既不是蓝牙也不是 Wi-Fi。装上后，手柄由设备电池充电。"
+ "pad_receiver_note": "2.4 GHz 无线接收器"
 }

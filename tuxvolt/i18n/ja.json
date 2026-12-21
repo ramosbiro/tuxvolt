@@ -532,5 +532,5 @@
  "pad_docked": "装着中",
  "pad_wireless": "取り外し中、ワイヤレス 2.4 GHz",
  "pad_off": "オフまたは範囲外",
- "pad_receiver_note": "取り外すと、コントローラーは本体内の 2.4 GHz レシーバーと通信します。Bluetooth でも Wi-Fi でもありません。装着中は本体のバッテリーで充電されます。"
+ "pad_receiver_note": "2.4 GHz ワイヤレスレシーバー"
 }

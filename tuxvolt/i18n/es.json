@@ -532,5 +532,5 @@
  "pad_docked": "Acoplado",
  "pad_wireless": "Suelto, inalámbrico 2,4 GHz",
  "pad_off": "Apagado o fuera de alcance",
- "pad_receiver_note": "Sueltos, los mandos hablan con un receptor de 2,4 GHz dentro del aparato. No es Bluetooth ni Wi-Fi. Acoplados, se cargan con la batería del aparato."
+ "pad_receiver_note": "Receptor inalámbrico 2,4 GHz"
 }

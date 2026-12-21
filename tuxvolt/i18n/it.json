@@ -532,5 +532,5 @@
  "pad_docked": "Agganciato",
  "pad_wireless": "Staccato, wireless 2,4 GHz",
  "pad_off": "Spento o fuori portata",
- "pad_receiver_note": "Staccati, i controller parlano con un ricevitore a 2,4 GHz dentro il dispositivo. Non è Bluetooth né Wi-Fi. Agganciati, si caricano dalla batteria del dispositivo."
+ "pad_receiver_note": "Ricevitore wireless 2,4 GHz"
 }

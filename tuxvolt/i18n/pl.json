@@ -532,5 +532,5 @@
  "pad_docked": "Podłączony",
  "pad_wireless": "Odłączony, bezprzewodowo 2,4 GHz",
  "pad_off": "Wyłączony lub poza zasięgiem",
- "pad_receiver_note": "Odłączone kontrolery łączą się z odbiornikiem 2,4 GHz wewnątrz urządzenia. To nie Bluetooth ani Wi-Fi. Podłączone ładują się z baterii urządzenia."
+ "pad_receiver_note": "Odbiornik bezprzewodowy 2,4 GHz"
 }
