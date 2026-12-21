@@ -82,6 +82,17 @@ class OnFakes(unittest.TestCase):
         one = next(chip for chip in sensors.read() if chip["chip"] == "coretemp")["sensors"][0]
         self.assertGreater(one["high"], one["low"])
 
+    def test_every_chip_says_what_it_is(self):
+        for path, text in {"hwmon20/name": "lenovo_wmi_other", "hwmon20/fan1_input": 9136, "hwmon20/fan2_input": 0, "hwmon21/name": "ucsi_source_psy_USBC000:002", "hwmon21/curr1_input": 3250, "hwmon21/in0_input": 0, "hwmon22/name": "BATT", "hwmon22/in0_input": 8756}.items():
+            self.desktop.put("/sys/class/hwmon/" + path, text)
+        found = {chip["chip"]: (chip["part"], len(chip["sensors"])) for chip in Sensors(Files(self.desktop.root)).read()}
+        self.assertEqual([found[name] for name in ("lenovo_wmi_other", "ucsi_source_psy_USBC000:002", "BATT")], [("fans", 1), ("usb", 1), ("battery", 1)])
+
+    def test_full_on_the_charger_is_not_on_battery(self):
+        self.laptop.put("/sys/class/power_supply/AC0/online", 1)
+        self.laptop.put("/sys/class/power_supply/BAT0/power_now", 105000)
+        self.assertEqual(Battery(Files(self.laptop.root)).read()["state"], "not charging")
+
     def test_a_loose_sensor_says_nothing(self):
         self.desktop.put("/sys/class/hwmon/hwmon3/temp9_input", -128000 * 2)
         chip = next(chip for chip in Sensors(Files(self.desktop.root)).read() if chip["chip"] == "nct6799")

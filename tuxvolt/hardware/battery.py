@@ -26,6 +26,8 @@ class Battery:
         now, full, design = (kinds[kind][unit] for kind in ("now", "full", "full_design"))
         scale = 1 if unit == 0 else volts  # charge is in ampere-hours
         state = self.files.text(base + "status").lower()
+        if state == "discharging" and online and watts is not None and abs(watts) < 1:
+            state = "not charging"  # full and on the charger: a trickle back and forth, not the battery at work
         hours = None
         if watts and watts > .5 and now is not None and full:
             hours = now * scale / 1e6 / watts if state == "discharging" else (full - now) * scale / 1e6 / watts if state == "charging" else None

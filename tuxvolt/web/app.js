@@ -60,7 +60,7 @@ function tell(id) {
   if (kind === 'memory') return { title: _('ram'), model: scene.product?.ram, n: now.memory.load, unit: '%', sub: ['', `${size(now.memory.used)} / ${size(now.memory.total, 0)}`] };
   if (kind === 'gpu') { const g = now.graphics.find(g => g.card === name); if (!g) return null; return g.load == null ? { title: _('graphics'), model: g.name, words: _(g.state === 'awake' ? 'no_reading' : g.state), share: 0, sub: ['', ''] } : { title: _('graphics'), model: g.name, n: g.load, unit: '%', sub: [warm(g.temperature), g.watts && `${num(g.watts)} W`], heat: g.temperature }; }
   if (kind === 'disk') { const d = now.disks.find(d => d.name === name); if (!d) return null; return { title: driveName(d), model: d.model, n: d.load, unit: '%', sub: [warm(d.temperature), `${size(d.read + d.write)}/s`], heat: d.temperature }; }
-  if (kind === 'fans') { const top = Math.max(...now.fans.map(f => f[1])); return { title: _('fans'), n: top, unit: 'rpm', share: top / (fastest = Math.max(fastest, top)), sub: ['', now.fans.length > 1 ? now.fans.slice(0, 3).map(f => num(f[1])).join('  ') : ''] }; }
+  if (kind === 'fans') { const top = Math.max(...now.fans.map(f => f[1])); return { title: _(now.fans.length > 1 ? 'fans' : 'fan'), n: top, unit: 'rpm', share: top / (fastest = Math.max(fastest, top)), sub: ['', now.fans.length > 1 ? now.fans.slice(0, 3).map(f => num(f[1])).join('  ') : ''] }; }
   if (kind === 'battery') { const b = now.battery; if (!b) return null; return { title: _('battery'), n: b.level, unit: '%', sub: ['', [b.watts > .5 && `${num(b.watts, 1)} W`, _(speed(b) && speed(b) !== 'speed_end' ? speed(b) : { discharging: 'on_battery', charging: 'charging', full: 'full' }[b.state] || 'plugged')].filter(Boolean).join('  ')] }; }
   const n = now.network.find(n => n.name === name); if (!n) return null;
   const amount = size(n.received).split(' '); return { title: `${_(n.kind)}  ${n.name}`, n: parseFloat((n.received / 1024 ** ['B', 'KB', 'MB', 'GB'].indexOf(amount[1])).toFixed(1)), d: 1, unit: amount[1] + '/s', share: Math.min(1, Math.log10(1 + n.received / 1e4) / 4), sub: ['', `↑ ${size(n.sent)}/s`] };
@@ -155,7 +155,6 @@ function partPage(id) {
   const hero = card(el('div', { className: 'big' }, n, side), line, grid), sheet = card(dl);
   panel.replaceChildren(turn, title, what, hero, sheet);
   keep = {}; what.textContent = ((kind === 'cpu' ? hello.cpu.full || hello.cpu.name : tell(id)?.model) || '').replace(/\((R|TM)\)/g, '');
-  const slow = kind === 'battery' && el('p', { className: 'note', hidden: true, textContent: _('speed_slow_note') }); if (slow) line.after(slow);
   const split = kind === 'memory' && el('div', { className: 'split' }, el('div', { className: 'bar4' }, ...[1, 2, 3, 4].map(() => el('i'))), el('ul', {}, ...[1, 2, 3, 4].map(() => el('li', {}, el('i'), el('span'), el('b')))));
   if (split) hero.after(card(split));
   const plate = hello.profile?.find(one => one[2] === id)?.[1], about = plate && facts(); 
@@ -177,7 +176,7 @@ function partPage(id) {
   const tellMore = () => { if (pieces) divide(); if (about) { const said = new Set([...dl.querySelectorAll('dt')].map(t => t.textContent)); about.fill(plate.filter(r => !said.has(r[0]) && r[1] !== what.textContent)); } };
   return { owners, frame: () => line.hidden || chart(line, series, top, unit), now() {
     const says = tell(id); if (!says) return go('machine');
-    line.hidden = !!says.words; if (slow) slow.hidden = speed(now.battery) !== 'speed_slow';
+    line.hidden = !!says.words;
     says.words ? (gliding.delete(n), n.textContent = says.words, n.style.fontWeight = 350, n.style.fontSize = '54px') : glide(n, says.n, says.unit, says.share ?? says.n / 100, says.d);
     side.children[0].textContent = says.sub[0] || says.sub[1]; side.children[1].textContent = says.sub[0] ? says.sub[1] : ''; side.children[0].style.color = says.heat > 62 ? css(heatOf(says.heat)) : '';
     if (grid) [...grid.children].forEach((c, i) => { const v = now.cpu.threads[i] / 100; c.style.setProperty('--v', v); c.style.setProperty('--c', css(.3 + v * .6)); });
@@ -214,12 +213,13 @@ function processes() {
   return api;
 }
 
+const named3 = key => key && _(key);
 function sensors() {
   const list = el('div'); let shape = '';
-  panel.replaceChildren(el('h2', { textContent: _('sensors') }), el('p', { textContent: now.sensors.length ? _('since_open') : _('no_sensors') }), list);
+  panel.replaceChildren(el('h2', { textContent: _('sensors') }), now.sensors.length ? '' : el('p', { textContent: _('no_sensors') }), list);
   return { now() {
     const same = now.sensors.map(c => c.chip + c.sensors.length).join();
-    if (same !== shape) { shape = same; list.replaceChildren(...now.sensors.map(c => el('section', { className: 'ctl card plain' }, el('h3', {}, _({ cpu: 'processor', gpu: 'graphics', disk: 'disk', board: 'motherboard', wifi: 'wifi', battery: 'battery' }[c.part] || 'other'), el('small', { textContent: `  ${c.chip}`, style: 'color:var(--faint);font-weight:400' })), ...c.sensors.map((s, n) => el('div', { className: 'sense' }, el('b', { textContent: s.kind === 'fan' ? fanName(s.label, n) : s.label || `${_(s.kind)} ${s.number}` }), el('s'), el('em')))))); }
+    if (same !== shape) { shape = same; list.replaceChildren(...now.sensors.map(c => el('section', { className: 'ctl card plain' }, el('h3', {}, named3({ cpu: 'processor', gpu: 'graphics', disk: 'disk', board: 'motherboard', wifi: 'wifi', battery: 'battery', fans: 'fans' }[c.part]) || (c.part === 'usb' ? `USB-C ${+c.chip.match(/(\d+)$/)?.[1] || ''}` : c.chip), el('small', { textContent: `  ${c.chip}`, style: 'color:var(--faint);font-weight:400' })), ...c.sensors.map((s, n) => el('div', { className: 'sense' }, el('b', { textContent: s.kind === 'fan' ? c.sensors.length > 1 ? fanName(s.label, n) : _('fan') : s.label || (c.sensors.filter(o => o.kind === s.kind).length > 1 ? `${_(s.kind)} ${s.number}` : _(s.kind)) }), el('s'), el('em')))))); }
     const rows = [...list.querySelectorAll('.sense')];
     now.sensors.flatMap(c => c.sensors).forEach((s, n) => { const [low, high] = s.kind === 'temperature' ? [20, Math.max(100, s.high)] : [0, Math.max(s.high * 1.15, .001)], at = v => Math.min(1, Math.max(0, (v - low) / (high - low))), bar = rows[n].children[1].style; bar.setProperty('--v', at(s.value)); bar.setProperty('--a', at(s.low)); bar.setProperty('--b', at(s.high)); bar.setProperty('--c', css(s.kind === 'temperature' ? Math.max(.4, heatOf(s.value)) : .62)); rows[n].children[2].textContent = { temperature: () => warm(s.value), fan: () => `${num(s.value)} rpm`, power: () => `${num(s.value, 1)} W`, voltage: () => `${num(s.value, 2)} V`, current: () => `${num(s.value, 2)} A` }[s.kind](); });
   } };
@@ -257,13 +257,13 @@ function asusBlocks(c, which) {
   for (const [name, s] of Object.entries(a.settings).filter(([n, s]) => s.changes && (which === 'lights') === SCREEN.includes(n) && which !== 'fans')) {
     const two = s.options && s.options.length === 2 && s.options.includes(0) && s.options.includes(1);
     const tool = two ? toggle(s.value === 1, on => set({ what: 'setting', name, value: on ? 1 : 0 })) : null;
-    out.push(block(_('a_' + name), tool, !two && choice(s.options || [], s.value, v => set({ what: 'setting', name, value: v }), v => _('mode_n', v)), el('p', { textContent: _('a_' + name + '_note') })));
+    out.push(block(_('a_' + name), tool, !two && choice(s.options || [], s.value, v => set({ what: 'setting', name, value: v }), v => _('mode_n', v))));
     if (locked && tool) tool.disabled = true;
   }
   for (const [fan, f] of which === 'fans' ? Object.entries(a.fans) : []) {
     const said = el('p', { className: 'note' }), apply = el('button', { className: 'key main', textContent: _('fan_apply'), disabled: locked, onclick: () => set({ what: 'curve', fan, points: editor.points() }) });
     const editor = curveEditor(f.points, p => { const wrong = curveWrong(p); said.textContent = wrong ? _(wrong) : ''; apply.disabled = locked || !!wrong; });
-    out.push(block(_('fan_' + fan), el('small', { className: 'tag', textContent: _(f.own ? 'fan_own' : 'fan_factory') }), editor.svg, el('div', { className: 'keys' }, apply, el('button', { className: 'key', textContent: _('fan_back'), disabled: locked || !f.own, onclick: () => set({ what: 'factory', fan }) })), said, fan === Object.keys(a.fans)[0] && el('p', { textContent: _('fan_note') })));
+    out.push(block(_('fan_' + fan), el('small', { className: 'tag', textContent: _(f.own ? 'fan_own' : 'fan_factory') }), editor.svg, el('div', { className: 'keys' }, apply, el('button', { className: 'key', textContent: _('fan_back'), disabled: locked || !f.own, onclick: () => set({ what: 'factory', fan }) })), said));
   }
   for (const l of which === 'lights' ? a.lights : []) {
     const [effect, color, speed] = a.chosen[l.product] || ['static', 'ff8a1e', 'medium'], now = { effect, color, speed };
@@ -271,10 +271,10 @@ function asusBlocks(c, which) {
     const swatches = ['ff2d2d', 'ff8a1e', 'ffd23f', '3ddc84', '2ec5ff', '5b5bff', 'c04bff', 'ffffff'].map(h => el('button', { className: 'swatch', style: `--c:#${h}`, ariaLabel: '#' + h, ariaPressed: String(h === now.color), disabled: locked, onclick: () => go({ color: h }) }));
     const pick = el('input', { type: 'color', value: '#' + now.color, ariaLabel: _('light_color'), disabled: locked, onchange: e => go({ color: e.target.value.slice(1) }) });
     out.push(block(_('light_' + l.part), null, choice(['static', 'breathe', 'cycle', 'pulse'], now.effect, v => go({ effect: v }), v => _('e_' + v)), el('div', { className: 'keys' }, ...swatches, pick),
-      now.effect !== 'static' && choice(['slow', 'medium', 'fast'], now.speed, v => go({ speed: v }), _), l.part === 'keyboard' && el('p', { textContent: _('light_note') })));
+      now.effect !== 'static' && choice(['slow', 'medium', 'fast'], now.speed, v => go({ speed: v }), _)));
   }
   const shown = which === 'performance' ? Object.entries(a.settings).filter(([, s]) => !s.changes) : [];
-  if (shown.length) out.push(block(_('asus_more'), null, (d => (d.fill(shown.map(([name, s]) => [_('a_' + name), s.options && s.options.length === 2 ? _(s.value ? 'yes' : 'no') : String(s.value)])), d))(facts()), el('p', { textContent: _('asus_more_note') })));
+  if (shown.length) out.push(block(_('asus_more'), null, (d => (d.fill(shown.map(([name, s]) => [_('a_' + name), s.options && s.options.length === 2 ? _(s.value ? 'yes' : 'no') : String(s.value)])), d))(facts())));
   return out;
 }
 
@@ -282,10 +282,10 @@ function asusBlocks(c, which) {
 function automations(options) {
   const keep = values => { config = { ...config, ...values }; send({ do: 'config', values }); }, pick = key => choice(['', ...options], config[key] || '', v => keep({ [key]: v }), v => v ? _(v) : _('auto_none'));
   const row = (key, title) => el('div', { className: 'rule' }, el('b', { textContent: _(title) }), pick(key));
-  return block(_('automations'), null, el('p', { textContent: _('automations_note') }), row('auto_ac', 'auto_ac'), row('auto_battery', 'auto_battery'), row('auto_game', 'auto_game'),
+  return block(_('automations'), null, row('auto_ac', 'auto_ac'), row('auto_battery', 'auto_battery'), row('auto_game', 'auto_game'),
     el('div', { className: 'rule line' }, el('b', { textContent: _('auto_notify') }), toggle(config.auto_notify, on => keep({ auto_notify: on }))),
     hello.panel?.length > 1 && el('div', { className: 'rule line' }, el('b', { textContent: _('auto_refresh', Math.min(...hello.panel.filter(r => r >= 60)), Math.max(...hello.panel)) }), toggle(config.auto_refresh, on => keep({ auto_refresh: on }))),
-    el('div', { className: 'rule line' }, el('b', { textContent: _('auto_background') }), toggle(config.auto_background, on => keep({ auto_background: on }))), el('p', { className: 'note', textContent: _('auto_games_note') }));
+    el('div', { className: 'rule line' }, el('b', { textContent: _('auto_background') }), toggle(config.auto_background, on => keep({ auto_background: on }))));
 }
 
 // ───── Handheld Daemon: its own description of the settings, drawn as it comes (hhd.py) ─────
@@ -300,7 +300,7 @@ function hhdBlocks(c) {
   };
   const draw = (node, path, state, depth) => {
     if (!node || (node.tags || []).includes('hidden')) return [];
-    const now = at(state, path), hint = node.hint && el('p', { className: 'note', textContent: node.hint });
+    const now = at(state, path), hint = false;
     switch (node.type) {
       case 'container': return [depth && node.title ? el('h4', { className: 'hhd', textContent: node.title }) : null, ...Object.entries(node.children || {}).flatMap(([k, v]) => draw(v, `${path}.${k}`, state, depth + 1))];
       case 'mode': { const chosen = now?.mode ?? node.default, inner = node.modes?.[chosen];
@@ -343,7 +343,7 @@ function rangeBlock(c, set, said) {
 const says = words => texts[words] ? _(words) : words;
 const clockOf = v => `${String(Math.floor(v)).padStart(2, '0')}:${String(Math.round(v % 1 * 60)).padStart(2, '0')}`;
 function itemRow(c, i) {
-  const set = value => send({ do: 'control', id: c.id, value: { key: i.key, value } }), title = _(i.title), note = i.note && el('p', { className: 'note', textContent: _(i.note) });
+  const set = value => send({ do: 'control', id: c.id, value: { key: i.key, value } }), title = _(i.title), note = false;
   if (i.kind === 'toggle') return el('div', { className: 'rule' }, el('div', { className: 'line' }, el('b', { textContent: title }), toggle(i.value, on => { set(on); if (i.key === 'touch' && !on) touchOff(); })), note);
   if (i.kind === 'choice') return el('div', { className: 'rule' }, el('b', { textContent: title }), choice(i.options.map(o => o[0]), i.value, set, v => says(i.options.find(o => o[0] === v)[1])), note);
   if (i.kind === 'color') { const row = el('div', { className: 'lamps' }, ...[[100, 0, 0], [100, 35, 0], [100, 80, 0], [20, 100, 0], [0, 100, 45], [0, 90, 100], [0, 35, 100], [45, 0, 100], [100, 0, 70], [100, 100, 100]].map(rgb => { const b = el('button', { className: 'swatch', ariaLabel: rgb.join(' '), onclick: () => { [...row.children].forEach(o => o.ariaChecked = String(o === b)); set(rgb); scene.lamp = { ...scene.lamp, color: rgb }; } }); b.ariaChecked = String(rgb.every((v, n) => Math.abs(v - i.value[n]) < 4)); b.style.background = `rgb(${rgb.map(v => v * 2.55).join(' ')})`; return b; })); return el('div', { className: 'rule' }, el('b', { textContent: title }), row); }
@@ -378,7 +378,7 @@ function blocksOf(c, page) {
   if (c.kind === 'asus') return asusBlocks(c, page);
   if (c.kind === 'powerstation' && ['cpu', 'gpu'].includes(page)) return powerBlocks(c, page === 'cpu' ? ['tdp', 'cpu'] : ['gpu']);
   if (page === 'performance') {
-    if (c.kind === 'choice') return [block(_('profile'), null, choice(c.options, c.value, set, _), el('p', { textContent: _(c.value + '_note') }), said)];
+    if (c.kind === 'choice') return [block(_('profile'), null, choice(c.options, c.value, set, _), said)];
     if (c.kind === 'powerstation') return powerBlocks(c);
     if (c.kind === 'hhd') return hhdBlocks(c);
   }
@@ -400,7 +400,7 @@ function performancePage() {
 function fansPage() {
   const list = facts(); list.fill(now.fans.map((f, i) => [fanName(f[0], i), `${num(f[1])} rpm`]));
   const curves = made('fans');
-  return page('fans', curves, [block(_('fans_now'), null, list, !curves.length && el('p', { textContent: _('fans_read_only') }))]);
+  return page('fans', curves, [block(_('fans_now'), null, list)]);
 }
 function batteryPage() {
   const b = now.battery, list = facts();
@@ -451,7 +451,7 @@ function buttonBlocks() {
   const v = c.value, tell = (name, does) => send({ do: 'control', id: c.id, value: { key: name, does } });
   const board = el('div', { className: 'board' }, ...v.buttons.map(name => { const does = v.changes[name], b = el('button', { className: (does ? 'changed ' : '') + (name === chosen ? 'on' : ''), onclick: () => pickKey(name === chosen ? null : name) }, el('b', { textContent: named(name) }), el('span', { textContent: does ? does.map(said).join(' + ') || _('do_nothing') : '' })); return b; }));
   const find = el('button', { className: 'key' + (catching ? ' main' : ''), textContent: _(catching ? 'press_it_now' : 'find_by_press'), onclick: () => { catching = !catching; chosen = null; const on = catching; test(on); catching = on; rerender(); } }), any = Object.keys(v.changes).length, home = any > 0 && el('button', { className: 'key', textContent: _('buttons_all_back'), onclick: () => send({ do: 'control', id: c.id, value: { all: null } }) });
-  const first = block(_('tab_buttons'), null, el('p', { textContent: _('buttons_note') }), el('div', { className: 'line wrap' }, find, home), !chosen && board, c.note && el('p', { textContent: c.note }));
+  const first = block(_('tab_buttons'), null, el('div', { className: 'line wrap' }, find, home), !chosen && board, c.note && el('p', { textContent: c.note }));
   if (!chosen) return [first];
   const now = v.changes[chosen], add = does => { if (!together) return tell(chosen, [does]); together = together.includes(does) ? together.filter(d => d !== does) : [...together, does].slice(-v.most); rerender(); }, has = does => (together || now || []).includes(does), all = { pad: v.buttons.filter(n => n !== 'M2').map(n => 'pad:' + n), key: v.keys.map(k => 'key:' + k), mouse: v.mouse.map(m => 'mouse:' + m) };
   const options = kind === 'ready' ? READY.filter(([, does]) => does.every(d => all.pad.includes(d) || all.key.includes(d))).map(([words, does]) => el('button', { className: 'key', textContent: _(words), ariaChecked: String(JSON.stringify(now) === JSON.stringify(does)), onclick: () => { together = null; tell(chosen, does); } })) : all[kind].map(does => el('button', { className: 'key', textContent: said(does), ariaChecked: String(has(does)), onclick: () => add(does) }));
@@ -459,20 +459,20 @@ function buttonBlocks() {
     el('div', { className: 'keys' }, el('button', { className: 'key', textContent: _('as_it_came'), ariaChecked: String(!now && !together), onclick: () => { together = null; tell(chosen, null); } }), el('button', { className: 'key', textContent: _('do_nothing'), ariaChecked: String(!!now && !now.length), onclick: () => { together = null; tell(chosen, []); } })),
     choice(['pad', 'key', 'mouse', 'ready'], kind, k => { kind = k; rerender(); }, k => _('as_' + k)),
     kind !== 'ready' && el('div', { className: 'line' }, el('b', { textContent: _('together', v.most) }), toggle(!!together, on => { together = on ? [...now || []] : null; rerender(); }), together && el('button', { className: 'key main', textContent: _('apply'), disabled: !together.length, onclick: () => { const all = together; together = null; tell(chosen, all); } })),
-    el('div', { className: 'keys options' }, ...options)), el('p', { className: 'note', textContent: _('buttons_where') })];
+    el('div', { className: 'keys options' }, ...options))];
 }
 // ---- what can be put right, each with how it did in the test ----
 function calibrateBlocks() {
   const done = proof?.ran ? proof : null;
   const rows = new Map(); for (const c of hello.controls) if (c.kind === 'items') for (const i of c.value) if (i.group === 'g_calibrate') rows.set(i.key, itemRow(c, i));
-  const how = words => el('p', { textContent: done ? words : _('test_first') }), off = done?.sticks.map(s => s.rest ? Math.round(Math.hypot(...s.rest) * 100) : null), go2 = t => () => { step = t; rerender(); };
+  const how = words => done && el('p', { textContent: words }), off = done?.sticks.map(s => s.rest ? Math.round(Math.hypot(...s.rest) * 100) : null), go2 = t => () => { step = t; rerender(); };
   const go = (words, act) => el('button', { className: 'key', textContent: _(words), onclick: act });
-  return [!done && block(_('test_before'), go('tab_test', go2('test')), el('p', { textContent: _('test_before_note') })),
+  return [!done && block(_('test_before'), go('tab_test', go2('test'))),
     rows.get('calibrate_joystick') && block(_('s_calibrate_joystick'), null, how(done && [0, 1].map(n => `${_(n ? 'stick_right' : 'stick_left')}: ${off[n] == null ? '?' : _('rest_at', num(off[n]))}, ${_('reach')} ${num(Math.round(Math.min(1, ...proof.sticks[n].ends) * 100))}%`).join('.  ')), rows.get('calibrate_joystick')),
     rows.get('calibrate_trigger') && block(_('s_calibrate_trigger'), null, how(done && ['LT', 'RT'].map((k, n) => `${k}: ${num(Math.round((proof.pulls[n].rest || 0) * 100))}% → ${num(Math.round(proof.pulls[n].end * 100))}%`).join('   ')), rows.get('calibrate_trigger')),
     rows.get('calibrate_gyro') && block(_('s_calibrate_gyro'), null, how(done && proof.tilt.map(v => `${num(Math.round(v))}°`).join('   ')), rows.get('calibrate_gyro')),
-    hello.fingers && block(_('g_touch'), null, el('p', { textContent: _('touch_aim_note') }), aimed && el('p', { textContent: _('touch_aim_said', num(aimed[0]), num(aimed[1])) }), el('div', { className: 'line wrap' }, go('screen_test', () => { testing || (proof ||= fresh()); paintScreen(); }), go('touch_aim', aimScreen))),
-    block(_('g_panel'), null, el('p', { textContent: _('colors_note') }), el('div', { className: 'line wrap' }, go('colors_test', showColors), hello.controls.some(c => c.kind === 'items' && c.value.some(i => i.group === 'g_colors')) && go('colors_set', () => window.tuxvolt.go('lights'))))].filter(Boolean);
+    hello.fingers && block(_('g_touch'), null, aimed && el('p', { textContent: _('touch_aim_said', num(aimed[0]), num(aimed[1])) }), el('div', { className: 'line wrap' }, go('screen_test', () => { testing || (proof ||= fresh()); paintScreen(); }), go('touch_aim', aimScreen))),
+    block(_('g_panel'), null, el('div', { className: 'line wrap' }, go('colors_test', showColors), hello.controls.some(c => c.kind === 'items' && c.value.some(i => i.group === 'g_colors')) && go('colors_set', () => window.tuxvolt.go('lights'))))].filter(Boolean);
 }
 /** A button opens what it does; a stick, and what cannot become another button, opens its test, already running. */
 function toPad(tab, name = null) { step = tab; chosen = name; together = null; catching = false; scene.hands = null; if (view === 'pad') { rerender(); panel.scrollTop = 0; } else go('pad'); }
@@ -537,7 +537,7 @@ function padPage() {
     const to = { triggers, both, keys }[fresh]; if (to === on) return; on = to; const a = to.getBoundingClientRect(), b = panel.getBoundingClientRect(); panel.scrollTo({ top: to === keys ? 0 : panel.scrollTop + a.top - b.top - Math.max(16, (b.height - a.height) / 2), behavior: scene.motion ? 'smooth' : 'auto' }); };
   const live = testing && el('div', { className: 'live' }, el('header', { className: 'row' }, state, count), bar, keys, el('p', { className: 'legend' }, ...['st_now', 'st_done', 'st_left'].map(k => el('span', { className: k, textContent: _(k) }))), el('div', { className: 'line' }, hello.fingers && el('button', { className: 'key main', textContent: _('screen_test'), onclick: paintScreen }), el('button', { className: 'key', textContent: _('test_again'), onclick: again })));
   const gyro = testing && legion() && card(_('g_gyro'), el('div', { className: 'line' }, held), el('div', { className: 'line' }, el('b', { textContent: _('drawing_follows') }), follow), el('div', { className: 'line' }, el('button', { className: 'key', textContent: _('center'), onclick: () => send({ do: 'pad', zero: true }) })));
-  const status = legion() && padCard(); page('controller', [status, ...tabs(Object.assign(block(_('pad_test'), toggle(testing, test), el('p', { textContent: _(testing ? 'pad_test_out' : 'pad_test_note') }), live), { className: 'ctl card' }), testing && both, testing && triggers, gyro)]);
+  const status = legion() && padCard(); page('controller', [status, ...tabs(Object.assign(block(_('pad_test'), toggle(testing, test), testing && el('p', { textContent: _('pad_test_out') }), live), { className: 'ctl card' }), testing && both, testing && triggers, gyro)]);
   const list = needed(), chips = list.map(k => el('span', { textContent: named(k) })); keys.append(...chips);
   const fill = (row, v, end, rest) => { row.children[1].children[0].style.width = `${Math.min(1, v) * 100}%`; row.children[1].children[1].style.left = `${Math.min(1, end) * 100}%`; row.children[1].children[1].hidden = !end; row.classList.toggle('ok', end >= .97); row.children[2].textContent = `${num(Math.round(v * 100))}%${end ? `  ${_('reach')} ${num(Math.round(end * 100))}%` : ''}`; };
   const api = { state: () => status?.state?.(), leave: () => { panel.onpointerdown = null; scene.hands = null; if (view !== 'pad') { scene.follow = false; test(false); } }, felt(h) {
@@ -580,11 +580,11 @@ function rerender() {
 function careBlock(c, set, said) {
   const v = c.value, go = (what, value) => { c.said = _('waiting'); set({ what, value }); }, near = (list, now) => [...new Set([...list, now].filter(x => x != null))].sort((a, b) => a - b);
   return each(block(_('battery_care'), null,
-    v.types && el('div', { className: 'rule' }, el('b', { textContent: _('charge_how') }), choice(v.types.options, v.types.value, x => go('charge_type', x), x => _('ct_' + x)), el('p', { className: 'note', textContent: _('ct_' + v.types.value + '_note') })),
+    v.types && el('div', { className: 'rule' }, el('b', { textContent: _('charge_how') }), choice(v.types.options, v.types.value, x => go('charge_type', x), x => _('ct_' + x))),
     v.end != null && el('div', { className: 'rule' }, el('b', { textContent: _('charge_level') }), choice(near([60, 70, 80, 90, 100], v.end), v.end, x => go('charge', x), x => `${x}%`)),
     v.start != null && el('div', { className: 'rule' }, el('b', { textContent: _('charge_start') }), choice(near([40, 50, 60, 70, 75, 85, 95], v.start).filter(x => x <= v.end - 5), v.start, x => go('charge_start', x), x => `${x}%`)),
     v.behaviour && el('div', { className: 'rule line' }, el('b', { textContent: _('charge_hold') }), toggle(v.behaviour.value !== 'auto', on => go('charge_behaviour', on ? (v.behaviour.options.includes('inhibit-charge') ? 'inhibit-charge' : 'inhibit-charge-awake') : 'auto'))),
-    el('p', { textContent: _('charge_level_note') }), said));
+    said));
 }
 // ───── the computer page: settings of the firmware and its updates ─────
 /** Into the BIOS at the next start: pressed twice, because it restarts. */
@@ -608,13 +608,13 @@ function firmwareBlocks() {
   const out = [];
   if (hello.firmware) {
     const rows = hello.firmware.devices.map(d => [d.name, d.update ? _('fw_update', d.version, d.update) : d.version]);
-    out.push(block(_('fw_title'), hello.firmware.security && el('small', { className: 'tag', textContent: hello.firmware.security }), (d => (d.fill(rows), d))(facts()), el('p', { textContent: _('fw_note') })));
+    out.push(block(_('fw_title'), hello.firmware.security && el('small', { className: 'tag', textContent: hello.firmware.security }), (d => (d.fill(rows), d))(facts())));
   }
   for (const f of hello.bios || []) {
     const rows = f.items.map(i => [i.label, i.value == null ? _('bios_locked') : i.kind === 'enumeration' || i.options.length ? i.value : i.low != null ? `${i.value} (${i.low}–${i.high})` : i.value]);
     out.push(block(_('bios_title', f.driver), f.reboot && el('small', { className: 'tag', textContent: _('bios_reboot') }), (d => (d.fill(rows), d))(facts()), el('p', { textContent: _('bios_note') })));
   }
-  if (hello.peripherals?.length) out.push(block(_('devices_title'), null, (d => (d.fill(hello.peripherals.map(p => [`${_(p.kind)}`, `${p.name}  ${p.level != null ? p.level + '%' : ''}`])), d))(facts()), el('p', { textContent: _('devices_note') })));
+  if (hello.peripherals?.length) out.push(block(_('devices_title'), null, (d => (d.fill(hello.peripherals.map(p => [`${_(p.kind)}`, `${p.name}  ${p.level != null ? p.level + '%' : ''}`])), d))(facts())));
   return out;
 }
 
@@ -624,14 +624,16 @@ function computer() {
   panel.replaceChildren(el('h2', { textContent: hello.machine.name || _('computer') }), ...sheet.map(([title, rows]) => { const dl = facts(); dl.classList.add('sheet'); dl.fill(rows); return block(title, null, dl); }), el('div', { className: 'tools', style: 'margin-top:24px' }, copy), ...firmwareBlocks());
 }
 
+/** What this machine is called by whoever bought it, when its drawing is its own. */
+const device = () => scene.product?.called && [scene.product.called, (hello.cpu.full || hello.cpu.name || '').match(/Z\d( Extreme)?/)?.[0]].filter(Boolean).join(' ');
 function settings() {
-  const set = values => { config = { ...config, ...values }; send({ do: 'config', values }); dress(); }, cost = el('p'), news = el('p', { className: 'note' }), bar = el('div', { className: 'bar', hidden: true }, el('i')), look = el('button', { className: 'key', textContent: _('look_now'), onclick: () => send({ do: 'update' }) });
+  const set = values => { config = { ...config, ...values }; send({ do: 'config', values }); dress(); }, news = el('p', { className: 'note' }), bar = el('div', { className: 'bar', hidden: true }, el('i')), look = el('button', { className: 'key', textContent: _('look_now'), onclick: () => send({ do: 'update' }) });
   const film = el('div', { className: 'film', role: 'radiogroup' }, ...['auto', ...Object.keys(PALETTES)].map(name => el('button', { role: 'radio', ariaChecked: String(config.palette === name), onclick: e => { [...film.children].forEach(c => c.ariaChecked = String(c === e.currentTarget)); set({ palette: name }); scene.pulse(); } }, el('i', { style: `background:linear-gradient(90deg,${(PALETTES[name] || PALETTES[forMaker(hello.machine.maker)]).join()})` }), name === 'auto' ? _('auto_color') : _('film_' + name))));
   const ACCENTS = ['auto', '#ffa02e', '#ff3b5c', '#e2001a', '#2ec5ff', '#3ddc84', '#b36bff', '#ffd23f', '#ffffff'];
   const accent = el('div', { className: 'keys', role: 'radiogroup' }, ...ACCENTS.map(c => el('button', { className: c === 'auto' ? 'key' : 'swatch', role: 'radio', ariaLabel: c === 'auto' ? _('accent_auto') : c, textContent: c === 'auto' ? _('accent_auto') : '', style: c === 'auto' ? '' : `--c:${c}`, ariaChecked: String((config.accent || 'auto') === c), ariaPressed: String((config.accent || 'auto') === c), onclick: () => { set({ accent: c }); tint(); rerender(); } })));
-  panel.replaceChildren(el('h2', { textContent: _('settings') }), block(_('accent'), null, el('p', { textContent: _('accent_note') }), accent), block(_('form'), null, el('p', { textContent: _('form_note', _(hello.machine.kind)) }), choice(['auto', ...FORMS], config.form || 'auto', v => { set({ form: v }); built = ''; receive({ now }); scene.pulse(); }, v => _(v === 'auto' ? 'form_auto' : v))), block(_('film'), null, el('p', { textContent: _('film_note') }), film), block(_('every'), choice([.5, 1, 2, 5], config.every, v => set({ every: v }), v => `${num(v, v < 1 ? 1 : 0)} s`), cost), block(_('fahrenheit'), toggle(config.fahrenheit, v => set({ fahrenheit: v }))), block(_('motion'), toggle(config.motion, v => set({ motion: v }))),
-    block(_('updates'), toggle(config.updates, v => set({ updates: v })), el('p', { textContent: _('updates_on') }), el('div', { className: 'rule line' }, el('b', { textContent: _('test_builds') }), toggle(!!config.test_builds, v => set({ test_builds: v }))), el('div', { className: 'tools' }, look, news), bar), block(`TuxVolt ${hello.version}`, null, el('p', { textContent: _('about') }), el('p', { textContent: _('independent'), style: 'margin:8px 0' }), el('p', { textContent: _('no_warranty') }), el('div', { className: 'tools' }, ...['website', 'code', 'report'].map(l => el('button', { className: 'key', textContent: _(l), onclick: () => send({ do: 'open', link: l }) })))));
-  return { now: () => { if (now.cost) cost.textContent = _('own_cost', `${num(now.cost, 1)}%`); }, update(u) { const busy = ['looking', 'downloading', 'installing'].includes(u.state); look.textContent = _(u.state === 'ready' ? 'install' : 'look_now'); look.disabled = busy; look.classList.toggle('main', u.state === 'ready'); news.textContent = !u.state ? '' : (u.state === 'other' ? _('updates_other') : _('update_' + u.state, u.version)) + (busy && u.progress != null ? ` ${num(100 * u.progress)}%` : ''); bar.hidden = !busy; bar.classList.toggle('busy', u.progress == null); bar.style.setProperty('--v', u.progress ?? 0); } };
+  panel.replaceChildren(el('h2', { textContent: _('settings') }), block(_('accent'), null, accent), block(_('form'), null, choice(['auto', ...FORMS.filter(f => !device() || f !== hello.machine.kind)], config.form || 'auto', v => { set({ form: v }); built = ''; receive({ now }); scene.pulse(); }, v => v === 'auto' ? device() || _('form_auto') : _(v))), block(_('film'), null, film), block(_('every'), choice([.5, 1, 2, 5], config.every, v => set({ every: v }), v => `${num(v, v < 1 ? 1 : 0)} s`)), block(_('temperature'), choice([false, true], !!config.fahrenheit, v => set({ fahrenheit: v }), v => v ? 'Fahrenheit °F' : 'Celsius °C')), block(_('motion'), toggle(config.motion, v => set({ motion: v }))),
+    block(_('updates'), toggle(config.updates, v => set({ updates: v })), el('div', { className: 'rule line' }, el('b', { textContent: _('test_builds') }), toggle(!!config.test_builds, v => set({ test_builds: v }))), el('div', { className: 'tools' }, look, news), bar), block(`TuxVolt ${hello.version}`, null, el('p', { textContent: _('about') }), el('p', { textContent: _('independent'), style: 'margin:8px 0' }), el('p', { textContent: _('no_warranty') }), el('div', { className: 'tools' }, ...['website', 'code', 'report'].map(l => el('button', { className: 'key', textContent: _(l), onclick: () => send({ do: 'open', link: l }) })))));
+  return { now: () => {}, update(u) { const busy = ['looking', 'downloading', 'installing'].includes(u.state); look.textContent = _(u.state === 'ready' ? 'install' : 'look_now'); look.disabled = busy; look.classList.toggle('main', u.state === 'ready'); news.textContent = !u.state ? '' : (u.state === 'other' ? _('updates_other') : _('update_' + u.state, u.version)) + (busy && u.progress != null ? ` ${num(100 * u.progress)}%` : ''); bar.hidden = !busy; bar.classList.toggle('busy', u.progress == null); bar.style.setProperty('--v', u.progress ?? 0); } };
 }
 
 // ---- moving between them ---------------------------------------------------

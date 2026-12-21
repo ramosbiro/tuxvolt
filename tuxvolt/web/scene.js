@@ -174,7 +174,7 @@ const PRODUCTS = {
   // Legion Go 8APU1: gamepad 210 × 131 × 20.1 mm, 298.83 × 131 × 40.7 mm with the controllers; 8.8" 16:10 screen
   // ROG Flow Z13 2022 (GZ301): tablet 302 × 204 × 12–15.9 mm, 13.4" 16:10; keyboard cover 302 × 220 × 5.6 mm
   'flow-z13-2022': { kind: 'tablet', size: [2.8, 1.86], cpu: [-.42, -.34, .52], gpu: [.42, -.34, .44], memory: [-.42, .12, .7, .16], disk: [.5, .1, .5, .16], battery: [0, .56, 2.4, .42], net: [-1.15, -.2, .24, .22], fans: [[-1.12, -.62, .3], [1.12, -.62, .3]], build: 'flowZ13', far: 9.6, tilt: .86, rise: .2 },
-  'legion-go': { kind: 'handheld', size: [2.0, 1.22], cpu: [-.38, -.34, .36], gpu: [.0, -.34, .25], memory: [-.14, .0, .6, .17], disk: [-.82, .26, .45, .236], battery: [.22, .33, 1.54, .36], net: [-.84, -.12, .2, .14], drive: 'M.2 2242', slot: [-.37, -.585], flash: [-.77, -.47, .062, .08], panel: '8.8"  2560 × 1600', pads: '2.4 GHz', /* W25R256JW, 8 x 6 mm, measured from the processor on iFixit's photo of the board */ ram: 'LPDDR5X', fans: [[.495, -.33, .19]], build: 'legionGo', quiet: true, far: 6.5, tilt: 1.14, rise: .03, shift: -.075, back: true },
+  'legion-go': { kind: 'handheld', called: 'Legion Go 1', size: [2.0, 1.22], cpu: [-.38, -.34, .36], gpu: [.0, -.34, .25], memory: [-.14, .0, .6, .17], disk: [-.82, .26, .45, .236], battery: [.22, .33, 1.54, .36], net: [-.84, -.12, .2, .14], drive: 'M.2 2242', slot: [-.37, -.585], flash: [-.77, -.47, .062, .08], panel: '8.8"  2560 × 1600', pads: '2.4 GHz', /* W25R256JW, 8 x 6 mm, measured from the processor on iFixit's photo of the board */ ram: 'LPDDR5X', fans: [[.495, -.33, .19]], build: 'legionGo', quiet: true, far: 6.5, tilt: 1.14, rise: .03, shift: -.075, back: true },
 };
 
 export class Scene {
@@ -562,9 +562,14 @@ export class Scene {
     const block = (list, low, high) => { const s = new T.Shape(P(list).map(([x, z]) => new T.Vector2(x, -z))), g = new T.ExtrudeGeometry(s, { depth: high - low, bevelEnabled: false }); g.rotateX(-Math.PI / 2); g.translate(0, low, 0); return g; };
     const around = (list, by) => { const n = list.length, cx = list.reduce((t, p) => t + p[0], 0) / n, cy = list.reduce((t, p) => t + p[1], 0) / n; return list.map(([x, y]) => [cx + (x - cx) * by, cy + (y - cy) * by]); };
 
+    /** The case seen from its top edge, [place, height], all the way down: thin beside the controllers, a long slope on each side, thick in the middle. */
+    const slab = list => { const g = new T.ExtrudeGeometry(new T.Shape(list.map(([x, h]) => new T.Vector2(X(x), h))), { depth: Z(427) - Z(21), bevelEnabled: false }); g.translate(0, 0, Z(21)); return g; };
     // the back: the shell, the grille of the fan across the top, the kickstand over most of the rest
     const frame = round(176, 21, 648, 406, 5);
-    const back = layer(new T.Group(), -.12, -.5); back.add(new T.Mesh(block(frame, -.03, .03), darker)); draw(back, frame, -.032, .009, true, fine); draw(back, frame, .032, .009, true, fine);
+    const back = layer(new T.Group(), -.12, -.5); back.add(new T.Mesh(slab([[176, .05], [194, .05], [213, -.03], [787, -.03], [806, .05], [824, .05], [824, .07], [806, .07], [787, .03], [213, .03], [194, .07], [176, .07]]), darker));
+    { const low3 = [[176, .048], [194, .048], [213, -.032], [787, -.032], [806, .048], [824, .048]], run = (list, material = fine, width = .0045) => back.add(new T.Mesh(new T.TubeGeometry(list.slice(1).reduce((path, p, i) => (path.add(new T.LineCurve3(list[i], p)), path), new T.CurvePath()), list.length * 6, width, 5), material));
+      for (const y of [21, 427]) run(low3.map(([x, h]) => V(X(x), h, Z(y))), strong);
+      for (const [x, h] of low3) run([V(X(x), h, Z(21)), V(X(x), h, Z(427))], strong); }
     for (let i = 0; i < 11; i++) for (const y of [-.034, .034]) draw(back, [[216, 68 + i * 10.5], [742, 68 + i * 10.5]], y, .006, false, fine);
     draw(back, round(751, 67, 26, 106, 3), -.034, .007, true, fine);
     const kick = round(225, 208, 550, 217, 5), stand = layer(new T.Group(), -.2, -.75); stand.add(new T.Mesh(block(kick, -.006, .006), darker)); for (const y of [-.008, .008]) draw(stand, kick, y, .009, true, strong);
@@ -573,7 +578,7 @@ export class Scene {
     const trace = this._screen(1.895, 1.184); trace.position.y = -.002; glass.add(trace);
     this.glassSpot = at(new T.Object3D(), .62, .013, -.3); glass.add(this.glassSpot); // where the line of the screen ends
     // what holds front and back together at the corners
-    const side = new T.Mesh(block(frame, -.15, .1), shell(.5, .7)); layer(side, 0, 0);
+    const side = new T.Mesh(slab([[176, -.07], [194, -.07], [213, -.15], [787, -.15], [806, -.07], [824, -.07], [824, .1], [176, .1]]), shell(.5, .7)); layer(side, 0, 0);
 
     /** A face of the machine to draw on, in the same points as the rest: `right` is the right of whoever reads it, `out` is where it looks. */
     const face = (to, x, height, y, right, out) => { const u = V(...right).normalize(), n = V(...out).normalize(), g = new T.Group(); g.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(u, n, V(0, 0, 0).crossVectors(u, n))); g.position.set(X(x), height, Z(y)); to.add(g); return g; };
@@ -721,7 +726,7 @@ export class Scene {
     draw(left, [[146.5, 328], [153, 328], [153, 333.5], [146.5, 333.5]], up, .005); draw(left, [[149.5, 328], [149.5, 325], [156, 325], [156, 330.5], [153, 330.5]], up, .005, false);
 
     // right: the quick access button, A B X Y with their letters, the stick, the touchpad
-    const right = pad(RIGHT, 896); shoulder(right, [[836, 21.2], [846, 24], [905, 43.9], [940, 59.3], [950, 66.4], [957, 74], [962, 82], [966, 95], [968, 110], [968, 166]], -1, 'R');
+    const right = pad(RIGHT, 896); shoulder(right, [[836, 21.2], [846, 24], [905, 43.9], [940, 59.3], [950, 66.4], [957, 74], [962, 82], [966, 95], [968, 108], [968, 110.5]], -1, 'R'); // it ends where M1 begins
     named('LR', right, () => key(right, turned([[847, 66.5], [852.5, 61], [873.5, 61], [879, 66.5], [873.5, 72], [852.5, 72]], 863, 66.5, -45)));
     draw(right, [[842, 49], [856, 49]], up, .005, false); draw(right, [[842, 56], [856, 56]], up, .005, false); draw(right, circle(852, 49, 2, 12), up, .005); draw(right, circle(846, 56, 2, 12), up, .005);
     for (const [name, x, y] of [['Y', 914, 87], ['X', 886, 114], ['B', 941, 114], ['A', 914, 142]]) named(name, right, () => { key(right, circle(x, y, 13, 32), .018); for (const stroke of ABC[name]) draw(right, stroke.map(([a, b]) => [x + a, y + b]), TOP + .024, .007, false, strong); });
