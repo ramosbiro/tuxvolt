@@ -749,12 +749,12 @@ function frame(time) {
   requestAnimationFrame(frame);
   const dt = Math.min(.1, (time - last) / 1000);
   if (resized) fit(); else if (config.motion === false && !scene.held && time - last < 200) return; // without movement, a few times a second are enough
-  else if (document.hidden || bridge && (!document.hasFocus() || now?.battery?.state === 'discharging' && scene.calm > 5) && !scene.held && !scene.fixed && (skip ^= 1)) return; // half as often on battery, or behind another window
-  if (hello?.fingers && !resized && !scene.held && !(testing && scene.follow) && time - last < (scene.calm > 1.2 && scene.revealed > 4 ? 31 : 12)) return; // a handheld: the picture must not spend what the games need
+  else if (document.hidden || bridge && (!document.hasFocus() || !hello?.fingers && now?.battery?.state === 'discharging' && scene.calm > 5) && !scene.held && !scene.fixed && (skip ^= 1)) return; // half as often on battery, or behind another window
+  if (hello?.fingers && !resized && !scene.held && !(testing && scene.follow) && time - last < 12) return; // 60 a second are enough on a fast screen; fewer, and the slow turn is seen to stutter
   last = time; if (!now) return;
-  const resting = hello?.fingers && scene.calm > 1; pace += (dt - pace) * .12; // slow on purpose is not slow
+  pace += (dt - pace) * .12;
   if (!scene.fixed && scene.revealed > 1.5) { // a modest card gets a lighter picture, but only when it lasts; and it comes back whole once there is room
-    heavy = !resting && pace > .042 ? heavy + dt : 0; easy = pace < (resting ? .042 : .028) ? easy + dt : 0;
+    heavy = pace > .042 ? heavy + dt : 0; easy = pace < .028 ? easy + dt : 0;
     if (heavy > 2.5 && scene.quality > (hello?.fingers ? .75 : .5)) { scene.lighter(); heavy = easy = 0; room *= 2; pace = .02; scene.resize(); }
     else if (easy > room && scene.quality < scene.whole) { scene.fuller(); heavy = easy = 0; scene.resize(); }
   }
