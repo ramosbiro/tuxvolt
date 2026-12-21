@@ -324,15 +324,22 @@ function hhdBlocks(c) {
 function powerBlocks(c, only = null) {
   const v = c.value, set = (what, value) => { c.said = _('waiting'); send({ do: 'control', id: c.id, value: { what, value } }); };
   // the boost comes on top of the power limit, and the firmware has a top for the two together
-  const both = { tdp: Math.round(v.tdp || 0), boost: Math.round(v.boost || 0) }, sum = el('span'), peak = el('div', { className: 'sum' }, el('b', { textContent: _('power_peak') }), sum, v.peak ? el('small', { textContent: `${_('at_most')} ${v.peak} W` }) : '');
-  const add = () => { sum.textContent = `${both.tdp} + ${both.boost} = ${both.tdp + both.boost} W`; peak.classList.toggle('over', !!v.peak && both.tdp + both.boost > v.peak); };
+  const both = { tdp: Math.round(v.tdp || 0), boost: Math.round(v.boost || 0) }, watts = {}, tile = (name, title) => el('div', { className: name }, el('small', { textContent: title }), watts[name] = el('output'));
+  const cells = el('div', { className: 'cells' }), peak = el('div', { className: 'rule power' }, el('header', { className: 'row' }, el('b', { textContent: _('power_peak') }), v.peak ? el('small', { textContent: `${_('at_most')} ${v.peak} W` }) : ''),
+    el('div', { className: 'tiles' }, tile('limit', 'TDP'), el('i', { textContent: '+' }), tile('extra', _('tdp_boost')), el('i', { textContent: '=' }), tile('total', _('total'))), cells);
+  const add = () => { // a light for each watt: first the power that stays, then the boost on top of it
+    const all = both.tdp + both.boost, room = Math.max(all, v.peak || 0); for (const [name, w] of [['limit', both.tdp], ['extra', both.boost], ['total', all]]) watts[name].replaceChildren(String(w), el('small', { textContent: ' W' }));
+    while (cells.childElementCount > room) cells.lastChild.remove(); while (cells.childElementCount < room) cells.append(el('i')); [...cells.children].forEach((one, n) => { one.className = n < both.tdp ? 'limit' : n < all ? 'extra' : ''; one.style.setProperty('--n', n); });
+    peak.classList.toggle('over', !!v.peak && all > v.peak);
+  };
   const slider = (what, title, now, low, high, unit) => { const out = el('output'), r = el('input', { type: 'range', min: low, max: high, step: 1, value: now, ariaLabel: title,
     oninput: () => { show(); clearTimeout(r.wait); r.wait = setTimeout(() => set(what, +r.value), 450); } }), show = () => { out.textContent = `${num(+r.value)} ${unit}`; r.style.setProperty('--v', (r.value - low) / ((high - low) || 1)); if (what in both) { both[what] = +r.value; add(); } };
-    show(); return el('div', { className: 'rule' }, el('header', { className: 'row' }, el('b', { textContent: title }), out), r, what === 'boost' ? peak : ''); };
+    show(); return el('div', { className: 'rule' }, el('header', { className: 'row' }, el('b', { textContent: title }), out), r); };
   const want = kind => !only || only.includes(kind);
   return [each(block(_('power_title'), el('small', { className: 'tag', textContent: 'PowerStation' }), el('p', { className: 'note', textContent: c.said || '' }),
     want('tdp') && v.tdp != null && slider('tdp', _('tdp'), Math.round(v.tdp), Math.round(v.min || 3), Math.round(v.max || 30), 'W'),
     want('tdp') && (v.max_boost > 0 || v.boost != null) && slider('boost', _('tdp_boost'), Math.round(v.boost || 0), 0, Math.round(v.max_boost), 'W'),
+    want('tdp') && v.tdp != null && v.boost != null && peak,
     want('tdp') && v.profile && el('div', { className: 'rule' }, el('b', { textContent: _('ps_profile') }), choice(v.profiles || [], v.profile, x => set('profile', x), x => _({ 'low-power': 'power-saver', 'power-saving': 'power-saver', 'max-performance': 'performance', custom: 'ps_custom' }[x] || x))),
     want('tdp') && v.throttle != null && slider('throttle', _('ps_throttle'), Math.round(v.throttle), 60, 100, '°C'),
     want('cpu') && v.cpu_boost != null && el('div', { className: 'rule line' }, el('b', { textContent: _('cpu_boost') }), toggle(v.cpu_boost, on => set('cpu_boost', on))),
