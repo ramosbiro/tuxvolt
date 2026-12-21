@@ -107,18 +107,21 @@ export function hands(does) {
   }
   const smooth = (where, by) => where.scrollBy({ top: by, behavior: body.classList.contains('still') ? 'auto' : 'smooth' });
   const toDock = () => to(dock.querySelector('[aria-current]') || dock.querySelector('button'));
-  const inside = () => { const list = zone(), b = panel.getBoundingClientRect(); to(list.find(e => !panel.contains(e) || e.getBoundingClientRect().top >= b.top) || list[0]); };
+  const inside = () => { const list = zone(), b = panel.getBoundingClientRect(); const e = list.find(e => !panel.contains(e) || e.getBoundingClientRect().top >= b.top) || list[0]; to(e && marked(e)); };
 
+  // the choices of one setting are one stop on the way down, at the one that is marked; sideways goes through them all, also when they fill two lines
+  const set = e => e.closest('[role=radiogroup],.lamps,.keys:not(.options)');
+  const marked = e => { const group = set(e) || e.closest('.options'), one = group?.querySelector('[aria-checked=true],[aria-pressed=true]'); return one && seen(one) ? one : e; };
   let lane = null;  // the column where the walk began: a switch on the far right does not drag it there
   /** Up and down in a page: the next row, whatever it has, and in it what is nearest to the column. */
   function row(from, list, dy) {
     const a = from.getBoundingClientRect(), x = lane?.on === from ? lane.x : (a.left + a.right) / 2;
     const ahead = b => dy > 0 ? b.top - a.bottom : a.top - b.bottom;
-    const next = list.filter(e => e !== from && panel.contains(e)).map(e => [e, e.getBoundingClientRect()]).filter(([, b]) => ahead(b) >= -4).sort((p, q) => ahead(p[1]) - ahead(q[1]));
+    const next = list.filter(e => e !== from && panel.contains(e) && !(set(from) && set(e) === set(from))).map(e => [e, e.getBoundingClientRect()]).filter(([, b]) => ahead(b) >= -4).sort((p, q) => ahead(p[1]) - ahead(q[1]));
     if (!next.length) return null;
     const first = next[0][1], off = b => Math.max(0, b.left - x, x - b.right) + Math.abs(b.left + b.right - 2 * x) / 1e4;
-    const best = next.filter(([, b]) => b.top < first.bottom - 4 && b.bottom > first.top + 4).sort((p, q) => off(p[1]) - off(q[1]))[0][0];
-    lane = { on: best, x }; return best;
+    const best = next.filter(([, b]) => b.top < first.bottom - 4 && b.bottom > first.top + 4).sort((p, q) => off(p[1]) - off(q[1]))[0][0], stop = from.closest('.options')?.contains(best) ? best : marked(best);
+    lane = { on: stop, x }; return stop;
   }
   /** The nearest one that way: first what is straight ahead, then what is closer. */
   function beside(from, list, dx, dy) {
@@ -147,6 +150,7 @@ export function hands(does) {
     if (!a) { const list = zone(); list.length ? inside() : dy ? smooth(panel, dy * 160) : toDock(); return; }
     if (dock.contains(a)) { if (dy) to(beside(a, all(dock), 0, dy)); else if (dx === side()) { const list = zone(); list.length ? inside() : panel.focus({ preventScroll: true }); } return; }
     if (dx && a.type === 'range') { adjust(a, dx * side(), times); return; }
+    const group = dx && set(a), kin = group ? [...group.querySelectorAll(REACH)].filter(seen) : [], sister = kin[kin.indexOf(a) + dx * side()]; if (sister) { to(sister); return; }
     const next = dy && (panel.contains(a) || does.view() === 'part') && row(a, zone(), dy) || beside(a, zone(), dx, dy);
     if (dy && panel.contains(a)) {  // long stretches of text are read on the way, not skipped
       const tall = panel.clientHeight, edge = next && next.getBoundingClientRect(), w = panel.getBoundingClientRect();
