@@ -568,5 +568,7 @@
  "bd_triangles": "Triángulos",
  "bd_gears": "Engranajes",
  "bd_heartbeat": "Latido",
- "bd_particles": "Partículas"
+ "bd_particles": "Partículas",
+ "show_all": "Mostrar todo",
+ "show_less": "Contraer"
 }

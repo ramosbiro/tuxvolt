@@ -568,5 +568,7 @@
  "bd_triangles": "Triangles",
  "bd_gears": "Gears",
  "bd_heartbeat": "Heartbeat",
- "bd_particles": "Particles"
+ "bd_particles": "Particles",
+ "show_all": "Show all",
+ "show_less": "Collapse"
 }

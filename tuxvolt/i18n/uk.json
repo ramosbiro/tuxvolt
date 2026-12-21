@@ -568,5 +568,7 @@
  "bd_triangles": "Трикутники",
  "bd_gears": "Шестерні",
  "bd_heartbeat": "Серцебиття",
- "bd_particles": "Частинки"
+ "bd_particles": "Частинки",
+ "show_all": "Показати всі",
+ "show_less": "Згорнути"
 }

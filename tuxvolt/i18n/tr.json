@@ -568,5 +568,7 @@
  "bd_triangles": "Üçgenler",
  "bd_gears": "Dişliler",
  "bd_heartbeat": "Kalp atışı",
- "bd_particles": "Parçacıklar"
+ "bd_particles": "Parçacıklar",
+ "show_all": "Tümünü göster",
+ "show_less": "Daralt"
 }

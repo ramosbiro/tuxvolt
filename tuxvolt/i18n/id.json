@@ -568,5 +568,7 @@
  "bd_triangles": "Segitiga",
  "bd_gears": "Roda gigi",
  "bd_heartbeat": "Detak jantung",
- "bd_particles": "Partikel"
+ "bd_particles": "Partikel",
+ "show_all": "Tampilkan semua",
+ "show_less": "Ciutkan"
 }

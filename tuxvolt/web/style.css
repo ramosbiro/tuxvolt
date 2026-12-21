@@ -204,3 +204,4 @@ body:is([data-view=monitor],[data-view=settings],[data-view=computer],[data-view
 .film canvas{display:block;width:100%;height:72px;border-radius:9px;margin-bottom:6px}.film button[aria-checked=true] canvas{box-shadow:0 0 0 2px var(--back),0 0 0 4px var(--ink)}#panel .rule.bare2{border:0;margin:0;padding:0;background:none}
 .film{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr))}.film button{width:auto}
 #panel .rule.many{margin:16px 0}.many .keys{margin-top:8px}
+.away{display:none!important}.key.more{display:flex;align-items:center;gap:8px;margin:12px auto 0}.key.more[hidden]{display:none}.key.more svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;transition:transform .25s}.key.more[aria-expanded=true] svg{transform:scaleY(-1)}

@@ -568,5 +568,7 @@
  "bd_triangles": "Tam giác",
  "bd_gears": "Bánh răng",
  "bd_heartbeat": "Nhịp tim",
- "bd_particles": "Hạt"
+ "bd_particles": "Hạt",
+ "show_all": "Hiện tất cả",
+ "show_less": "Thu gọn"
 }

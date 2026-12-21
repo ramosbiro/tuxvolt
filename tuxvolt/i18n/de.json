@@ -568,5 +568,7 @@
  "bd_triangles": "Dreiecke",
  "bd_gears": "Zahnräder",
  "bd_heartbeat": "Herzschlag",
- "bd_particles": "Partikel"
+ "bd_particles": "Partikel",
+ "show_all": "Alle anzeigen",
+ "show_less": "Einklappen"
 }

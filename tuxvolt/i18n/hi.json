@@ -568,5 +568,7 @@
  "bd_triangles": "त्रिभुज",
  "bd_gears": "गियर",
  "bd_heartbeat": "धड़कन",
- "bd_particles": "कण"
+ "bd_particles": "कण",
+ "show_all": "सभी दिखाएँ",
+ "show_less": "समेटें"
 }

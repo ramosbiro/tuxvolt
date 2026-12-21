@@ -568,5 +568,7 @@
  "bd_triangles": "삼각형",
  "bd_gears": "톱니바퀴",
  "bd_heartbeat": "심장 박동",
- "bd_particles": "입자"
+ "bd_particles": "입자",
+ "show_all": "모두 표시",
+ "show_less": "접기"
 }

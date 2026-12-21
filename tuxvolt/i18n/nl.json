@@ -568,5 +568,7 @@
  "bd_triangles": "Driehoeken",
  "bd_gears": "Tandwielen",
  "bd_heartbeat": "Hartslag",
- "bd_particles": "Deeltjes"
+ "bd_particles": "Deeltjes",
+ "show_all": "Alles tonen",
+ "show_less": "Inklappen"
 }

@@ -568,5 +568,7 @@
  "bd_triangles": "مثلثات",
  "bd_gears": "تروس",
  "bd_heartbeat": "نبض القلب",
- "bd_particles": "جسيمات"
+ "bd_particles": "جسيمات",
+ "show_all": "عرض الكل",
+ "show_less": "طي"
 }

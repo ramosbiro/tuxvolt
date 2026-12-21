@@ -568,5 +568,7 @@
  "bd_triangles": "三角形",
  "bd_gears": "歯車",
  "bd_heartbeat": "鼓動",
- "bd_particles": "粒子"
+ "bd_particles": "粒子",
+ "show_all": "すべて表示",
+ "show_less": "折りたたむ"
 }
