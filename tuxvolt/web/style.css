@@ -125,8 +125,7 @@ body:not([data-view=machine]) #who{opacity:0;pointer-events:none}
 /* the bar at the side, only its icons */
 #dock{transition:width .35s cubic-bezier(.2,.8,.2,1)}#who,#back{transition:left .35s cubic-bezier(.2,.8,.2,1),opacity .4s}
 body.slim{--side:76px}.slim #dock button span{display:none}.slim #dock button{justify-content:center;padding:0}
-#dock .fold{margin-top:auto;flex:none}#dock .fold svg{transition:transform .35s}.slim #dock .fold svg{transform:scaleX(-1)}
-@media (max-width:1080px),(max-height:520px),(max-aspect-ratio:1/1){#dock .fold{display:none}}
+@media (max-width:1080px),(max-height:520px),(max-aspect-ratio:1/1){#fold{display:none}}
 /* inside a part the machine has the room, the words stand small at the right */
 @media (min-width:761px) and (min-aspect-ratio:1/1){
 [data-view=part] #panel{width:min(31vw,430px);padding-left:8px}[data-view=part] #panel h2{font-size:21px;gap:8px}[data-view=part] #panel p{font-size:13px}
@@ -147,7 +146,7 @@ body.slim{--side:76px}.slim #dock button span{display:none}.slim #dock button{ju
 .piece{display:grid;grid-template-columns:1fr auto;gap:0 10px;margin-top:9px;font-size:13.5px}.piece b{font-weight:550;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.piece span{font-variant-numeric:tabular-nums}.piece small{grid-column:1/-1;color:var(--soft);font-size:11.5px;overflow-wrap:anywhere}.piece.full span{color:#ff7a66}
 /* the parts, below the pages */
 #dock section{display:flex;flex-direction:column;gap:4px;margin-top:10px;padding-top:12px;border-top:1px solid rgb(255 255 255/.09)}#dock section small{padding:0 16px 2px;font-size:12px;color:var(--faint)}.slim #dock section small{display:none}
-#dock button,#dock section button{min-height:46px;flex:none;font-size:15px}#dock button[hidden]{display:none}#dock .fold{position:sticky;bottom:calc(-1*clamp(14px,3vh,28px));background:rgb(12 10 24/.94);border-radius:0;z-index:2}#dock span{overflow:hidden;text-overflow:ellipsis}
+#dock button,#dock section button{min-height:46px;flex:none;font-size:15px}#dock button[hidden]{display:none}#dock span{overflow:hidden;text-overflow:ellipsis}
 /* the pages that show the machine itself at work */
 @media (min-width:900px) and (min-aspect-ratio:1/1){body:is([data-view=lights],[data-view=pad],[data-view=performance]) #panel{width:min(41vw,560px)}}
 #panel .rule .line{display:flex;align-items:center;gap:14px}#panel .rule .line b{flex:1}#panel .key.small{min-height:34px;padding:4px 14px;font-size:13px}.rule .row{display:flex;align-items:center;gap:12px}.rule .row b{flex:1}
@@ -172,14 +171,17 @@ body:is([data-view=monitor],[data-view=settings],[data-view=computer],[data-view
 .wrap{flex-wrap:wrap;margin:12px 0}.options{max-height:none}.options .key{min-width:54px}.keys .key[aria-checked=true]{background:var(--light);color:var(--on)}
 #aim,#colors{position:fixed;inset:0;z-index:75;background:#06051a}#aim i{position:absolute;width:60px;height:60px;margin:-30px;border:2px solid var(--light);border-radius:50%;background:linear-gradient(var(--light),var(--light)) center/2px 100% no-repeat,linear-gradient(var(--light),var(--light)) center/100% 2px no-repeat}#aim p,#colors p{position:absolute;left:0;right:0;top:64%;text-align:center;font-size:19px;color:#fff;text-shadow:0 1px 6px #000}
 .wrap,#panel .ctl>.line{display:flex;align-items:center;gap:12px}
-#dock button{scroll-margin-bottom:76px;scroll-margin-top:14px}
+#dock button{scroll-margin-bottom:14px;scroll-margin-top:14px}
 #paint .key{background:var(--light);color:var(--on);min-width:130px;min-height:56px}
 /* only the words take the finger: beside them it is the machine that it wants */
 .tag{pointer-events:none}body[data-view=machine]:not(.near) .tag>:not(u){pointer-events:auto;width:fit-content;max-width:100%}.tag.right>*{margin-left:auto}
 [data-view=bios] #panel{width:min(38vw,520px)}[data-view=bios] #panel>p{margin:8px 0}[data-view=bios] #panel>.tools{margin:12px 0 20px}[data-view=bios] #panel section p+p{margin-top:8px}@media (max-width:760px),(max-aspect-ratio:1/1){[data-view=bios] #panel{width:auto}}
 [data-view=bios] #panel .sheet{grid-template-columns:1fr 1fr;gap:10px 14px}
 #panel .ctl.card{background:rgb(255 255 255/.035);border:1px solid rgb(255 255 255/.09);border-radius:20px;padding:14px 18px 18px;margin-top:14px}#panel .ctl.card>header h3{font-size:17px}#panel .ctl.card .both{margin-top:4px}
-#dock section.end{margin-top:6px}#dock section.end+.fold{margin-top:auto}
+#dock section.end{margin-top:6px}
 #panel .pads .sides{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:6px 0 4px}#panel .pads .side{display:flex;flex-direction:column;gap:2px;padding:12px 14px;border-radius:14px;background:rgb(255 255 255/.04)}#panel .pads .side .n{font-size:30px;font-weight:550;font-stretch:80%}#panel .pads .side small{color:var(--soft)}#panel .pads .side.off .n{color:var(--faint)}
 #panel .pads .side{position:relative}#panel .pads .side em{order:1;font-style:normal;font-size:12px;color:var(--faint);margin-top:6px}#panel .pads .side .n{order:2}#panel .pads .side small{order:3}#panel .pads .side b{order:0}
-#dock .fold{align-self:center;width:46px;min-height:46px;padding:0;justify-content:center;border-radius:50%;background:rgb(11 13 31);bottom:0;margin-top:14px}.slim #dock .fold{align-self:center}
+#fold{position:fixed;left:var(--side);top:50%;width:16px;height:64px;margin-top:-32px;padding:0;display:grid;place-items:center;color:var(--soft);background:rgb(12 10 24/.78);border:1px solid rgb(255 255 255/.09);border-left:0;border-radius:0 10px 10px 0;z-index:21;touch-action:manipulation;transition:left .35s cubic-bezier(.2,.8,.2,1),color .2s}
+#fold::before{content:'';position:absolute;inset:-14px -10px -14px -6px}#fold:hover{color:var(--ink)}
+#fold svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;transition:transform .35s}.slim #fold svg{transform:scaleX(-1)}
+.pad #fold:focus{border-radius:0 10px 10px 0;outline-offset:0}

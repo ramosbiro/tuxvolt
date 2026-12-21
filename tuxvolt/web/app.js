@@ -683,7 +683,7 @@ addEventListener('wheel', e => { if (!testing || view !== 'pad' || !legion() || 
 /** The bar at the side, whole or only its icons: two taps on it, or the arrow at its foot. */
 function slim() { config = { ...config, slim: !config.slim }; body.classList.toggle('slim', config.slim); send({ do: 'config', values: { slim: config.slim } }); resized = true; setTimeout(() => { resized = true; }, 380); }
 let tapped = 0, pressed = null; // the presses themselves are counted: the clicks of a finger come late, or not at all
-$('#dock').addEventListener('pointerdown', e => { pressed = e.target.closest('.fold') ? null : [e.clientX, e.clientY]; });
+$('#dock').addEventListener('pointerdown', e => { pressed = [e.clientX, e.clientY]; });
 addEventListener('pointerup', e => {
   if (!pressed) return; const still = Math.hypot(e.clientX - pressed[0], e.clientY - pressed[1]) < 24; pressed = null; if (!still) { tapped = 0; return; }
   const when = performance.now(), twice = when - tapped < 650; tapped = twice ? 0 : when; if (twice) slim();
@@ -711,7 +711,7 @@ function receive(message) {
     hello = message.hello; config = hello.config; texts = hello.texts; digits = {}; body.classList.toggle('fingers', !!hello.fingers); if (hello.fingers) { hand.bare(); scene.budget = 1.7e6; scene.resize(); } document.documentElement.lang = hello.language.replace('_', '-'); document.documentElement.dir = /^(ar|fa|he|ur)/.test(hello.language) ? 'rtl' : 'ltr';
     $('#who h1').textContent = hello.machine.name || hello.system.host || _('computer'); $('#who p').textContent = [hello.system.system, hello.system.kernel].filter(Boolean).join('   ');
     const top = ['machine', 'performance', 'monitor'].filter(has).map(pageButton); $('#dock').append(...top, el('section'), el('section', { className: 'end' }, pageButton('settings'))); paint();
-    const fold = el('button', { className: 'fold', ariaLabel: _('side_bar'), onclick: e => { e.stopPropagation(); slim(); } }); fold.innerHTML = '<svg viewBox="0 0 24 24"><path d="M14 6l-6 6 6 6"/></svg>'; $('#dock').append(fold); body.classList.toggle('slim', !!config.slim);
+    const fold = el('button', { id: 'fold', ariaLabel: _('side_bar'), onclick: e => { e.stopPropagation(); slim(); } }); fold.innerHTML = '<svg viewBox="0 0 24 24"><path d="M14 6l-6 6 6 6"/></svg>'; $('#dock').after(fold); body.classList.toggle('slim', !!config.slim);
     dress(); modes(); light();
   }
   if (message.now) {
