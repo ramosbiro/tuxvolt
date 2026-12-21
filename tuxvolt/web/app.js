@@ -187,7 +187,7 @@ function partPage(id) {
       : kind === 'battery' ? [[_('charge_speed'), speed(b) && _(speed(b))], [_('power'), b.watts != null && `${num(b.watts, 1)} W`], [_(b.state === 'discharging' ? 'time_to_empty' : 'time_to_full'), hours], [_('health'), b.health && `${num(b.health)}%`], [_('cycles'), b.cycles && num(b.cycles)], [_('capacity'), b.capacity && `${num(b.capacity, 1)} Wh`], [_('when_new'), b.design && `${num(b.design, 1)} Wh`], [_('now_stored'), b.energy && `${num(b.energy, 1)} Wh`], [_('voltage'), b.volts && `${num(b.volts, 2)} V`], [_('charger'), b.online != null && _(b.online ? 'plugged' : 'i_off')], [_('charge_limit'), (l => `${l}%`)(b.limit && b.limit < 100 ? b.limit : (c => c?.value && c.limit || 100)(hello.controls.find(c => c.id === 'charge')))], [_('serial'), b.serial]]
       : kind === 'gpu' ? [[_('video_memory'), g.memory && g.memory_used != null && `${size(g.memory_used)} / ${size(g.memory, 0)}`], [_('ram'), g.shared && size(g.shared)], [_('clock'), g.clock && `${num(g.clock, 2)} GHz`], [_('power'), g.watts && `${num(g.watts)} W${g.limit ? ` / ${num(g.limit)} W` : ''}`], [_('driver'), g.driver], [_('state'), _(g.state)], ['', '']]
       : kind === 'disk' ? [...(h => h ? [[_('disk_worn'), h.worn != null && `${h.worn}%`], [_('disk_hours'), h.hours && num(h.hours)], [_('disk_state'), _(h.healthy ? 'disk_ok' : 'disk_warning')]] : [])(hello.disk_health?.[d.name]), [_('reading'), `${size(d.read)}/s`], [_('writing'), `${size(d.write)}/s`], [_('used'), d.room && `${size(d.used)} / ${size(d.room)}  (${num(100 * d.used / d.room)}%)`], [_('capacity'), `${disk(d.size)} (${size(d.size)})`], [_('kind'), { nvme: 'NVMe', hdd: 'HDD', ssd: 'SSD', usb: 'USB', flash: 'Flash' }[d.kind]]]
-      : kind === 'fans' ? now.fans.map((f, i) => [fanName(f[0], i), `${num(f[1])} rpm`])
+      : kind === 'fans' ? now.fans.map((f, i) => [(now.fans.length > 1 ? fanName(f[0], i) : _('fan')), `${num(f[1])} rpm`])
       : [[_('received'), `${size(w.received)}/s`], [_('sent'), `${size(w.sent)}/s`], [_('total_received'), size(w.total_down)], [_('total_sent'), size(w.total_up)], [_('link'), w.speed && `${num(w.speed)} Mb/s`]]);
     tellMore();
   } };
@@ -398,7 +398,7 @@ function performancePage() {
   return page('performance', made('performance'), [...itemBlocks('performance'), profile && automations(profile.options)]);
 }
 function fansPage() {
-  const list = facts(); list.fill(now.fans.map((f, i) => [fanName(f[0], i), `${num(f[1])} rpm`]));
+  const list = facts(); list.fill(now.fans.map((f, i) => [(now.fans.length > 1 ? fanName(f[0], i) : _('fan')), `${num(f[1])} rpm`]));
   const curves = made('fans');
   return page('fans', curves, [block(_('fans_now'), null, list)]);
 }
