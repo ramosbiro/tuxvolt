@@ -55,7 +55,7 @@ class Level:
         return self._turned
 
     def zero(self):
-        self._turned, self._up, self._drift, self._still, self._since = [[1, 0, 0], [0, 1, 0], [0, 0, 1]], None, [0.0] * 3, [], None
+        self._turned, self._up, self._drift, self._still, self._since, self._near = [[1, 0, 0], [0, 1, 0], [0, 0, 1]], None, [0.0] * 3, [], None, []
 
     def step(self, pull, turn, dt, now):
         self._since = self._since or now
@@ -66,9 +66,13 @@ class Level:
             return None
         if self._still:
             self._drift, self._still = [sum(one[i] for one in self._still) / len(self._still) for i in range(3)], []
-        if max(abs(turn[i] - self._drift[i]) for i in range(3)) < 12:  # still: the drift goes on being learned
-            self._drift = [self._drift[i] * .995 + turn[i] * .005 for i in range(3)]
-        r, w = self._turned, [(turn[i] - self._drift[i]) * TURN for i in range(3)]
+        self._near = [*self._near, (now, pull, turn)]
+        self._near = [one for one in self._near if now - one[0] < .5]
+        spread = lambda n, at: max(one[n][at] for one in self._near) - min(one[n][at] for one in self._near)  # noqa: E731
+        still = now - self._near[0][0] > .4 and all(spread(2, i) < 40 and spread(1, i) < 120 for i in range(3))
+        if still:  # lying still: whatever the gyroscope says now is its own error, and the drawing does not move
+            self._drift = [sum(one[2][i] for one in self._near) / len(self._near) for i in range(3)]
+        r, w = self._turned, [0.0] * 3 if still else [(turn[i] - self._drift[i]) * TURN for i in range(3)]
         if abs(size / 4096 - 1) < .35:
             a, v = [one / size for one in pull], [sum(r[k][i] * self._up[k] for k in range(3)) for i in range(3)]
             w = [w[0] + PULL * (a[1] * v[2] - a[2] * v[1]), w[1] + PULL * (a[2] * v[0] - a[0] * v[2]), w[2] + PULL * (a[0] * v[1] - a[1] * v[0])]
