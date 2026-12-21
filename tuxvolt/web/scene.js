@@ -63,6 +63,16 @@ function plate(w, h, d, radius = .1) {
   g.rotateX(-Math.PI / 2); g.translate(0, -h / 2, 0);
   return g;
 }
+/** Half of a chip: straight where it meets the other half, which is to its right (1) or to its left (-1). */
+function half(w, h, d, side, radius = .03) {
+  const s = new T.Shape(), x = w / 2 * side, y = d / 2, r = radius * side; s.moveTo(x, -y); s.lineTo(x, y); s.lineTo(-x + r, y); s.quadraticCurveTo(-x, y, -x, y - radius); s.lineTo(-x, -y + radius); s.quadraticCurveTo(-x, -y, -x + r, -y); s.closePath();
+  const g = new T.ExtrudeGeometry(s, { depth: h, bevelEnabled: false, curveSegments: 5 }); g.rotateX(-Math.PI / 2); g.translate(0, -h / 2, 0); return g;
+}
+/** Where the graphics are inside the processor there is one chip: the processor is its left half, the graphics its right one. */
+function joined(K, box) {
+  const [x, z, w] = K.cpu, side = w * .89, middle = box ? x : (x - w / 2 + K.gpu[0] + K.gpu[2] / 2) / 2;
+  return { ...K, cpu: [middle - side / 2, z, side, w], gpu: [middle + side / 2, z, side, w] };
+}
 function solid(geometry, material, line) {
   const group = new T.Group();
   group.add(new T.Mesh(geometry, material));
@@ -346,7 +356,7 @@ export class Scene {
     if (this.body) this.world.remove(this.body);
     [...this.links, ...this.work || [], ...this.flows || [], ...this.breath || []].forEach(l => this.world.remove(l.stream.points));
     this.parts = {}; this.links = []; this.flows = []; this.layers = []; this.fans = []; this.air = []; this.breath = []; this.work = []; this.easel = null;
-    const P = PRODUCTS[info.product] || (kind === 'handheld' ? HANDHELD : null), K = P || KINDS[kind] || KINDS.laptop, body = this.body = new T.Group(), _ = this.stance = null, board = this.board = new T.Group(), line = rim(.3, .8), hot = rim(.62, .8);
+    const P = PRODUCTS[info.product] || (kind === 'handheld' ? HANDHELD : null), K0 = P || KINDS[kind] || KINDS.laptop, one = this.one = !!info.joined, K = one ? joined(K0, ['desktop', 'tower'].includes(P?.kind || kind)) : K0, body = this.body = new T.Group(), _ = this.stance = null, board = this.board = new T.Group(), line = rim(.3, .8), hot = rim(.62, .8);
     if (P) kind = P.kind || kind;
     this.kind = KINDS[kind] ? kind : 'laptop'; this.product = P || null; this.stand = !!K.stand; const box = kind === 'desktop' || kind === 'tower';
     this.world.add(body); body.add(board); this.board = board; this.keys = {}; this.rings = []; this.sticks = {}; this.glassSpot = null; this.finger = this.wheel = this.glass = this.print = this.places = null;
@@ -361,17 +371,19 @@ export class Scene {
     const put = (name, group, x, z, touch) => { board.add(at(group, x, 0, z)); this.parts[name] = { group, touch: touch || [group], heat: .4, anchor: new T.Object3D() }; group.add(this.parts[name].anchor); this.parts[name].anchor.position.y = .12; return this.parts[name]; };
     // processor: the threads are a skyline on it
     const c = K.cpu, cpu = new T.Group(), threads = Math.max(1, info.threads), columns = Math.max(1, Math.round(Math.sqrt(threads * 1.25))), small = new Set(info.efficient);
-    cpu.add(at(solid(plate(c[2], .05, c[2], .03), chip(), hot), 0, 0, 0), at(solid(plate(c[2] * .8, .03, c[2] * .8, .02), chip(), null), 0, .04, 0));
-    const towers = new Towers(threads, columns, c[2] * .72, c[2] * .72, .52, .74, n => small.has(n) ? .66 : 1); towers.mesh.position.y = .055; towers.foot = .05; cpu.add(towers.mesh); // a core at rest is still there
+    // one half of the one chip: its body, what is on it up to the seam, and the light of the seam
+    const side = (group, p, to) => { const seam = new T.Mesh(pen([[0, -p[3] * .47], [0, p[3] * .47]], .009), rim(.8, 2)); seam.material.side = T.DoubleSide; seam.raycast = () => {}; group.add(solid(half(p[2], .05, p[3], to), chip(), hot), at(solid(half(p[2] * .91, .03, p[3] * .84, to, .02), chip(), null), p[2] * .045 * to, .04, 0), at(seam, (p[2] / 2 - .004) * to, .058, 0)); };
+    if (one) side(cpu, c, 1); else cpu.add(at(solid(plate(c[2], .05, c[2], .03), chip(), hot), 0, 0, 0), at(solid(plate(c[2] * .8, .03, c[2] * .8, .02), chip(), null), 0, .04, 0));
+    const towers = new Towers(threads, columns, c[2] * .72, (c[3] || c[2]) * .72, .52, .74, n => small.has(n) ? .66 : 1); towers.mesh.position.y = .055; towers.foot = .05; cpu.add(towers.mesh); // a core at rest is still there
     Object.assign(put('cpu', cpu, c[0], c[1]), { towers });
     // graphics
     info.graphics.slice(0, 2).forEach((id, n) => {
       const g = new T.Group(), p = K.gpu;
       if (n === 0) {
         const w = p[2], d = p[3] || p[2];
-        g.add(solid(plate(w, .05, d, .03), chip(), hot));
-        const grid = new Towers(96, box ? 24 : 12, w * (box ? .9 : .66), d * .66, .22, .8); grid.mesh.position.y = .03; g.add(grid.mesh);
-        if (!box && !P?.quiet) for (let i = 0; i < 4; i++) g.add(at(solid(plate(.1, .035, .16, .01), chip(.35), null), (i % 2 ? 1 : -1) * (w / 2 + .09), 0, (i < 2 ? -1 : 1) * w * .24));
+        if (one) side(g, p, -1); else g.add(solid(plate(w, .05, d, .03), chip(), hot));
+        const grid = new Towers(96, one ? 8 : box ? 24 : 12, w * (one ? .72 : box ? .9 : .66), d * (one ? .72 : .66), .22, .8); grid.mesh.position.y = one ? .055 : .03; g.add(grid.mesh);
+        if (!one && !box && !P?.quiet) for (let i = 0; i < 4; i++) g.add(at(solid(plate(.1, .035, .16, .01), chip(.35), null), (i % 2 ? 1 : -1) * (w / 2 + .09), 0, (i < 2 ? -1 : 1) * w * .24));
         Object.assign(put('gpu.' + id, g, p[0], p[1]), { grid, wave: 0 });
       } else {
         g.add(solid(plate(.2, .05, .2, .02), chip(), hot));
@@ -464,8 +476,8 @@ export class Scene {
     const busy = towers => { let all = 0; for (const v of towers.values) all += v + .03; let at = Math.random() * all; for (let n = 0; n < towers.count; n++) if ((at -= towers.values[n] + .03) <= 0) return n; return 0; };
     const add = (name, count, speed, pick, size = 22) => { if (!this.parts[name]) return; for (let n = 0; n < count; n++) { const stream = new Stream(this.world, 26, size); stream.u.uOnce.value = 1; stream.points.visible = false; this.work.push({ name, stream, speed, pick, turn: (n + 1) / count, at: -Math.random() * 2, way: null }); } };
     const arc = (a, b, up) => [a, a.clone().add(b).multiplyScalar(.5).setY(Math.max(a.y, b.y) + up), b];
-    const cpu = this.parts.cpu, t = cpu.towers, half = t.place.reduce((m, p) => Math.max(m, Math.abs(p.x) + p.w), 0) * 1.45;
-    const pin = () => { const s = (Math.random() - .5) * 1.8 * half, side = any(4); return V(side < 2 ? s : side === 2 ? half : -half, .03, side < 2 ? (side ? half : -half) : s); };
+    const cpu = this.parts.cpu, t = cpu.towers, half = t.place.reduce((m, p) => Math.max(m, Math.abs(p.x) + p.w), 0) * 1.45, deep = this.one ? half * 1.12 : half;
+    const pin = () => { const s = (Math.random() - .5) * 1.8, side = any(4); return V(side < 2 ? s * half : side === 2 ? half : -half, .03, side < 2 ? (side ? deep : -deep) : s * deep); };
     add('cpu', 30, 1.0, () => { const a = busy(t), from = top(t, a), r = Math.random(); if (r < .6) { const b = any(t.count), to = top(t, b === a ? (b + 1) % t.count : b); return { way: arc(from, to, .05 + from.distanceTo(to) * .45), heat: .45 + t.values[a] * .5 }; } return r < .8 ? { way: arc(pin(), from, .05), heat: .3 } : { way: arc(from, pin(), .05), heat: .85 }; });
     const gpu = info.graphics[0] && 'gpu.' + info.graphics[0], card = this.parts[gpu];
     if (card) {
@@ -998,10 +1010,10 @@ export class Scene {
       if (this.motion) s.move(dt);
       if (this.star) s.u.uPower.value = 0; else if (this.aim && l.a !== this.aim && l.b !== this.aim) s.u.uPower.value *= this.lit.rest * .6;
     }
-    for (const name in this.lit) this.lit[name] += ((this.star ? (name === 'rest' ? (this.star === 'pad' ? .62 : .4) : .05) : !this.aim ? 1 : name === this.aim ? (name === 'cpu' ? 1.9 : 1.3) : name === 'rest' ? .2 : name === 'memory' && /^(cpu|gpu|disk)/.test(this.aim) ? .95 : this.aim === 'memory' && /^(cpu|gpu)/.test(name) ? .7 : .16) - this.lit[name]) * soft(3);
+    for (const name in this.lit) this.lit[name] += ((this.star ? (name === 'rest' ? (this.star === 'pad' ? .62 : .4) : .05) : !this.aim ? 1 : name === this.aim ? (name === 'cpu' ? 1.9 : 1.3) : name === 'rest' ? .2 : name === 'memory' && /^(cpu|gpu|disk)/.test(this.aim) ? .95 : this.aim === 'memory' && /^(cpu|gpu)/.test(name) ? .7 : this.one && (name === 'cpu' && this.aim === this.easelOf || name === this.easelOf && this.aim === 'cpu') ? .5 : .16) - this.lit[name]) * soft(3);
     for (const [name, p] of Object.entries(this.parts)) {
       const on = name === this.aim; if (!p.frames) continue;
-      p.up = (p.up || 0) + ((on ? 1 : 0) - (p.up || 0)) * soft(2.4); p.group.position.y = p.base + p.up * .13;
+      p.up = (p.up || 0) + ((on ? 1 : 0) - (p.up || 0)) * soft(2.4); const both = this.one && (name === 'cpu' || name === this.easelOf) && (this.aim === 'cpu' || this.aim === this.easelOf); p.lift = (p.lift || 0) + ((on || both ? 1 : 0) - (p.lift || 0)) * soft(2.4); p.group.position.y = p.base + p.lift * .13; // one chip goes up whole
       for (const m of p.frames) { const at = this.motion ? (t * .42 + m.userData.from) % 1 : .1; m.visible = p.up > .05; m.position.y = -.02 - .11 * p.up; m.scale.set(1 + at * .3, 1, 1 + at * .3); m.userData.glow = p.up * (1 - at) ** 1.5; }
     }
     for (const w of this.work) {

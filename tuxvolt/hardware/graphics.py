@@ -18,11 +18,11 @@ class Graphics:
                 continue
             code, model = files.text(base + "device/vendor"), files.text(base + "device/device")
             hwmon = next((f"{base}device/hwmon/{one}/" for one in files.list(base + "device/hwmon")), None)
-            self.cards.append({"card": name, "base": base, "hwmon": hwmon, "vendor": VENDORS.get(code, ""), "name": self._name(code, model), "main": files.text(base + "device/boot_vga") == "1"})
+            self.cards.append({"card": name, "base": base, "hwmon": hwmon, "vendor": VENDORS.get(code, ""), "name": self._name(code, model), "main": files.text(base + "device/boot_vga") == "1", "inside": self._inside(code, base, hwmon)})
         self._nvidia = nvidia()
         self._calm, self._rest = 0, 0
         if self._nvidia and not any(card["vendor"] == "NVIDIA" for card in self.cards):  # WSL has the library without the card in /sys
-            self.cards += [{"card": f"nvidia{i}", "base": None, "hwmon": None, "vendor": "NVIDIA", "name": one["name"], "main": False} for i, one in enumerate(self._nvidia.read())]
+            self.cards += [{"card": f"nvidia{i}", "base": None, "hwmon": None, "vendor": "NVIDIA", "name": one["name"], "main": False, "inside": False} for i, one in enumerate(self._nvidia.read())]
         self.cards.sort(key=lambda card: (card["vendor"] != "NVIDIA", not card["main"]))
 
     def _name(self, vendor, device):
@@ -36,6 +36,12 @@ class Graphics:
         name = product[-1] if product else line[1]
         maker = VENDORS.get(vendor, "")
         return name if name.startswith(maker) else f"{maker} {name}".strip()
+
+    def _inside(self, vendor, base, hwmon):
+        """In the same chip as the processor: AMD measures vddnb only there, and Intel keeps it always at the same address."""
+        if vendor == "0x1002":
+            return bool(hwmon) and self.files.text(hwmon + "in1_label") == "vddnb"
+        return vendor == "0x8086" and "PCI_SLOT_NAME=0000:00:02.0" in (self.files.text(base + "device/uevent") or "")
 
     def _asleep(self, card):
         return bool(card["base"]) and self.files.text(card["base"] + "device/power/runtime_status") == "suspended"

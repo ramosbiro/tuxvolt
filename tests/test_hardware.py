@@ -104,6 +104,17 @@ class OnFakes(unittest.TestCase):
         self.assertTrue(desktop[0]["name"].startswith("AMD Radeon RX 6800"))
         self.assertEqual(desktop[0]["memory"], 16 * GIGA)
 
+    def test_graphics_inside_the_processor(self):
+        def inside(machine):
+            return [one["inside"] for one in Graphics(Files(machine.root), machine.nvidia).read()]
+        self.assertEqual((inside(self.laptop), inside(self.desktop)[0]), ([False, False], False))
+        name = next(one["card"] for one in Graphics(Files(self.desktop.root), self.desktop.nvidia).read())
+        self.desktop.put(f"/sys/class/drm/{name}/device/hwmon/hwmon4/in1_label", "vddnb")
+        self.assertTrue(inside(self.desktop)[0])
+        intel = Graphics(Files(self.laptop.root), self.laptop.nvidia).read()[1]["card"]
+        self.laptop.put(f"/sys/class/drm/{intel}/device/uevent", "DRIVER=i915\nPCI_SLOT_NAME=0000:00:02.0")
+        self.assertEqual(inside(self.laptop), [False, True])  # beside a card of its own, the drawing keeps two
+
     def test_a_card_that_sleeps_is_not_woken(self):
         asked = []
 
