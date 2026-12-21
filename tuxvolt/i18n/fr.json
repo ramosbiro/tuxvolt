@@ -527,5 +527,10 @@
  "bios_core": "Combien de cœurs du processeur travaillent. Moins de cœurs laissent plus d’énergie à l’image et en retirent au reste.",
  "bios_leave": "Pour quitter en enregistrant : Exit → Exit Saving Changes → Yes. Changez une chose à la fois et laissez tel quel ce que vous ne connaissez pas.",
  "bios_hands": "Le fabricant n’ouvre pas ces options au système, TuxVolt ne les écrit donc pas : une mauvaise valeur pourrait empêcher l’appareil de démarrer.",
- "bios_now": "Actuellement : {}"
+ "bios_now": "Actuellement : {}",
+ "pad_state": "État de la manette",
+ "pad_docked": "Fixée",
+ "pad_wireless": "Détachée, sans fil 2,4 GHz",
+ "pad_off": "Éteinte ou hors de portée",
+ "pad_receiver_note": "Détachées, les manettes parlent à un récepteur 2,4 GHz à l'intérieur de l'appareil. Ce n'est ni du Bluetooth ni du Wi-Fi. Fixées, elles se chargent sur la batterie de l'appareil."
 }

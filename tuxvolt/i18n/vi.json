@@ -527,5 +527,10 @@
  "bios_core": "Bao nhiêu nhân bộ xử lý hoạt động. Ít nhân hơn để lại nhiều điện hơn cho đồ họa và lấy bớt của phần còn lại.",
  "bios_leave": "Để thoát và lưu: Exit → Exit Saving Changes → Yes. Mỗi lần chỉ đổi một thứ và giữ nguyên những gì bạn không biết.",
  "bios_hands": "Nhà sản xuất không mở các tùy chọn này cho hệ thống, nên TuxVolt không ghi chúng: một giá trị sai có thể khiến máy không khởi động được.",
- "bios_now": "Hiện tại: {}"
+ "bios_now": "Hiện tại: {}",
+ "pad_state": "Tình trạng tay cầm",
+ "pad_docked": "Đang gắn",
+ "pad_wireless": "Đã tháo, không dây 2,4 GHz",
+ "pad_off": "Tắt hoặc ngoài tầm",
+ "pad_receiver_note": "Khi tháo ra, tay cầm kết nối với bộ thu 2,4 GHz bên trong máy. Không phải Bluetooth hay Wi-Fi. Khi gắn vào, tay cầm sạc từ pin của máy."
 }

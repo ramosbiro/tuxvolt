@@ -527,5 +527,10 @@
  "bios_core": "工作的处理器核心数。更少会把更多功耗留给图形，其余部分则减少。",
  "bios_leave": "保存并退出：Exit → Exit Saving Changes → Yes。一次只改一项，不了解的请保持原样。",
  "bios_hands": "厂商没有向系统开放这些选项，因此 TuxVolt 不会写入：错误的值可能导致设备无法启动。",
- "bios_now": "当前：{}"
+ "bios_now": "当前：{}",
+ "pad_state": "手柄状态",
+ "pad_docked": "已安装",
+ "pad_wireless": "已拆下，2.4 GHz 无线",
+ "pad_off": "已关闭或超出范围",
+ "pad_receiver_note": "拆下后，手柄与设备内部的 2.4 GHz 接收器通信，既不是蓝牙也不是 Wi-Fi。装上后，手柄由设备电池充电。"
 }

@@ -137,7 +137,7 @@ def main():
         if data[18:22] != (last or b"")[4:8] or data[14:30] != last and now - told > .015 or now - told > .04:
             last, told = data[14:30], now
             try:
-                print(json.dumps({**buttons(data), "held": held, "turned": held and [round(v, 4) for row in level.turned for v in row], "way": [sticks(one) for one in way]}, separators=(",", ":")), flush=True)
+                print(json.dumps({**buttons(data), "held": held, "turned": held and [round(v, 4) for row in level.turned for v in row], "state": {"left": data[5], "right": data[7], "bytes": list(data[3:14])}, "way": [sticks(one) for one in way]}, separators=(",", ":")), flush=True)
                 way = []
             except BrokenPipeError:
                 return 0

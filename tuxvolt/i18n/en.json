@@ -527,5 +527,10 @@
  "bios_core": "How many processor cores work. Fewer leave more power for graphics and take it from the rest.",
  "bios_leave": "To leave saving: Exit → Exit Saving Changes → Yes. Change one thing at a time, and leave what you do not know as it is.",
  "bios_hands": "The maker does not open these options to the system, so TuxVolt does not write them: a wrong value there could keep the device from starting.",
- "bios_now": "Now: {}"
+ "bios_now": "Now: {}",
+ "pad_state": "Controller status",
+ "pad_docked": "Attached",
+ "pad_wireless": "Detached, wireless 2.4 GHz",
+ "pad_off": "Off or out of reach",
+ "pad_receiver_note": "Detached, the controllers talk to a 2.4 GHz receiver inside the device. It is neither Bluetooth nor Wi-Fi. Attached, they charge from the device battery."
 }

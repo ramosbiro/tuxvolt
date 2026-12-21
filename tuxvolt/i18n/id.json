@@ -527,5 +527,10 @@
  "bios_core": "Berapa inti prosesor yang bekerja. Lebih sedikit memberi lebih banyak daya untuk grafis dan menguranginya dari yang lain.",
  "bios_leave": "Untuk keluar dan menyimpan: Exit → Exit Saving Changes → Yes. Ubah satu hal setiap kali dan biarkan yang tidak Anda kenal.",
  "bios_hands": "Pembuatnya tidak membuka pilihan ini untuk sistem, jadi TuxVolt tidak menulisnya: nilai yang salah bisa membuat perangkat tidak menyala.",
- "bios_now": "Sekarang: {}"
+ "bios_now": "Sekarang: {}",
+ "pad_state": "Status kontroler",
+ "pad_docked": "Terpasang",
+ "pad_wireless": "Terlepas, nirkabel 2,4 GHz",
+ "pad_off": "Mati atau di luar jangkauan",
+ "pad_receiver_note": "Saat terlepas, kontroler terhubung ke penerima 2,4 GHz di dalam perangkat. Bukan Bluetooth atau Wi-Fi. Saat terpasang, kontroler diisi dari baterai perangkat."
 }

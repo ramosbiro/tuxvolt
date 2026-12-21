@@ -421,6 +421,7 @@ const isTested = name => proved(name), wound = name => testing && proof ? proof.
 function test(on) { if (on === testing) return; testing = on; sinceB = 0; if (on) again(); else $('#paint')?.remove(); hand.quiet(on); scene.hands = null; send({ do: 'pad', on }); if (view === 'pad') rerender(); }
 function again() { proof = fresh(); printed(); refresh?.felt?.(scene.hands); }
 function felt(said) {
+  if (said.state && JSON.stringify(said.state) !== JSON.stringify(padState)) { padState = said.state; refresh?.state?.(); }
   if (!testing || said.error) return; scene.hands = said; proof.ran = true;
   for (const k of said.on) proof.keys.add(k);
   if (said.wheel) proof.keys.add('ROLL');
@@ -507,11 +508,19 @@ function dial(canvas, s, x, y) {
   g.beginPath(); if (whole) g.arc(r, r, R, 0, 7); else s.far.forEach((v, n) => { const a = n / SECTORS * 2 * Math.PI, d = (v > FULL ? 1 : v) * R; g[n ? 'lineTo' : 'moveTo'](r + Math.cos(a) * d, r + Math.sin(a) * d); }); g.closePath(); g.fillStyle = whole ? 'rgb(40 210 120/.35)' : 'rgb(59 175 255/.28)'; g.strokeStyle = whole ? 'rgb(60 235 140)' : 'rgb(59 175 255)'; g.fill(); g.stroke();
   g.fillStyle = '#ffcf6b'; g.beginPath(); g.arc(r + x * R, r + y * R, 10, 0, 7); g.fill();
 }
+/** How each side of the controller is: on the machine or loose, its charge, and how it talks to the machine. */
+function padCard() {
+  const sides = [0, 1].map(n => el('div', { className: 'side' }, el('b', { textContent: _(n ? 'pad_right' : 'pad_left') }), el('span', { className: 'n' }), el('small')));
+  const card = Object.assign(block(_('pad_state'), null, el('div', { className: 'sides' }, ...sides), el('p', { className: 'note', textContent: _('pad_receiver_note') })), { className: 'ctl card pads' });
+  card.state = () => { const p = padState; sides.forEach((one, n) => { const how = p && padSide(p, n); one.children[1].textContent = p ? `${num(n ? p.right : p.left)}%` : '…'; one.children[2].textContent = how ? _(how) : ''; one.classList.toggle('off', how === 'pad_off'); }); };
+  card.state(); return card;
+}
+const padSide = (p, n) => null; // which bytes say on the machine or loose: still being learned
 function padPage() {
   paint(); if (step !== 'test') {
-    page('controller', tabs(...step === 'calibrate' ? calibrateBlocks() : step === 'buttons' ? buttonBlocks() : [...itemBlocks('pad').filter(b => b.group !== 'g_calibrate'), ...hello.controls.filter(c => c.facts?.length).map(c => { const list = facts(); list.fill(c.facts.map(([k, v]) => [says(k), v])); return block(_('firmware'), null, list); })]));
+    const status = legion() && padCard(); page('controller', [status, ...tabs(...step === 'calibrate' ? calibrateBlocks() : step === 'buttons' ? buttonBlocks() : [...itemBlocks('pad').filter(b => b.group !== 'g_calibrate'), ...hello.controls.filter(c => c.facts?.length).map(c => { const list = facts(); list.fill(c.facts.map(([k, v]) => [says(k), v])); return block(_('firmware'), null, list); })])]);
     const show = step === 'buttons' && chosen && { on: [chosen], axes: [0, 0, 0, 0], lt: +(chosen === 'LT'), rt: +(chosen === 'RT') }; if (!catching) { scene.hands = show || null; scene.tested = () => false; }
-    return { leave: () => { if (view !== 'pad') { scene.hands = null; test(false); chosen = null; catching = false; } } };
+    return { state: () => status?.state?.(), leave: () => { if (view !== 'pad') { scene.hands = null; test(false); chosen = null; catching = false; } } };
   }
   scene.tested = isTested; scene.wound = wound; printed(); const stick = n => { const c = el('canvas', { width: 220, height: 220 }), bars = ['←', '→', '↑', '↓'].map(a => el('div', { className: 'pull' }, el('b', { textContent: a }), el('i', {}, el('u'), el('s')), el('output'))), rest = el('small'); const one = el('div', { className: 'stick' }, c, el('div', {}, el('b', { textContent: _(n ? 'stick_right' : 'stick_left') }), ...bars, rest)); return Object.assign(one, { c, bars, rest }); };
   const sticks = [stick(0), stick(1)], pulls = ['LT', 'RT'].map(name => el('div', { className: 'pull big' }, el('b', { textContent: name }), el('i', {}, el('u'), el('s')), el('output'))), keys = el('div', { className: 'pressed' }), held = el('output'), count = el('output'), bar = el('div', { className: 'proof' }, el('i')), state = el('p'), follow = toggle(!!scene.follow, on => { scene.follow = on; scene.settle(); if (scene.star) scene.goal.tilt = on ? 1.565 : 1; if (on) send({ do: 'pad', zero: true }); });
@@ -522,10 +531,10 @@ function padPage() {
     const when = performance.now(); if (to && to === on) used = when; if (!to || to === on || when - touched < 2500 || on && when - used < 1200) return; on = to; used = when; const a = to.getBoundingClientRect(), b = panel.getBoundingClientRect(); panel.scrollTo({ top: to === keys ? 0 : panel.scrollTop + a.top - b.top - Math.max(16, (b.height - a.height) / 2), behavior: scene.motion ? 'smooth' : 'auto' }); };
   const live = testing && el('div', { className: 'live' }, el('header', { className: 'row' }, state, count), bar, keys, el('p', { className: 'legend' }, ...['st_now', 'st_done', 'st_left'].map(k => el('span', { className: k, textContent: _(k) }))), el('div', { className: 'line' }, hello.fingers && el('button', { className: 'key main', textContent: _('screen_test'), onclick: paintScreen }), el('button', { className: 'key', textContent: _('test_again'), onclick: again })));
   const gyro = testing && legion() && card(_('g_gyro'), el('div', { className: 'line' }, held), el('div', { className: 'line' }, el('b', { textContent: _('drawing_follows') }), follow), el('div', { className: 'line' }, el('button', { className: 'key', textContent: _('center'), onclick: () => send({ do: 'pad', zero: true }) })));
-  page('controller', tabs(Object.assign(block(_('pad_test'), toggle(testing, test), el('p', { textContent: _(testing ? 'pad_test_out' : 'pad_test_note') }), live), { className: 'ctl card' }), testing && both, testing && triggers, gyro));
+  const status = legion() && padCard(); page('controller', [status, ...tabs(Object.assign(block(_('pad_test'), toggle(testing, test), el('p', { textContent: _(testing ? 'pad_test_out' : 'pad_test_note') }), live), { className: 'ctl card' }), testing && both, testing && triggers, gyro)]);
   const list = needed(), chips = list.map(k => el('span', { textContent: named(k) })); keys.append(...chips);
   const fill = (row, v, end, rest) => { row.children[1].children[0].style.width = `${Math.min(1, v) * 100}%`; row.children[1].children[1].style.left = `${Math.min(1, end) * 100}%`; row.children[1].children[1].hidden = !end; row.classList.toggle('ok', end >= .97); row.children[2].textContent = `${num(Math.round(v * 100))}%${end ? `  ${_('reach')} ${num(Math.round(end * 100))}%` : ''}`; };
-  const api = { leave: () => { panel.onpointerdown = null; scene.hands = null; if (view !== 'pad') { scene.follow = false; test(false); } }, felt(h) {
+  const api = { state: () => status?.state?.(), leave: () => { panel.onpointerdown = null; scene.hands = null; if (view !== 'pad') { scene.follow = false; test(false); } }, felt(h) {
     if (!testing || !proof) return; if (h) follows(h); h ||= { on: [], axes: [0, 0, 0, 0], lt: 0, rt: 0 };
     sticks.forEach((one, n) => { const s = proof.sticks[n], [x, y] = h.axes.slice(n * 2); dial(one.c, s, x, y); [-x, x, -y, y].forEach((v, i) => fill(one.bars[i], Math.max(0, v), s.ends[i])); one.rest.textContent = s.rest ? _('rest_at', num(Math.round(Math.hypot(...s.rest) * 100))) : ''; });
     pulls.forEach((p, n) => fill(p, n ? h.rt : h.lt, proof.pulls[n].end));
@@ -713,7 +722,7 @@ function receive(message) {
   if (message.control) { const c = hello.controls.find(c => c.id === message.control.id); if (c) { const said = c.said || '', changed = JSON.stringify(c.value) !== JSON.stringify(message.control.value); Object.assign(c, { value: message.control.value, said: ['asus', 'hhd', 'powerstation'].includes(c.kind) && message.control.worked ? _('asus_done') : message.control.worked === false ? _('did_not_take') : message.control.note ? _('holding_back', message.control.note) : '' }); if (message.control.worked === false) toast(_('did_not_take')); modes(); paint(); if (['performance', 'fans', 'battery', 'lights', 'pad', 'part'].includes(view) && (changed || 'worked' in message.control || said !== c.said) && c.kind !== 'range') ['asus', 'hhd', 'buttons'].includes(c.kind) ? rerender() : renew(); } }
   if (message.raw) felt(message.raw);
   if (message.borrowers) { borrowers = message.borrowers; refresh?.owners?.(); }
-  if (message.pad_state) { padState = message.pad_state; tagAll(); }
+  if (message.pad_state) { padState = message.pad_state; tagAll(); refresh?.state?.(); }
   if (message.pads) { hand.pads(message.pads); if (testing && !hello.controls.some(c => c.id === 'controller') && message.pads[0]) felt({ on: STANDARD.filter((n, i) => n && message.pads[0].buttons[i] > .5), axes: message.pads[0].axes, lt: message.pads[0].buttons[6] || 0, rt: message.pads[0].buttons[7] || 0 }); }
   if (message.config) config = message.config;
   if ('firmware' in message && hello) { hello.firmware = message.firmware; if (view === 'computer') rerender(); }

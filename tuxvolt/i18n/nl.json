@@ -527,5 +527,10 @@
  "bios_core": "Hoeveel processorkernen werken. Minder laat meer energie voor het beeld en haalt die bij de rest weg.",
  "bios_leave": "Opslaan en afsluiten: Exit → Exit Saving Changes → Yes. Verander één ding tegelijk en laat staan wat je niet kent.",
  "bios_hands": "De fabrikant opent deze opties niet voor het systeem, dus TuxVolt schrijft ze niet: een verkeerde waarde kan het opstarten verhinderen.",
- "bios_now": "Nu: {}"
+ "bios_now": "Nu: {}",
+ "pad_state": "Status van de controller",
+ "pad_docked": "Vastgeklikt",
+ "pad_wireless": "Los, draadloos 2,4 GHz",
+ "pad_off": "Uit of buiten bereik",
+ "pad_receiver_note": "Los praten de controllers met een 2,4 GHz-ontvanger in het apparaat. Het is geen Bluetooth of wifi. Vastgeklikt laden ze op via de accu van het apparaat."
 }

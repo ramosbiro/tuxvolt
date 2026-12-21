@@ -527,5 +527,10 @@
  "bios_core": "Quantos núcleos do processador trabalham. Menos núcleos deixam mais energia para o vídeo e tiram do resto.",
  "bios_leave": "Para sair salvando: Exit → Exit Saving Changes → Yes. Mude uma coisa por vez e deixe como está o que não conhecer.",
  "bios_hands": "A fabricante não abre estas opções para o sistema, por isso o TuxVolt não as grava: um valor errado ali poderia impedir o aparelho de ligar.",
- "bios_now": "Agora: {}"
+ "bios_now": "Agora: {}",
+ "pad_state": "Situação do controle",
+ "pad_docked": "Encaixado",
+ "pad_wireless": "Solto, sem fio 2,4 GHz",
+ "pad_off": "Desligado ou fora de alcance",
+ "pad_receiver_note": "Soltos, os controles falam com um receptor de 2,4 GHz que fica dentro do aparelho. Não é Bluetooth nem Wi-Fi. Encaixados, carregam pela bateria do aparelho."
 }

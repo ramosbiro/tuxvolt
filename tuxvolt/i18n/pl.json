@@ -527,5 +527,10 @@
  "bios_core": "Ile rdzeni procesora pracuje. Mniej zostawia więcej mocy grafice, a zabiera ją reszcie.",
  "bios_leave": "Wyjście z zapisem: Exit → Exit Saving Changes → Yes. Zmieniaj jedną rzecz naraz i nie ruszaj tego, czego nie znasz.",
  "bios_hands": "Producent nie udostępnia tych opcji systemowi, więc TuxVolt ich nie zapisuje: zła wartość mogłaby uniemożliwić uruchomienie urządzenia.",
- "bios_now": "Teraz: {}"
+ "bios_now": "Teraz: {}",
+ "pad_state": "Stan kontrolera",
+ "pad_docked": "Podłączony",
+ "pad_wireless": "Odłączony, bezprzewodowo 2,4 GHz",
+ "pad_off": "Wyłączony lub poza zasięgiem",
+ "pad_receiver_note": "Odłączone kontrolery łączą się z odbiornikiem 2,4 GHz wewnątrz urządzenia. To nie Bluetooth ani Wi-Fi. Podłączone ładują się z baterii urządzenia."
 }

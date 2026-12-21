@@ -527,5 +527,10 @@
  "bios_core": "Wie viele Prozessorkerne arbeiten. Weniger lassen der Grafik mehr Energie und nehmen sie dem Rest.",
  "bios_leave": "Speichern und beenden: Exit → Exit Saving Changes → Yes. Ändere nur eine Sache auf einmal und lass Unbekanntes, wie es ist.",
  "bios_hands": "Der Hersteller gibt diese Optionen nicht für das System frei, deshalb schreibt TuxVolt sie nicht: Ein falscher Wert könnte den Start des Geräts verhindern.",
- "bios_now": "Jetzt: {}"
+ "bios_now": "Jetzt: {}",
+ "pad_state": "Controller-Status",
+ "pad_docked": "Angesteckt",
+ "pad_wireless": "Abgenommen, kabellos 2,4 GHz",
+ "pad_off": "Aus oder außer Reichweite",
+ "pad_receiver_note": "Abgenommen sprechen die Controller mit einem 2,4-GHz-Empfänger im Gerät. Das ist weder Bluetooth noch WLAN. Angesteckt laden sie über den Akku des Geräts."
 }

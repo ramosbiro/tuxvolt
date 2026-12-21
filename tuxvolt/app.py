@@ -254,7 +254,7 @@ class App(Gtk.Application):
         """They may be changed elsewhere meanwhile: in the menu of Steam, in the settings of the desktop."""
         if self._ready and (everything or self._page in ("machine", "lights", "performance", "pad", "part") and self.window.is_active()):
             threading.Thread(target=self._look, args=(everything,), daemon=True).start()
-        if self._ready and self._page == "machine" and self.window.is_active() and not self._reader and any(one.id == "controller" for one in self.items) and time.monotonic() - self._pad_seen > 8:
+        if self._ready and self._page in ("machine", "pad") and self.window.is_active() and not self._reader and any(one.id == "controller" for one in self.items) and time.monotonic() - self._pad_seen > 8:
             self._pad_seen = time.monotonic()
             threading.Thread(target=self._pad_state, daemon=True).start()
         if self._ready and self._page == "part" and self._part in ("cpu", "gpu", "memory") and self.window.is_active():

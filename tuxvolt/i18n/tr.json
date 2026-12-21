@@ -527,5 +527,10 @@
  "bios_core": "Kaç işlemci çekirdeğinin çalıştığı. Daha azı grafiğe daha çok güç bırakır, geri kalandan alır.",
  "bios_leave": "Kaydedip çıkmak için: Exit → Exit Saving Changes → Yes. Her seferinde tek şeyi değiştir, bilmediğini olduğu gibi bırak.",
  "bios_hands": "Üretici bu seçenekleri sisteme açmıyor, bu yüzden TuxVolt onları yazmaz: yanlış bir değer cihazın açılmasını engelleyebilir.",
- "bios_now": "Şimdi: {}"
+ "bios_now": "Şimdi: {}",
+ "pad_state": "Kumanda durumu",
+ "pad_docked": "Takılı",
+ "pad_wireless": "Ayrık, kablosuz 2,4 GHz",
+ "pad_off": "Kapalı veya menzil dışında",
+ "pad_receiver_note": "Ayrıldığında kumandalar cihazın içindeki 2,4 GHz alıcıyla konuşur. Bluetooth ya da Wi-Fi değildir. Takılıyken cihazın pilinden şarj olur."
 }

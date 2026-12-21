@@ -527,5 +527,10 @@
  "bios_core": "Cuántos núcleos del procesador trabajan. Menos dejan más energía a los gráficos y se la quitan al resto.",
  "bios_leave": "Para salir guardando: Exit → Exit Saving Changes → Yes. Cambia una cosa cada vez y deja como está lo que no conozcas.",
  "bios_hands": "El fabricante no abre estas opciones al sistema, por eso TuxVolt no las escribe: un valor erróneo podría impedir que el equipo arranque.",
- "bios_now": "Ahora: {}"
+ "bios_now": "Ahora: {}",
+ "pad_state": "Estado del mando",
+ "pad_docked": "Acoplado",
+ "pad_wireless": "Suelto, inalámbrico 2,4 GHz",
+ "pad_off": "Apagado o fuera de alcance",
+ "pad_receiver_note": "Sueltos, los mandos hablan con un receptor de 2,4 GHz dentro del aparato. No es Bluetooth ni Wi-Fi. Acoplados, se cargan con la batería del aparato."
 }

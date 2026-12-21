@@ -527,5 +527,10 @@
  "bios_core": "Quanti core del processore lavorano. Meno core lasciano più energia alla grafica e la tolgono al resto.",
  "bios_leave": "Per uscire salvando: Exit → Exit Saving Changes → Yes. Cambia una cosa alla volta e lascia com’è ciò che non conosci.",
  "bios_hands": "Il produttore non apre queste opzioni al sistema, perciò TuxVolt non le scrive: un valore sbagliato potrebbe impedire al dispositivo di avviarsi.",
- "bios_now": "Ora: {}"
+ "bios_now": "Ora: {}",
+ "pad_state": "Stato del controller",
+ "pad_docked": "Agganciato",
+ "pad_wireless": "Staccato, wireless 2,4 GHz",
+ "pad_off": "Spento o fuori portata",
+ "pad_receiver_note": "Staccati, i controller parlano con un ricevitore a 2,4 GHz dentro il dispositivo. Non è Bluetooth né Wi-Fi. Agganciati, si caricano dalla batteria del dispositivo."
 }
