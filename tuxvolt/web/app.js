@@ -510,7 +510,7 @@ function dial(canvas, s, x, y) {
 }
 /** How each side of the controller is: on the machine or loose, its charge, and how it talks to the machine. */
 function padCard() {
-  const sides = [0, 1].map(n => el('div', { className: 'side' }, el('b', { textContent: _(n ? 'pad_right' : 'pad_left') }), el('span', { className: 'n' }), el('small')));
+  const sides = [0, 1].map(n => el('div', { className: 'side' }, el('b', { textContent: _(n ? 'pad_right' : 'pad_left') }), el('span', { className: 'n' }), el('small'), el('em', { textContent: _('battery') })));
   const card = Object.assign(block(_('pad_state'), null, el('div', { className: 'sides' }, ...sides)), { className: 'ctl card pads' });
   card.state = () => { const p = padState; sides.forEach((one, n) => { const how = p && padSide(p, n); one.children[1].textContent = !p ? '…' : how === 'pad_off' ? '—' : `${num(n ? p.right : p.left)}%`; one.children[2].textContent = how ? _(how) : ''; one.classList.toggle('off', how === 'pad_off'); }); };
   card.state(); return card;
