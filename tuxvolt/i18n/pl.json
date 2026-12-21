@@ -529,8 +529,7 @@
  "bios_hands": "Producent nie udostępnia tych opcji systemowi, więc TuxVolt ich nie zapisuje: zła wartość mogłaby uniemożliwić uruchomienie urządzenia.",
  "bios_now": "Teraz: {}",
  "pad_state": "Stan kontrolera",
- "pad_docked": "Podłączony",
- "pad_wireless": "Odłączony, bezprzewodowo 2,4 GHz",
- "pad_off": "Wyłączony lub poza zasięgiem",
- "pad_receiver_note": "Odbiornik bezprzewodowy 2,4 GHz"
+ "pad_docked": "W urządzeniu",
+ "pad_wireless": "Odbiornik 2,4 GHz",
+ "pad_off": "Rozłączony"
 }

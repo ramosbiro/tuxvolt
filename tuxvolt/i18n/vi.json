@@ -529,8 +529,7 @@
  "bios_hands": "Nhà sản xuất không mở các tùy chọn này cho hệ thống, nên TuxVolt không ghi chúng: một giá trị sai có thể khiến máy không khởi động được.",
  "bios_now": "Hiện tại: {}",
  "pad_state": "Tình trạng tay cầm",
- "pad_docked": "Đang gắn",
- "pad_wireless": "Đã tháo, không dây 2,4 GHz",
- "pad_off": "Tắt hoặc ngoài tầm",
- "pad_receiver_note": "Bộ thu không dây 2,4 GHz"
+ "pad_docked": "Gắn trên máy",
+ "pad_wireless": "Bộ thu 2,4 GHz",
+ "pad_off": "Mất kết nối"
 }

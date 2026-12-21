@@ -529,8 +529,7 @@
  "bios_hands": "The maker does not open these options to the system, so TuxVolt does not write them: a wrong value there could keep the device from starting.",
  "bios_now": "Now: {}",
  "pad_state": "Controller status",
- "pad_docked": "Attached",
- "pad_wireless": "Detached, wireless 2.4 GHz",
- "pad_off": "Off or out of reach",
- "pad_receiver_note": "2.4 GHz wireless receiver"
+ "pad_docked": "On the device",
+ "pad_wireless": "2.4 GHz receiver",
+ "pad_off": "Disconnected"
 }

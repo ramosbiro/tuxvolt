@@ -529,8 +529,7 @@
  "bios_hands": "El fabricante no abre estas opciones al sistema, por eso TuxVolt no las escribe: un valor erróneo podría impedir que el equipo arranque.",
  "bios_now": "Ahora: {}",
  "pad_state": "Estado del mando",
- "pad_docked": "Acoplado",
- "pad_wireless": "Suelto, inalámbrico 2,4 GHz",
- "pad_off": "Apagado o fuera de alcance",
- "pad_receiver_note": "Receptor inalámbrico 2,4 GHz"
+ "pad_docked": "En el aparato",
+ "pad_wireless": "Receptor 2,4 GHz",
+ "pad_off": "Desconectado"
 }

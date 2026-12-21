@@ -529,8 +529,7 @@
  "bios_hands": "A fabricante não abre estas opções para o sistema, por isso o TuxVolt não as grava: um valor errado ali poderia impedir o aparelho de ligar.",
  "bios_now": "Agora: {}",
  "pad_state": "Situação do controle",
- "pad_docked": "Encaixado",
- "pad_wireless": "Solto, sem fio 2,4 GHz",
- "pad_off": "Desligado ou fora de alcance",
- "pad_receiver_note": "Receptor sem fio 2,4 GHz"
+ "pad_docked": "No aparelho",
+ "pad_wireless": "Receptor 2,4 GHz",
+ "pad_off": "Desconectado"
 }

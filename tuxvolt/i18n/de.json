@@ -529,8 +529,7 @@
  "bios_hands": "Der Hersteller gibt diese Optionen nicht für das System frei, deshalb schreibt TuxVolt sie nicht: Ein falscher Wert könnte den Start des Geräts verhindern.",
  "bios_now": "Jetzt: {}",
  "pad_state": "Controller-Status",
- "pad_docked": "Angesteckt",
- "pad_wireless": "Abgenommen, kabellos 2,4 GHz",
- "pad_off": "Aus oder außer Reichweite",
- "pad_receiver_note": "2,4-GHz-Funkempfänger"
+ "pad_docked": "Am Gerät",
+ "pad_wireless": "2,4-GHz-Empfänger",
+ "pad_off": "Getrennt"
 }

@@ -125,7 +125,19 @@ def main():
             level.zero()
         if wire not in ready:
             continue
-        data = os.read(wire, 64)
+        try:
+            data = os.read(wire, 64)
+        except OSError:  # a side taken off or put back: the controller comes again under another name
+            os.close(wire)
+            wire = None
+            while wire is None:
+                time.sleep(.3)
+                again = find()
+                try:
+                    wire = again and os.open(again, os.O_RDONLY) or None
+                except OSError:
+                    wire = None
+            continue
         if len(data) < 60 or data[0] != 4 or data[2] != 0x74:
             continue
         now = time.monotonic()

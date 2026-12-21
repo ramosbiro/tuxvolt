@@ -529,8 +529,7 @@
  "bios_hands": "Il produttore non apre queste opzioni al sistema, perciò TuxVolt non le scrive: un valore sbagliato potrebbe impedire al dispositivo di avviarsi.",
  "bios_now": "Ora: {}",
  "pad_state": "Stato del controller",
- "pad_docked": "Agganciato",
- "pad_wireless": "Staccato, wireless 2,4 GHz",
- "pad_off": "Spento o fuori portata",
- "pad_receiver_note": "Ricevitore wireless 2,4 GHz"
+ "pad_docked": "Sul dispositivo",
+ "pad_wireless": "Ricevitore 2,4 GHz",
+ "pad_off": "Disconnesso"
 }

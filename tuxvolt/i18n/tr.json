@@ -529,8 +529,7 @@
  "bios_hands": "Üretici bu seçenekleri sisteme açmıyor, bu yüzden TuxVolt onları yazmaz: yanlış bir değer cihazın açılmasını engelleyebilir.",
  "bios_now": "Şimdi: {}",
  "pad_state": "Kumanda durumu",
- "pad_docked": "Takılı",
- "pad_wireless": "Ayrık, kablosuz 2,4 GHz",
- "pad_off": "Kapalı veya menzil dışında",
- "pad_receiver_note": "2,4 GHz kablosuz alıcı"
+ "pad_docked": "Cihazda",
+ "pad_wireless": "2,4 GHz alıcı",
+ "pad_off": "Bağlı değil"
 }

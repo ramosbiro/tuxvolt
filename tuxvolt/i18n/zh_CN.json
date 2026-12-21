@@ -529,8 +529,7 @@
  "bios_hands": "厂商没有向系统开放这些选项，因此 TuxVolt 不会写入：错误的值可能导致设备无法启动。",
  "bios_now": "当前：{}",
  "pad_state": "手柄状态",
- "pad_docked": "已安装",
- "pad_wireless": "已拆下，2.4 GHz 无线",
- "pad_off": "已关闭或超出范围",
- "pad_receiver_note": "2.4 GHz 无线接收器"
+ "pad_docked": "已装在设备上",
+ "pad_wireless": "2.4 GHz 接收器",
+ "pad_off": "未连接"
 }

@@ -529,8 +529,7 @@
  "bios_hands": "Pembuatnya tidak membuka pilihan ini untuk sistem, jadi TuxVolt tidak menulisnya: nilai yang salah bisa membuat perangkat tidak menyala.",
  "bios_now": "Sekarang: {}",
  "pad_state": "Status kontroler",
- "pad_docked": "Terpasang",
- "pad_wireless": "Terlepas, nirkabel 2,4 GHz",
- "pad_off": "Mati atau di luar jangkauan",
- "pad_receiver_note": "Penerima nirkabel 2,4 GHz"
+ "pad_docked": "Di perangkat",
+ "pad_wireless": "Penerima 2,4 GHz",
+ "pad_off": "Terputus"
 }

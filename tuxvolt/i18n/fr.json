@@ -529,8 +529,7 @@
  "bios_hands": "Le fabricant n’ouvre pas ces options au système, TuxVolt ne les écrit donc pas : une mauvaise valeur pourrait empêcher l’appareil de démarrer.",
  "bios_now": "Actuellement : {}",
  "pad_state": "État de la manette",
- "pad_docked": "Fixée",
- "pad_wireless": "Détachée, sans fil 2,4 GHz",
- "pad_off": "Éteinte ou hors de portée",
- "pad_receiver_note": "Récepteur sans fil 2,4 GHz"
+ "pad_docked": "Sur l'appareil",
+ "pad_wireless": "Récepteur 2,4 GHz",
+ "pad_off": "Déconnectée"
 }

@@ -529,8 +529,7 @@
  "bios_hands": "제조사가 이 옵션을 시스템에 공개하지 않아 TuxVolt는 기록하지 않습니다. 잘못된 값은 기기가 켜지지 않게 할 수 있습니다.",
  "bios_now": "현재: {}",
  "pad_state": "컨트롤러 상태",
- "pad_docked": "장착됨",
- "pad_wireless": "분리됨, 무선 2.4 GHz",
- "pad_off": "꺼짐 또는 범위 밖",
- "pad_receiver_note": "2.4 GHz 무선 수신기"
+ "pad_docked": "기기에 장착",
+ "pad_wireless": "2.4 GHz 수신기",
+ "pad_off": "연결 끊김"
 }

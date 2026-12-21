@@ -529,8 +529,7 @@
  "bios_hands": "メーカーがこれらの項目をシステムに公開していないため、TuxVolt は書き込みません。誤った値を書くと起動しなくなるおそれがあります。",
  "bios_now": "現在：{}",
  "pad_state": "コントローラーの状態",
- "pad_docked": "装着中",
- "pad_wireless": "取り外し中、ワイヤレス 2.4 GHz",
- "pad_off": "オフまたは範囲外",
- "pad_receiver_note": "2.4 GHz ワイヤレスレシーバー"
+ "pad_docked": "本体に装着",
+ "pad_wireless": "2.4 GHz レシーバー",
+ "pad_off": "未接続"
 }

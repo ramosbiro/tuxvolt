@@ -511,11 +511,11 @@ function dial(canvas, s, x, y) {
 /** How each side of the controller is: on the machine or loose, its charge, and how it talks to the machine. */
 function padCard() {
   const sides = [0, 1].map(n => el('div', { className: 'side' }, el('b', { textContent: _(n ? 'pad_right' : 'pad_left') }), el('span', { className: 'n' }), el('small')));
-  const card = Object.assign(block(_('pad_state'), null, el('div', { className: 'sides' }, ...sides), el('p', { className: 'note', textContent: _('pad_receiver_note') })), { className: 'ctl card pads' });
-  card.state = () => { const p = padState; sides.forEach((one, n) => { const how = p && padSide(p, n); one.children[1].textContent = p ? `${num(n ? p.right : p.left)}%` : '…'; one.children[2].textContent = how ? _(how) : ''; one.classList.toggle('off', how === 'pad_off'); }); };
+  const card = Object.assign(block(_('pad_state'), null, el('div', { className: 'sides' }, ...sides)), { className: 'ctl card pads' });
+  card.state = () => { const p = padState; sides.forEach((one, n) => { const how = p && padSide(p, n); one.children[1].textContent = !p ? '…' : how === 'pad_off' ? '—' : `${num(n ? p.right : p.left)}%`; one.children[2].textContent = how ? _(how) : ''; one.classList.toggle('off', how === 'pad_off'); }); };
   card.state(); return card;
 }
-const padSide = (p, n) => null; // which bytes say on the machine or loose: still being learned
+const padSide = (p, n) => ({ 2: 'pad_docked', 3: 'pad_wireless' })[p.bytes?.[9 + n]] || 'pad_off'; // measured: 2 on the machine, 3 through the receiver, 1 while it changes
 function padPage() {
   paint(); if (step !== 'test') {
     const status = legion() && padCard(); page('controller', [status, ...tabs(...step === 'calibrate' ? calibrateBlocks() : step === 'buttons' ? buttonBlocks() : [...itemBlocks('pad').filter(b => b.group !== 'g_calibrate'), ...hello.controls.filter(c => c.facts?.length).map(c => { const list = facts(); list.fill(c.facts.map(([k, v]) => [says(k), v])); return block(_('firmware'), null, list); })])]);

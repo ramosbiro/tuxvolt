@@ -529,8 +529,7 @@
  "bios_hands": "De fabrikant opent deze opties niet voor het systeem, dus TuxVolt schrijft ze niet: een verkeerde waarde kan het opstarten verhinderen.",
  "bios_now": "Nu: {}",
  "pad_state": "Status van de controller",
- "pad_docked": "Vastgeklikt",
- "pad_wireless": "Los, draadloos 2,4 GHz",
- "pad_off": "Uit of buiten bereik",
- "pad_receiver_note": "Draadloze ontvanger 2,4 GHz"
+ "pad_docked": "Aan het apparaat",
+ "pad_wireless": "Ontvanger 2,4 GHz",
+ "pad_off": "Niet verbonden"
 }
