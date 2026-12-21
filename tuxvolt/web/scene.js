@@ -5,11 +5,12 @@ import { RenderPass } from './vendor/RenderPass.js';
 import { UnrealBloomPass } from './vendor/UnrealBloomPass.js';
 import { OutputPass } from './vendor/OutputPass.js';
 import { all, color, heatOf, melt } from './palette.js';
-import { BACKDROPS, OVER, TINT, source } from './backdrops.js';
+import { TINT, source } from './backdrops.js';
 
 const V = (x, y, z) => new T.Vector3(x, y, z);
 const shared = { uTime: { value: 0 }, uReveal: { value: -4 }, uPulse: { value: 99 }, uPulseFrom: { value: V(0, 0, 0) }, uPalette: { value: Array.from({ length: 16 }, () => V(0, 0, 0)) } };
 const PAINT = `uniform vec3 uPalette[16]; vec3 paint(float h){h=clamp(h,0.,.9999)*15.;int i=int(h);return mix(uPalette[i],uPalette[i+1],fract(h));}`;
+const GROUND = `varying vec2 vAt; void main(){vAt=(modelMatrix*vec4(position,1.)).xz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`;
 const WORLD = `varying vec3 vWorld; varying vec3 vNormalW; varying vec3 vLocal;`;
 const SWEEP = `uniform float uReveal,uPulse,uTime; uniform vec3 uPulseFrom; varying vec3 vWorld; varying vec3 vNormalW; varying vec3 vLocal;
   float edge(){float p=vWorld.x*.8+vWorld.y*.5+sin(vWorld.z*9.+uTime*2.)*.05;return uReveal-p;}
@@ -204,28 +205,29 @@ export class Scene {
 
   // ---- around the machine
 
-  /** What is behind the machine: which picture, its own color ('' follows the heat) and how strong. */
+  /** What lies under the machine: which picture, its own color ('' follows the heat) and how strong. */
   backdrop(kind, own = '', light = 1) {
     const b = this.behind, u = b.u; u.uLight.value = light; if (own) u.uTint.value.set(...[1, 3, 5].map(i => (parseInt(own.slice(i, i + 2), 16) / 255) ** 2.2), 1); else u.uTint.value.w = 0;
-    this.own = own; if (kind === b.kind) return; b.kind = kind; u.uIn.value = 0;
-    this.contours.visible = kind === 'contours'; b.quad.visible = !['contours', 'none'].includes(kind); this.dust.visible = !['none', 'stars', 'rain'].includes(kind); if (b.quad.visible) b.quad.material = this._paper(kind);
+    this.own = own; u.uShape.value.set(...{ handheld: [1.5, .98], tablet: [1.3, 1.1], laptop: [1.25, 1.1], allinone: [1.3, .9] }[this.kind] || [1.1, 1]); if (kind === b.kind) return; b.kind = kind; u.uIn.value = 0;
+    this.contours.visible = kind === 'contours'; b.quad.visible = !['contours', 'none'].includes(kind); this.dust.visible = kind !== 'none'; if (b.quad.visible) b.quad.material = this._paper(kind);
   }
-  _paper(kind) { return this.behind.papers[kind] ||= new T.ShaderMaterial({ transparent: true, depthWrite: false, depthTest: false, blending: T.AdditiveBlending, uniforms: this.behind.u, vertexShader: OVER, fragmentShader: source(kind, PAINT) }); }
+  _paper(kind) { return this.behind.papers[kind] ||= new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, uniforms: this.behind.u, vertexShader: GROUND, fragmentShader: source(kind, PAINT) }); }
   /** A small picture of one of them, for who is choosing. */
   sample(kind, canvas) {
     const w = canvas.width, h = canvas.height, pen2 = canvas.getContext('2d'); if (kind === 'none') { pen2.fillStyle = '#05040c'; pen2.fillRect(0, 0, w, h); return; }
-    const b = this.behind, u = b.u, small = b.small ||= { target: new T.WebGLRenderTarget(w, h), world: new T.Scene(), eye: new T.PerspectiveCamera(40, w / h, .1, 40), quad: new T.Mesh(new T.PlaneGeometry(2, 2)) }, bytes = new Uint8Array(w * h * 4), was = [u.uWide.value.x, u.uPixel.value, u.uIn.value, u.uLight.value, u.uTime.value];
-    let world = small.world, floor = null; if (kind === 'contours') { floor = this.contours.clone(); floor.visible = true; world = new T.Scene(); world.add(floor); small.eye.position.set(0, 5.5, 6); small.eye.lookAt(0, -1.2, 0); } else { small.quad.material = this._paper(kind); small.quad.frustumCulled = false; if (!small.quad.parent) world.add(small.quad); }
-    u.uWide.value.set(w / h * 1.0, 1); u.uPixel.value = 1.1 / h; u.uIn.value = 1; u.uLight.value = 1.5; const reveal = shared.uReveal.value; shared.uReveal.value = 9; this.gl.setRenderTarget(small.target); this.gl.clear(); this.gl.render(world, small.eye); this.gl.readRenderTargetPixels(small.target, 0, 0, w, h, bytes); this.gl.setRenderTarget(null);
-    u.uWide.value.x = was[0]; u.uPixel.value = was[1]; u.uIn.value = was[2]; u.uLight.value = was[3]; shared.uReveal.value = reveal;
+    const b = this.behind, u = b.u, small = b.small ||= { target: new T.WebGLRenderTarget(w, h), world: new T.Scene(), eye: new T.PerspectiveCamera(40, w / h, .1, 40), ground: this.contours.clone() }, bytes = new Uint8Array(w * h * 4), was = [u.uIn.value, u.uLight.value, shared.uReveal.value];
+    small.ground.material = kind === 'contours' ? this.contours.material : this._paper(kind); small.ground.visible = true; if (!small.ground.parent) { small.world.add(small.ground); small.eye.position.set(0, 3.1, 2.7); small.eye.lookAt(0, -1.25, .1); }
+    const under = u.uUnder.value.clone(); u.uUnder.value.set(0, 0);
+    u.uIn.value = 1; u.uLight.value = 1.5; shared.uReveal.value = 9; this.gl.setRenderTarget(small.target); this.gl.clear(); this.gl.render(small.world, small.eye); this.gl.readRenderTargetPixels(small.target, 0, 0, w, h, bytes); this.gl.setRenderTarget(null);
+    u.uIn.value = was[0]; u.uLight.value = was[1]; shared.uReveal.value = was[2]; u.uUnder.value.copy(under);
     const out = pen2.createImageData(w, h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const a = ((h - 1 - y) * w + x) * 4, c = (y * w + x) * 4; for (let i = 0; i < 3; i++) out.data[c + i] = 255 * Math.min(1, Math.sqrt(Math.max(0, bytes[a + i] - 2) / 253) * 1.1) + 6; out.data[c + 3] = 255; } pen2.putImageData(out, 0, 0);
   }
   _floor() {
     const tint = { value: new T.Vector4(0, 0, 0, 0) }, light = { value: 1 }, enter = { value: 1 };
-    const quad = new T.Mesh(new T.PlaneGeometry(2, 2)); quad.frustumCulled = false; quad.renderOrder = -20; quad.visible = false; quad.raycast = () => {}; this.world.add(quad);
-    this.behind = { kind: 'contours', quad, papers: {}, u: { ...shared, uTint: tint, uLight: light, uIn: enter, uPixel: { value: .001 }, uWide: { value: new T.Vector2(1.6, 1) } } };
+    const quad = new T.Mesh(new T.PlaneGeometry(18, 18, 1, 1)); quad.rotation.x = -Math.PI / 2; quad.position.y = -1.25; quad.renderOrder = -20; quad.visible = false; this.world.add(quad);
+    this.behind = { kind: 'contours', quad, papers: {}, u: { ...shared, uTint: tint, uLight: light, uIn: enter, uUnder: { value: new T.Vector2(0, 0) }, uShape: { value: new T.Vector2(1.5, .98) } } };
     this.warm = Array.from({ length: 6 }, () => new T.Vector4(0, 0, 0, 0));
-    const m = new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, uniforms: { ...shared, uTint: tint, uLight: light, uIn: enter, uWarm: { value: this.warm } }, vertexShader: `varying vec2 vAt; void main(){vAt=(modelMatrix*vec4(position,1.)).xz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    const m = new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, uniforms: { ...shared, uTint: tint, uLight: light, uIn: enter, uWarm: { value: this.warm } }, vertexShader: GROUND,
       fragmentShader: `${PAINT}${TINT} uniform float uLight,uIn; uniform vec4 uWarm[6]; uniform float uTime,uReveal,uPulse; varying vec2 vAt; float field(vec2 p){float s=0.;for(int i=0;i<6;i++){vec2 d=p-uWarm[i].xy;s+=uWarm[i].z*exp(-dot(d,d)/uWarm[i].w);}return s+.035*sin(p.x*1.3+uTime*.22)+.035*cos(p.y*1.1-uTime*.17);}
         void main(){float r=length(vAt);float h=field(vAt);float k=h*11.-uTime*.16;float w=fwidth(k)+.0001;float l=1.-smoothstep(0.,1.6,abs(fract(k)-.5)/w*1.);float major=1.-smoothstep(0.,1.8,abs(fract(k/4.)-.5)/(w/4.));
         float fade=smoothstep(7.5,1.2,r)*smoothstep(-1.,3.,uReveal*2.-r*.5);vec3 c=tone(.16+h*.85)*(l*.16+major*.3+h*.07);c+=tone(.85)*exp(-pow((r-uPulse)*2.4,2.))*smoothstep(7.,.5,uPulse)*(.10+l*.6);gl_FragColor=vec4(c*fade*uLight*uIn,1.);}` });
@@ -938,7 +940,6 @@ export class Scene {
     this.sized = [w, h, ratio].join();
     this.gl.setPixelRatio(ratio); this.gl.setSize(w, h, false); this.composer.setPixelRatio(ratio); this.composer.setSize(w, h);
     this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
-    this.behind.u.uWide.value.set(w / h, 1); this.behind.u.uPixel.value = 1 / (h * ratio);
     this.dust.material.uniforms.uScale.value = h * ratio / 800; this.links.forEach(l => { l.stream.u.uScale.value = h * ratio / 800; }); [...this.breath || [], ...this.work || [], ...this.flows || []].forEach(one => { one.stream.u.uScale.value = h * ratio / 800; });
   }
 
@@ -1023,6 +1024,8 @@ export class Scene {
     this.camera.position.set(this.look.x + Math.sin(e.turn) * Math.cos(e.tilt) * e.far, this.look.y + Math.sin(e.tilt) * e.far, this.look.z + Math.cos(e.turn) * Math.cos(e.tilt) * e.far);
     this.camera.up.set(-Math.sin(e.turn) * Math.sin(e.tilt), Math.cos(e.tilt), -Math.cos(e.turn) * Math.sin(e.tilt)); // square to the sight: from straight above the picture would flip from side to side
     this.camera.lookAt(this.look);
+    // the ground is under it and also a little behind it, as it is seen: the picture goes to where the eye finds the machine
+    const e2 = this.camera.position, far2 = Math.min(.75, .7 * 1.25 / Math.max(.4, e2.y) * Math.hypot(e2.x, e2.z)) / Math.max(.01, Math.hypot(e2.x, e2.z)); this.behind.u.uUnder.value.set(-e2.x * far2, -e2.z * far2);
     const away = !!this.product?.back && !!this.whole && V(0, 1, 0).applyQuaternion(body.quaternion).dot(V(0, 0, 0).subVectors(this.camera.position, this.look).normalize()) < .25;
     const near = !!this.whole && (this.zoom || 1) < .78; if (near !== this.close) { this.close = near; this.approached?.(near); }
     if (away !== this.away) { this.away = away; this.turned?.(away); } // its front is not seen: nothing to point at
