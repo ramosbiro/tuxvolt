@@ -185,3 +185,4 @@ body:is([data-view=monitor],[data-view=settings],[data-view=computer],[data-view
 #fold::before{content:'';position:absolute;inset:-14px -10px -14px -6px}#fold:hover{color:var(--ink)}
 #fold svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;transition:transform .35s}.slim #fold svg{transform:scaleX(-1)}
 .pad #fold:focus{border-radius:0 10px 10px 0;outline-offset:0}
+#panel dl.after{margin-top:22px}

@@ -168,8 +168,9 @@ function partPage(id) {
       ...found.parts.map(p => { const full = p.room ? p.used / p.room : 0, one = el('div', { className: 'piece' + (full > .9 ? ' full' : '') }, el('b', { textContent: p.label || p.name }), el('span', { textContent: p.room ? `${size(p.used)} / ${size(p.room)}  ${num(100 * full)}%` : size(p.size) }), el('small', { textContent: [p.name, p.system, p.where].filter(Boolean).join('  ·  ') })); return one; }));
   };
   const days = Object.entries(hello.battery_days || {}), past = kind === 'battery' && days.length > 1 && block(_('battery_history'), null, el('p', { textContent: _('battery_history_text', days[0][0].split('-').reverse().join('/'), num(days[0][1][0], 1), num(days[days.length - 1][1][0], 1), days.length) }));
-  const fast = kind === 'battery' && hello.setup && scene.product?.quiet && block(_('charge_speed'), null, el('p', { textContent: _('speed_bios_note') }), el('div', { className: 'tools' }, el('button', { className: 'key', textContent: 'BIOS', onclick: () => go('bios') })));
-  panel.append(...[fast, ...made(kind), ...itemBlocks(kind), past].filter(Boolean));
+  const fast = kind === 'battery' && hello.setup && scene.product?.quiet && block(_('charge_speed'), null, el('p', { textContent: 'BIOS → More Settings → Configuration → Charging Speed Selection → Slow · Medium · Fast' }), setupButton().pop()); // the names on the maker's own screen: only there can it be changed
+  if (kind === 'battery') { dl.before(...[...made(kind), fast].filter(Boolean)); dl.classList.add('after'); } // what can be changed comes before what can only be read
+  panel.append(...[...(kind === 'battery' ? [] : made(kind)), ...itemBlocks(kind), past].filter(Boolean));
   const lists = { cpu: ['cpu'], gpu: ['gpu'], memory: ['cpu', 'gpu'] }[kind]?.map(of => { const list = el('ul', { className: 'users' }); list.of = of; return [list, el('div', { className: 'owners' }, el('h4', { textContent: `${_('ram')}: ${_(of === 'cpu' ? 'ram_programs' : 'ram_graphics')}` }), list)]; }) || [];
   if (lists.length) dl.after(...lists.map(l => l[1]));
   const owners = () => lists.forEach(([list, box]) => { const all = (borrowers?.[list.of] || []), top = all[0]?.[1] || 1; box.hidden = !all.length; list.replaceChildren(...all.map(([name, amount]) => { const li = el('li', {}, el('span', { textContent: name }), el('b', { textContent: size(amount) })); li.style.setProperty('--v', amount / top); li.className = list.of; return li; })); }); owners();
@@ -379,7 +380,7 @@ function blocksOf(c, page) {
     if (c.kind === 'hhd') return hhdBlocks(c);
   }
   if (page === 'battery') {
-    if (c.kind === 'switch') return [block(_('charge_limit'), el('output', { textContent: c.value ? `${c.limit || ''}%` : '100%' }), c.limit && c.limit < 100 ? choice([true, false], !!c.value, set, v => v ? `${c.limit}%` : '100%') : toggle(c.value, set), el('p', { textContent: c.limit ? _('charge_note', c.limit) : _('charge_note_plain') }), said)];
+    if (c.kind === 'switch') return [block(_('charge_limit'), el('output', { textContent: c.value ? `${c.limit || ''}%` : '100%' }), c.limit && c.limit < 100 ? choice([true, false], !!c.value, set, v => v ? `${c.limit}%` : '100%') : toggle(c.value, set), said)];
     if (c.kind === 'care') return [careBlock(c, set, said)];
   }
   if (page === 'lights' && c.kind === 'range') return [rangeBlock(c, set, said)];
