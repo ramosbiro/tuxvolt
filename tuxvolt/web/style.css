@@ -4,7 +4,9 @@
 *{box-sizing:border-box;margin:0}
 html,body{height:100%;overflow:hidden;background:var(--back);color:var(--ink);font:400 15px/1.45 Saira,system-ui,sans-serif;-webkit-font-smoothing:antialiased;user-select:none;-webkit-user-select:none;cursor:default}
 button,input{font:inherit;color:inherit}button{background:none;border:0;cursor:pointer;padding:0}
-:focus-visible{outline:2px solid var(--light);outline-offset:3px;border-radius:4px}
+:focus-visible{outline:2px solid var(--light);outline-offset:3px}
+/* only for what has no corners of its own: whatever is chosen keeps its shape */
+:where(:focus-visible){border-radius:4px}:where(.pad :focus){border-radius:12px}
 #scene{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}#scene:active{cursor:grabbing}#scene.over{cursor:pointer}
 #scrim{position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity .7s;background:linear-gradient(90deg,transparent 30%,rgb(5 4 12/.82) 62%,rgb(5 4 12/.94))}
 body:not([data-view=machine]) #scrim{opacity:1}
@@ -109,7 +111,7 @@ body:not([data-view=machine]) #who{opacity:0;pointer-events:none}
 .fingers .sw{width:72px;height:42px;border-radius:21px}.fingers .sw::after{width:34px;height:34px}.fingers .sw[aria-checked=true]::after{transform:translateX(30px)}
 .fingers .key{min-height:50px;padding:10px 22px;border-radius:25px}.fingers .rule.line{min-height:54px}.fingers input[type=range]{height:56px}
 .fingers input[type=range]::-webkit-slider-thumb{width:32px;height:32px;margin-top:-12px}.fingers td{height:48px}
-.pad :focus,.pad #panel :focus{outline:3px solid var(--ink);outline-offset:4px;border-radius:12px}
+.pad :focus,.pad #panel :focus{outline:3px solid var(--ink);outline-offset:4px}
 .pad .key:focus,.pad .sw:focus,.pad #back:focus{border-radius:28px}.pad #dock button:focus{outline-offset:-3px;border-radius:16px}.pad .swatch:focus{border-radius:50%}
 .pad #panel:focus{outline:none}.pad #panel input[type=range]:focus{outline:none}
 /* a slider is framed together with its name and value, with room around: the bar never touches the frame */
@@ -205,3 +207,8 @@ body:is([data-view=monitor],[data-view=settings],[data-view=computer],[data-view
 .film{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr))}.film button{width:auto}
 #panel .rule.many{margin:16px 0}.many .keys{margin-top:8px}
 .away{display:none!important}.key.more{display:flex;align-items:center;gap:8px;margin:12px auto 0}.key.more[hidden]{display:none}.key.more svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;transition:transform .25s}.key.more[aria-expanded=true] svg{transform:scaleY(-1)}
+/* what the controller is at is framed on the edge of its own card: nothing to cut at the side of the page, nothing over the next card */
+.pad #panel .ctl.card:has(>input[type=range]:focus),.pad #panel .ctl.group>.rule:has(>input[type=range]:focus),.pad #panel .ctl.alone:has(>.rule>input[type=range]:focus){outline:3px solid var(--ink);outline-offset:-3px;border-radius:20px}
+.pad #panel .ctl.alone>.rule:has(>input[type=range]:focus){outline:0}
+@media (min-width:900px) and (min-aspect-ratio:1/1){.pad[data-view=part] #panel .ctl.card:has(>input[type=range]:focus),.pad[data-view=part] #panel .ctl.group>.rule:has(>input[type=range]:focus),.pad[data-view=part] #panel .ctl.alone:has(>.rule>input[type=range]:focus){border-radius:18px}}
+.pad #pose button:focus,.pad #panel .turn button:focus{outline-offset:-3px;border-radius:50%}
