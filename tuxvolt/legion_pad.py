@@ -51,8 +51,17 @@ class Level:
 
     @property
     def turned(self):
-        """The whole turn since the last zero, as a matrix: the body's axes seen from the pose it was zeroed in."""
-        return self._turned
+        """How it is held, as a matrix of the body's axes: up and down are the real ones, from gravity; only the side it faces
+        is taken from the moment of the zero. So it looks right however it lay when it was zeroed, even flat on a table."""
+        u = self._up or [0, 0, 1]
+        ahead = [0, 1, -u[1]]  # into the screen, and the more it lies on its back the more its top edge: what is ahead of the eyes
+        along = sum(ahead[i] * u[i] for i in range(3))
+        y = [ahead[i] - along * u[i] for i in range(3)]
+        size = math.sqrt(sum(v * v for v in y)) or 1
+        y = [v / size for v in y]
+        x = [y[1] * u[2] - y[2] * u[1], y[2] * u[0] - y[0] * u[2], y[0] * u[1] - y[1] * u[0]]
+        world = [x, y, u]  # the rows take the zeroed pose's axes to the room's: right, ahead, up
+        return [[sum(world[i][k] * self._turned[k][j] for k in range(3)) for j in range(3)] for i in range(3)]
 
     def zero(self):
         self._turned, self._up, self._drift, self._still, self._since, self._near = [[1, 0, 0], [0, 1, 0], [0, 0, 1]], None, [0.0] * 3, [], None, []
