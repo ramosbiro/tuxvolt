@@ -556,5 +556,17 @@
  "bd_bars": "Equalizer",
  "bd_dna": "DNA",
  "bd_fiber": "Fiber optics",
- "bd_none": "None"
+ "bd_none": "None",
+ "bd_under": "Under the device",
+ "bd_full": "Full screen",
+ "bd_reactor": "Reactor",
+ "bd_pulse": "Pulse",
+ "bd_orbits": "Orbits",
+ "bd_galaxy": "Galaxy",
+ "bd_fire": "Flames",
+ "bd_crystals": "Crystals",
+ "bd_triangles": "Triangles",
+ "bd_gears": "Gears",
+ "bd_heartbeat": "Heartbeat",
+ "bd_particles": "Particles"
 }

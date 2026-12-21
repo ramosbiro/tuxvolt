@@ -6,6 +6,7 @@ import { UnrealBloomPass } from './vendor/UnrealBloomPass.js';
 import { OutputPass } from './vendor/OutputPass.js';
 import { all, color, heatOf, melt } from './palette.js';
 import { TINT, source } from './backdrops.js';
+import { OVER, wide } from './wide.js';
 
 const V = (x, y, z) => new T.Vector3(x, y, z);
 const shared = { uTime: { value: 0 }, uReveal: { value: -4 }, uPulse: { value: 99 }, uPulseFrom: { value: V(0, 0, 0) }, uPalette: { value: Array.from({ length: 16 }, () => V(0, 0, 0)) } };
@@ -205,27 +206,28 @@ export class Scene {
 
   // ---- around the machine
 
-  /** What lies under the machine: which picture, its own color ('' follows the heat) and how strong. */
-  backdrop(kind, own = '', light = 1) {
+  /** What lies under the machine, or fills the window behind it (`full`): which picture, its own color ('' follows the heat) and how strong. */
+  backdrop(kind, own = '', light = 1, full = false) {
     const b = this.behind, u = b.u; u.uLight.value = light; if (own) u.uTint.value.set(...[1, 3, 5].map(i => (parseInt(own.slice(i, i + 2), 16) / 255) ** 2.2), 1); else u.uTint.value.w = 0;
-    this.own = own; u.uShape.value.set(...{ handheld: [1.5, .98], tablet: [1.3, 1.1], laptop: [1.25, 1.1], allinone: [1.3, .9] }[this.kind] || [1.1, 1]); if (kind === b.kind) return; b.kind = kind; u.uIn.value = 0;
-    this.contours.visible = kind === 'contours'; b.quad.visible = !['contours', 'none'].includes(kind); this.dust.visible = kind !== 'none'; if (b.quad.visible) b.quad.material = this._paper(kind);
+    this.own = own; u.uShape.value.set(...{ handheld: [1.5, .98], tablet: [1.3, 1.1], laptop: [1.25, 1.1], allinone: [1.3, .9] }[this.kind] || [1.1, 1]); if (kind === b.kind && full === b.full) return; b.kind = kind; b.full = full; u.uIn.value = 0;
+    this.contours.visible = kind === 'contours'; const drawn = !['contours', 'none'].includes(kind), quad = full ? b.wall : b.quad; b.quad.visible = drawn && !full; b.wall.visible = drawn && full; this.dust.visible = kind !== 'none' && !(full && ['stars', 'rain'].includes(kind)); if (drawn) quad.material = this._paper(kind, full);
   }
-  _paper(kind) { return this.behind.papers[kind] ||= new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, uniforms: this.behind.u, vertexShader: GROUND, fragmentShader: source(kind, PAINT) }); }
+  _paper(kind, full) { return this.behind.papers[kind + (full ? ' full' : '')] ||= new T.ShaderMaterial({ transparent: true, depthWrite: false, depthTest: !full, blending: T.AdditiveBlending, uniforms: this.behind.u, vertexShader: full ? OVER : GROUND, fragmentShader: (full ? wide : source)(kind, PAINT) }); }
   /** A small picture of one of them, for who is choosing. */
-  sample(kind, canvas) {
+  sample(kind, canvas, full = false) {
     const w = canvas.width, h = canvas.height, pen2 = canvas.getContext('2d'); if (kind === 'none') { pen2.fillStyle = '#05040c'; pen2.fillRect(0, 0, w, h); return; }
-    const b = this.behind, u = b.u, small = b.small ||= { target: new T.WebGLRenderTarget(w, h), world: new T.Scene(), eye: new T.PerspectiveCamera(40, w / h, .1, 40), ground: this.contours.clone() }, bytes = new Uint8Array(w * h * 4), was = [u.uIn.value, u.uLight.value, shared.uReveal.value];
-    small.ground.material = kind === 'contours' ? this.contours.material : this._paper(kind); small.ground.visible = true; if (!small.ground.parent) { small.world.add(small.ground); small.eye.position.set(0, 3.1, 2.7); small.eye.lookAt(0, -1.25, .1); }
-    const under = u.uUnder.value.clone(); u.uUnder.value.set(0, 0);
+    const b = this.behind, u = b.u, small = b.small ||= { target: new T.WebGLRenderTarget(w, h), world: new T.Scene(), eye: new T.PerspectiveCamera(40, w / h, .1, 40), ground: this.contours.clone(), wall: this.behind.wall.clone() }, bytes = new Uint8Array(w * h * 4), was = [u.uIn.value, u.uLight.value, shared.uReveal.value];
+    small.ground.material = kind === 'contours' ? this.contours.material : this._paper(kind); const flat = full && kind !== 'contours'; small.ground.visible = !flat; small.wall.visible = flat; if (flat) small.wall.material = this._paper(kind, true); if (!small.ground.parent) { small.world.add(small.ground, small.wall); small.eye.position.set(0, 3.1, 2.7); small.eye.lookAt(0, -1.25, .1); }
+    const under = u.uUnder.value.clone(), size = [u.uWide.value.x, u.uPixel.value]; u.uUnder.value.set(0, 0); u.uWide.value.x = w / h; u.uPixel.value = 1.1 / h;
     u.uIn.value = 1; u.uLight.value = 1.5; shared.uReveal.value = 9; this.gl.setRenderTarget(small.target); this.gl.clear(); this.gl.render(small.world, small.eye); this.gl.readRenderTargetPixels(small.target, 0, 0, w, h, bytes); this.gl.setRenderTarget(null);
-    u.uIn.value = was[0]; u.uLight.value = was[1]; shared.uReveal.value = was[2]; u.uUnder.value.copy(under);
+    u.uIn.value = was[0]; u.uLight.value = was[1]; shared.uReveal.value = was[2]; u.uUnder.value.copy(under); u.uWide.value.x = size[0]; u.uPixel.value = size[1];
     const out = pen2.createImageData(w, h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const a = ((h - 1 - y) * w + x) * 4, c = (y * w + x) * 4; for (let i = 0; i < 3; i++) out.data[c + i] = 255 * Math.min(1, Math.sqrt(Math.max(0, bytes[a + i] - 2) / 253) * 1.1) + 6; out.data[c + 3] = 255; } pen2.putImageData(out, 0, 0);
   }
   _floor() {
     const tint = { value: new T.Vector4(0, 0, 0, 0) }, light = { value: 1 }, enter = { value: 1 };
     const quad = new T.Mesh(new T.PlaneGeometry(18, 18, 1, 1)); quad.rotation.x = -Math.PI / 2; quad.position.y = -1.25; quad.renderOrder = -20; quad.visible = false; this.world.add(quad);
-    this.behind = { kind: 'contours', quad, papers: {}, u: { ...shared, uTint: tint, uLight: light, uIn: enter, uUnder: { value: new T.Vector2(0, 0) }, uShape: { value: new T.Vector2(1.5, .98) } } };
+    const wall = new T.Mesh(new T.PlaneGeometry(2, 2)); wall.frustumCulled = false; wall.renderOrder = -20; wall.visible = false; wall.raycast = () => {}; this.world.add(wall);
+    this.behind = { kind: 'contours', full: false, quad, wall, papers: {}, u: { ...shared, uTint: tint, uLight: light, uIn: enter, uUnder: { value: new T.Vector2(0, 0) }, uShape: { value: new T.Vector2(1.5, .98) }, uPixel: { value: .001 }, uWide: { value: new T.Vector2(1.6, 1) } } };
     this.warm = Array.from({ length: 6 }, () => new T.Vector4(0, 0, 0, 0));
     const m = new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, uniforms: { ...shared, uTint: tint, uLight: light, uIn: enter, uWarm: { value: this.warm } }, vertexShader: GROUND,
       fragmentShader: `${PAINT}${TINT} uniform float uLight,uIn; uniform vec4 uWarm[6]; uniform float uTime,uReveal,uPulse; varying vec2 vAt; float field(vec2 p){float s=0.;for(int i=0;i<6;i++){vec2 d=p-uWarm[i].xy;s+=uWarm[i].z*exp(-dot(d,d)/uWarm[i].w);}return s+.035*sin(p.x*1.3+uTime*.22)+.035*cos(p.y*1.1-uTime*.17);}
@@ -940,6 +942,7 @@ export class Scene {
     this.sized = [w, h, ratio].join();
     this.gl.setPixelRatio(ratio); this.gl.setSize(w, h, false); this.composer.setPixelRatio(ratio); this.composer.setSize(w, h);
     this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
+    this.behind.u.uWide.value.set(w / h, 1); this.behind.u.uPixel.value = 1 / (h * ratio);
     this.dust.material.uniforms.uScale.value = h * ratio / 800; this.links.forEach(l => { l.stream.u.uScale.value = h * ratio / 800; }); [...this.breath || [], ...this.work || [], ...this.flows || []].forEach(one => { one.stream.u.uScale.value = h * ratio / 800; });
   }
 

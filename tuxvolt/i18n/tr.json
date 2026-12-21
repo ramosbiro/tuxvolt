@@ -556,5 +556,17 @@
  "bd_bars": "Ekolayzer",
  "bd_dna": "DNA",
  "bd_fiber": "Fiber optik",
- "bd_none": "Yok"
+ "bd_none": "Yok",
+ "bd_under": "Cihazın altında",
+ "bd_full": "Tam ekran",
+ "bd_reactor": "Reaktör",
+ "bd_pulse": "Darbe",
+ "bd_orbits": "Yörüngeler",
+ "bd_galaxy": "Galaksi",
+ "bd_fire": "Alevler",
+ "bd_crystals": "Kristaller",
+ "bd_triangles": "Üçgenler",
+ "bd_gears": "Dişliler",
+ "bd_heartbeat": "Kalp atışı",
+ "bd_particles": "Parçacıklar"
 }

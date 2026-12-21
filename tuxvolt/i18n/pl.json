@@ -556,5 +556,17 @@
  "bd_bars": "Korektor",
  "bd_dna": "DNA",
  "bd_fiber": "Światłowód",
- "bd_none": "Brak"
+ "bd_none": "Brak",
+ "bd_under": "Pod urządzeniem",
+ "bd_full": "Pełny ekran",
+ "bd_reactor": "Reaktor",
+ "bd_pulse": "Impuls",
+ "bd_orbits": "Orbity",
+ "bd_galaxy": "Galaktyka",
+ "bd_fire": "Płomienie",
+ "bd_crystals": "Kryształy",
+ "bd_triangles": "Trójkąty",
+ "bd_gears": "Koła zębate",
+ "bd_heartbeat": "Bicie serca",
+ "bd_particles": "Cząstki"
 }

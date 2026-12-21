@@ -556,5 +556,17 @@
  "bd_bars": "Equalizzatore",
  "bd_dna": "DNA",
  "bd_fiber": "Fibra ottica",
- "bd_none": "Nessuno"
+ "bd_none": "Nessuno",
+ "bd_under": "Sotto il dispositivo",
+ "bd_full": "Schermo intero",
+ "bd_reactor": "Reattore",
+ "bd_pulse": "Impulso",
+ "bd_orbits": "Orbite",
+ "bd_galaxy": "Galassia",
+ "bd_fire": "Fiamme",
+ "bd_crystals": "Cristalli",
+ "bd_triangles": "Triangoli",
+ "bd_gears": "Ingranaggi",
+ "bd_heartbeat": "Battito",
+ "bd_particles": "Particelle"
 }

@@ -556,5 +556,17 @@
  "bd_bars": "معادل الصوت",
  "bd_dna": "DNA",
  "bd_fiber": "ألياف ضوئية",
- "bd_none": "بلا"
+ "bd_none": "بلا",
+ "bd_under": "تحت الجهاز",
+ "bd_full": "ملء الشاشة",
+ "bd_reactor": "مفاعل",
+ "bd_pulse": "نبض",
+ "bd_orbits": "مدارات",
+ "bd_galaxy": "مجرة",
+ "bd_fire": "لهب",
+ "bd_crystals": "بلورات",
+ "bd_triangles": "مثلثات",
+ "bd_gears": "تروس",
+ "bd_heartbeat": "نبض القلب",
+ "bd_particles": "جسيمات"
 }

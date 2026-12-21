@@ -556,5 +556,17 @@
  "bd_bars": "이퀄라이저",
  "bd_dna": "DNA",
  "bd_fiber": "광섬유",
- "bd_none": "없음"
+ "bd_none": "없음",
+ "bd_under": "기기 아래",
+ "bd_full": "전체 화면",
+ "bd_reactor": "리액터",
+ "bd_pulse": "펄스",
+ "bd_orbits": "궤도",
+ "bd_galaxy": "은하",
+ "bd_fire": "불꽃",
+ "bd_crystals": "크리스털",
+ "bd_triangles": "삼각형",
+ "bd_gears": "톱니바퀴",
+ "bd_heartbeat": "심장 박동",
+ "bd_particles": "입자"
 }

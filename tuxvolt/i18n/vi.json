@@ -556,5 +556,17 @@
  "bd_bars": "Bộ chỉnh âm",
  "bd_dna": "DNA",
  "bd_fiber": "Cáp quang",
- "bd_none": "Không"
+ "bd_none": "Không",
+ "bd_under": "Dưới thiết bị",
+ "bd_full": "Toàn màn hình",
+ "bd_reactor": "Lò phản ứng",
+ "bd_pulse": "Xung",
+ "bd_orbits": "Quỹ đạo",
+ "bd_galaxy": "Thiên hà",
+ "bd_fire": "Ngọn lửa",
+ "bd_crystals": "Tinh thể",
+ "bd_triangles": "Tam giác",
+ "bd_gears": "Bánh răng",
+ "bd_heartbeat": "Nhịp tim",
+ "bd_particles": "Hạt"
 }

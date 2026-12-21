@@ -556,5 +556,17 @@
  "bd_bars": "Еквалайзер",
  "bd_dna": "ДНК",
  "bd_fiber": "Оптоволокно",
- "bd_none": "Немає"
+ "bd_none": "Немає",
+ "bd_under": "Під пристроєм",
+ "bd_full": "Увесь екран",
+ "bd_reactor": "Реактор",
+ "bd_pulse": "Імпульс",
+ "bd_orbits": "Орбіти",
+ "bd_galaxy": "Галактика",
+ "bd_fire": "Полум'я",
+ "bd_crystals": "Кристали",
+ "bd_triangles": "Трикутники",
+ "bd_gears": "Шестерні",
+ "bd_heartbeat": "Серцебиття",
+ "bd_particles": "Частинки"
 }

@@ -556,5 +556,17 @@
  "bd_bars": "Ekualiser",
  "bd_dna": "DNA",
  "bd_fiber": "Serat optik",
- "bd_none": "Tidak ada"
+ "bd_none": "Tidak ada",
+ "bd_under": "Di bawah perangkat",
+ "bd_full": "Layar penuh",
+ "bd_reactor": "Reaktor",
+ "bd_pulse": "Denyut",
+ "bd_orbits": "Orbit",
+ "bd_galaxy": "Galaksi",
+ "bd_fire": "Api",
+ "bd_crystals": "Kristal",
+ "bd_triangles": "Segitiga",
+ "bd_gears": "Roda gigi",
+ "bd_heartbeat": "Detak jantung",
+ "bd_particles": "Partikel"
 }

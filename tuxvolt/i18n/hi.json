@@ -556,5 +556,17 @@
  "bd_bars": "इक्वलाइज़र",
  "bd_dna": "DNA",
  "bd_fiber": "फ़ाइबर ऑप्टिक",
- "bd_none": "कोई नहीं"
+ "bd_none": "कोई नहीं",
+ "bd_under": "डिवाइस के नीचे",
+ "bd_full": "पूरी स्क्रीन",
+ "bd_reactor": "रिएक्टर",
+ "bd_pulse": "पल्स",
+ "bd_orbits": "कक्षाएँ",
+ "bd_galaxy": "आकाशगंगा",
+ "bd_fire": "लपटें",
+ "bd_crystals": "क्रिस्टल",
+ "bd_triangles": "त्रिभुज",
+ "bd_gears": "गियर",
+ "bd_heartbeat": "धड़कन",
+ "bd_particles": "कण"
 }

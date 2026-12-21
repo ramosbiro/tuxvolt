@@ -7,10 +7,10 @@ from gi.repository import GLib
 
 from .hardware import asus
 
-DEFAULTS = {"palette": "auto", "form": "auto", "fahrenheit": False, "every": 1.0, "motion": True, "size": [1180, 760], "updates": True, "asus_lights": {}, "auto_ac": "", "auto_battery": "", "auto_game": "", "auto_notify": True, "auto_background": False, "auto_refresh": False, "accent": "auto", "update_checked": 0, "version": "", "test_builds": False, "slim": False, "spin": True, "colors": [], "gradients": [], "backdrop": "contours", "backdrop_color": "auto", "backdrop_light": 1.0}
+DEFAULTS = {"palette": "auto", "form": "auto", "fahrenheit": False, "every": 1.0, "motion": True, "size": [1180, 760], "updates": True, "asus_lights": {}, "auto_ac": "", "auto_battery": "", "auto_game": "", "auto_notify": True, "auto_background": False, "auto_refresh": False, "accent": "auto", "update_checked": 0, "version": "", "test_builds": False, "slim": False, "spin": True, "colors": [], "gradients": [], "backdrop": "contours", "backdrop_full": False, "backdrop_color": "auto", "backdrop_light": 1.0}
 
 PALETTES = ("auto", "ironbow", "arctic", "lava", "phosphor", "ultraviolet", "whitehot", "turbo", "viridis", "plasma", "inferno", "magma", "synthwave")
-BACKDROPS = ("contours", "circuit", "network", "hexagons", "lightning", "tornado", "grid", "rain", "stars", "tunnel", "aurora", "nebula", "waves", "radar", "bars", "dna", "fiber", "none")
+BACKDROPS = ("contours", "circuit", "network", "hexagons", "lightning", "tornado", "grid", "rain", "stars", "tunnel", "aurora", "nebula", "waves", "radar", "bars", "dna", "fiber", "reactor", "pulse", "orbits", "galaxy", "fire", "crystals", "triangles", "gears", "heartbeat", "particles", "none")
 COLOR = re.compile(r"#[0-9a-f]{6}")
 GRADIENT = re.compile(r"#[0-9a-f]{6}(,#[0-9a-f]{6}){1,7}")  # two to eight colors, from cold to hot
 FORMS = ("auto", "tablet", "laptop", "desktop", "tower", "mini", "allinone", "handheld")

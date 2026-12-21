@@ -556,5 +556,17 @@
  "bd_bars": "Equalizer",
  "bd_dna": "DNA",
  "bd_fiber": "Glasvezel",
- "bd_none": "Geen"
+ "bd_none": "Geen",
+ "bd_under": "Onder het apparaat",
+ "bd_full": "Volledig scherm",
+ "bd_reactor": "Reactor",
+ "bd_pulse": "Puls",
+ "bd_orbits": "Banen",
+ "bd_galaxy": "Sterrenstelsel",
+ "bd_fire": "Vlammen",
+ "bd_crystals": "Kristallen",
+ "bd_triangles": "Driehoeken",
+ "bd_gears": "Tandwielen",
+ "bd_heartbeat": "Hartslag",
+ "bd_particles": "Deeltjes"
 }

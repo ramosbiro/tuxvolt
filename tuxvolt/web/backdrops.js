@@ -1,14 +1,16 @@
 // What lies on the ground under the machine. Each one is a few lines that say how bright a place of the picture is:
 // `p` is the place (0 is under the middle of the machine, about 1 where it ends), `t` the time; vec2(which heat, how much light) comes back.
-const TOOLS = `
+export const TOOLS = `
 float hash(vec2 p){p=fract(p*vec2(234.34,435.345));p+=dot(p,p+34.23);return fract(p.x*p.y);}
 vec2 hash2(vec2 p){float n=hash(p);return vec2(n,hash(p+n+3.1));}
 float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
 float fbm(vec2 p){float s=0.,a=.5;for(int i=0;i<4;i++){s+=a*noise(p);p=p*2.03+vec2(1.7,9.2);a*=.5;}return s;}
+float bump(float u,float c,float w){u=(u-c)/w;return exp(-u*u);}
+float ecg(float u){return .10*bump(u,.22,.035)-.07*bump(u,.355,.012)+.50*bump(u,.40,.014)-.16*bump(u,.445,.014)+.13*bump(u,.64,.05);}
 float line(float d,float w){return smoothstep(w+uPixel,w-uPixel,abs(d));}
 float seg(vec2 p,vec2 a,vec2 b){vec2 q=p-a,c=b-a;return length(q-c*clamp(dot(q,c)/dot(c,c),0.,1.));}
 `;
-const KINDS = {
+export const KINDS = {
   circuit: `vec2 g=p*13.,c=floor(g),f=fract(g)-.5;float n=hash(c),d;vec2 a=abs(f);
     if(n<.30){d=min(seg(f,vec2(-.5,0),vec2(0,.5)),seg(f,vec2(.5,0),vec2(0,-.5)));}
     else if(n<.60){d=min(seg(f,vec2(.5,0),vec2(0,.5)),seg(f,vec2(-.5,0),vec2(0,-.5)));}
@@ -44,12 +46,25 @@ const KINDS = {
   dna: `float r=length(p)+.001,a=atan(p.y,p.x),s=0.;for(int j=0;j<2;j++){float m=float(j),b=.34+m*.20,w=.055,k=8.+m*4.,o=a*k+t*(m<.5?.7:-.6),y=r-b,y1=sin(o)*w,c=cos(o);float g=abs(c)*w*k/r,e=1./sqrt(1.+g*g);s+=line((y-y1)*e,.004+.0018*c)*(.5+.3*c)+line((y+y1)*e,.004-.0018*c)*(.5-.3*c)+(exp(-abs(y-y1)*e*70.)+exp(-abs(y+y1)*e*70.))*.10;
     float z=k*7.,x=a*z/6.2832,x0=(floor(x)+.5)*6.2832/z,h=abs(sin(x0*k+t*(m<.5?.7:-.6))*w),d=(a-x0)*r;s+=line(d,.0016)*step(abs(y),h)*.34;s+=(smoothstep(.0085,.006,length(vec2(d,y-h)))+smoothstep(.0085,.006,length(vec2(d,y+h))))*.4;}return vec2(.42+s*.3,s*.85);`,
   fiber: `float r=length(p)+.001,s=0.;for(int i=0;i<2;i++){float m=30.+float(i)*17.,a=(atan(p.y,p.x)+(float(i)*2.-1.)*r*.9)/6.2832+.5,x=a*m,c=floor(x),h=hash(vec2(c,float(i)+2.)),d=abs(fract(x)-.25-h*.5)/m*6.2832*r,k=fract(-r*1.1+t*(.14+h*.26)+h*7.);k=1.-k;s+=exp(-d*380.)*.13+exp(-d*260.)*pow(1.-k,10.)*1.0+exp(-d*55.)*pow(1.-k,14.)*.16;}return vec2(.42+min(s,1.)*.35,s*.95);`,
+  reactor: `float r=length(p)+.001,a=atan(p.y,p.x)/6.2832,s=0.,h=0.;for(int i=0;i<7;i++){float n=float(i),e=hash(vec2(n,3.)),R=.21+n*.062,k=a+t*(mod(n,2.)<.5?1.:-1.)*(.02+.035*e),seg1=2.+floor(e*5.),on=step(.25+.35*hash(vec2(n,8.)),fract(k*seg1)),wd=.0016+.0075*step(.55,hash(vec2(n,4.)));float v=on*(line(r-R,wd)*.5+exp(-abs(r-R)*80.)*.10)+line(r-R-.030,.0065)*step(.72,fract(k*96.))*.22;s+=v;h+=v*e;}
+    float beat=exp(-fract(t*.45)*3.)*exp(-abs(r-.19)*26.);return vec2(.34+min(h,1.)*.6+beat*.2,s+beat*.3);`,
+  pulse: `float r=length(p),s=0.,w=0.;for(int i=0;i<4;i++){float k=fract(t*.14+float(i)*.25),d=r-.12-k*.75,f=(1.-k)*smoothstep(0.,.1,k);w+=(d<0.?exp(d*13.):exp(-d*70.))*f;s+=exp(-abs(d)*190.)*f*.7;}vec2 g=p*30.;float o=length(fract(g)-.5),n=hash(floor(g));s+=smoothstep(.17,.07,o)*(w*.8*(.4+n*.6)+.05);return vec2(.30+w*.35,s+w*.07);`,
+  orbits: `float s=0.,h=0.;for(int i=0;i<6;i++){float n=float(i),z=n*.5236+t*.025,c=cos(z),k=sin(z);vec2 q=mat2(c,-k,k,c)*p,ab=vec2(.56,.25),u=q/ab;float e=length(u)+1e-4,d=e*(e-1.)/(length(u/ab)+1e-4);s+=line(d,.0011)*.36+exp(-abs(d)*110.)*.07;for(int j=0;j<2;j++){float w=t*(.45+n*.07)+n*2.1+float(j)*3.1416;vec2 b=q-ab*vec2(cos(w),sin(w));float v=.00016/(dot(b,b)+.00012);s+=v*.75;h+=v;}}return vec2(.36+min(h,1.)*.4,min(s,1.6));`,
+  galaxy: `float r=length(p)+.001,a=atan(p.y,p.x),l=log(r),z=t*.05;float w=a*2.-l*4.6-t*.22;vec2 q=mat2(cos(z),-sin(z),sin(z),cos(z))*p;float n=fbm(q*7.),arm=pow(.5+.5*cos(w+n*1.8),3.)*exp(-r*1.5),s=arm*(.15+n*n*1.7);
+    for(int i=0;i<2;i++){float m=float(i);vec2 g=q*(34.+m*31.)+m*9.,c=floor(g);float e=hash(c+m*5.);if(e>.72){vec2 o=fract(g)-.5-(hash2(c)-.5)*.6;s+=.006/(dot(o,o)+.006)*(.12+arm*1.4)*(.6+.4*sin(t*2.+e*90.))*smoothstep(.5,.2,length(o));}}return vec2(.24+arm*.55+exp(-r*7.)*.3,s+exp(-r*10.)*.35);`,
+  fire: `float r=length(p)+.001,y=(r-.17)/.40;vec2 q=p/r;float n=fbm(q*2.7+vec2(q.y*r,-q.x*r)*3.+vec2(0.,r*4.-t*1.1)),m=noise(q*9.+vec2(t*.7,r*9.-t*2.4));float v=clamp((n*1.6+m*.34-.52-y*.85)*1.6,0.,1.)*smoothstep(-.35,.05,y);return vec2(.14+v*.66,pow(v,1.6)*.40);`,
+  crystals: `vec2 g=p*6.5,c=floor(g),f=fract(g);float a=9.,b=9.;vec2 id=c;for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 o=vec2(x,y),q=o+.5+.40*sin(t*.35+6.2832*hash2(c+o))-f;float d=dot(q,q);if(d<a){b=a;a=d;id=c+o;}else b=min(b,d);}a=sqrt(a);b=sqrt(b);float n=hash(id),on=pow(.5+.5*sin(t*(.4+n*.6)+n*50.),8.),e=b-a;return vec2(.28+on*.45+n*.12,smoothstep(.045,.0,e)*.42+exp(-e*9.)*.14+on*.20*(1.-a)+n*.03);`,
+  triangles: `vec2 g=p*8.;vec3 k=vec3(g.y,.866*g.x+.5*g.y,.866*g.x-.5*g.y),f=abs(fract(k-.5)-.5),c=floor(k);float d=min(f.x,min(f.y,f.z))/8.,n=hash(vec2(c.x+c.y*7.,c.z*3.+c.x)),r=length(p),on=pow(.5+.5*sin(t*.8-r*9.+n*3.),6.)*step(.35,n);return vec2(.30+on*.5*n+.1*n,line(d,.0010)*(.26+on*.4)+on*.24*n+exp(-d*90.)*.07);`,
+  gears: `float s=0.,h=0.;for(int i=0;i<7;i++){float n=float(i),R=i==0?.33:.11,b=n*1.0472,m=i==0?36.:12.;vec2 q=i==0?p:p-vec2(cos(b),sin(b))*.452;float r=length(q);if(r>R+.05)continue;float a=atan(q.y,q.x),z=i==0?m*(a-t*.05):m*(a+t*.15)+3.1416,e=r-R-.011*clamp(cos(z)*2.6,-1.,1.);s+=line(e,.0016)*.62+exp(-abs(e)*110.)*.12+line(r-R*.84,.0010)*.3;
+    if(i==0)s+=line(r-.235,.0012)*.3+smoothstep(.0055,.004,abs(r-.256))*step(.6,fract((a-t*.05)*36./6.2832))*.2;else{s+=line(r-.028,.0014)*.5;float u=abs(fract((a+t*.15)*6./6.2832)-.5)*r;s+=smoothstep(.004,.002,u)*step(.028,r)*step(r,.092)*.28;h+=.25;}}return vec2(.38+h,s);`,
+  heartbeat: `float r=length(p)+.001,a=atan(p.y,p.x)/6.2832+.5,s=0.,x=a*8.+.4,y=r-.33,v=ecg(fract(x))*.24,g=(ecg(fract(x+.004))*.24-v)/(.004*.7854*r),d=(y-v)/sqrt(1.+g*g);float k=pow(fract(a-t*.16),4.);s=line(d,.0022)*(.34+k*.9)+exp(-abs(d)*90.)*(.05+k*.30);float o=fract(t*.64);s+=exp(-abs(r-.33-o*.35)*60.)*(1.-o)*.12;return vec2(.36+k*.45,s);`,
+  particles: `float s=0.,h=0.;for(int i=0;i<4;i++){float m=float(i),z=5.+m*4.5;vec2 g=p*z+vec2(sin(t*.11+m*2.),-t*.16-m*3.)+m*17.,c=floor(g);vec2 e=hash2(c+m*3.),o=fract(g)-.5-(e-.5)*.55+.10*vec2(sin(t*.7+e.x*30.),cos(t*.6+e.y*30.));float d=length(o),w=.05+.09*e.x,on=step(.38,e.y)*(.45+.55*sin(t*(.5+e.x)+e.y*40.));float v=(smoothstep(w,w*.55,d)*.40+exp(-d*13.)*smoothstep(.5,.2,d)*.45)*max(on,0.)*(1.-m*.12);s+=v;h+=v*e.x;}return vec2(.34+min(h,1.)*.7,s);`,
 };
 export const BACKDROPS = ['contours', ...Object.keys(KINDS), 'none'];
 /** `paint` is the palette of the scene; with a color of its own, the picture goes from its shadow to its light. */
 export const TINT = `uniform vec4 uTint; vec3 tone(float h){vec3 own=uTint.rgb*(.25+h*1.25)+vec3(.5)*pow(max(h-.35,0.),2.);return mix(paint(h),own,uTint.a);}`;
 /** It comes out from under the machine and is gone before the edge of the window. */
-const FLAT = ['circuit', 'network', 'hexagons', 'grid'];  // a floor of tiles: it lies as it is, the others bend around the machine
+const FLAT = ['circuit', 'network', 'hexagons', 'grid', 'crystals', 'triangles', 'particles'];  // a floor of tiles: it lies as it is, the others bend around the machine
 export const source = (kind, paint) => `${paint}${TINT} uniform float uTime,uIn,uLight,uReveal,uPulse; uniform vec2 uUnder,uShape; varying vec2 vAt; float uPixel=.002; ${TOOLS}
   vec2 look(vec2 p,float t){${KINDS[kind]}}
   void main(){vec2 at=vAt-uUnder,p=vec2(at.x,-at.y)/5.,p0=p,m=p/uShape;float r=length(vAt),round1=length(m)+1e-5;vec2 b=pow(abs(m)+1e-5,vec2(3.));float mold=pow(b.x+b.y,1./3.);m*=mold/round1;

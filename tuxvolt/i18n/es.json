@@ -556,5 +556,17 @@
  "bd_bars": "Ecualizador",
  "bd_dna": "ADN",
  "bd_fiber": "Fibra óptica",
- "bd_none": "Ninguno"
+ "bd_none": "Ninguno",
+ "bd_under": "Bajo el equipo",
+ "bd_full": "Pantalla completa",
+ "bd_reactor": "Reactor",
+ "bd_pulse": "Pulso",
+ "bd_orbits": "Órbitas",
+ "bd_galaxy": "Galaxia",
+ "bd_fire": "Llamas",
+ "bd_crystals": "Cristales",
+ "bd_triangles": "Triángulos",
+ "bd_gears": "Engranajes",
+ "bd_heartbeat": "Latido",
+ "bd_particles": "Partículas"
 }
