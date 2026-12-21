@@ -174,7 +174,7 @@ const PRODUCTS = {
   // Legion Go 8APU1: gamepad 210 × 131 × 20.1 mm, 298.83 × 131 × 40.7 mm with the controllers; 8.8" 16:10 screen
   // ROG Flow Z13 2022 (GZ301): tablet 302 × 204 × 12–15.9 mm, 13.4" 16:10; keyboard cover 302 × 220 × 5.6 mm
   'flow-z13-2022': { kind: 'tablet', size: [2.8, 1.86], cpu: [-.42, -.34, .52], gpu: [.42, -.34, .44], memory: [-.42, .12, .7, .16], disk: [.5, .1, .5, .16], battery: [0, .56, 2.4, .42], net: [-1.15, -.2, .24, .22], fans: [[-1.12, -.62, .3], [1.12, -.62, .3]], build: 'flowZ13', far: 9.6, tilt: .86, rise: .2 },
-  'legion-go': { kind: 'handheld', size: [2.0, 1.22], cpu: [-.38, -.34, .36], gpu: [.0, -.34, .25], memory: [-.14, .0, .6, .17], disk: [-.82, .26, .45, .236], battery: [.22, .33, 1.54, .36], net: [-.84, -.12, .2, .14], drive: 'M.2 2242', slot: [-.37, -.585], flash: [-.77, -.47, .062, .08], /* W25R256JW, 8 x 6 mm, measured from the processor on iFixit's photo of the board */ ram: 'LPDDR5X', fans: [[.495, -.33, .19]], build: 'legionGo', quiet: true, far: 6.5, tilt: 1.14, rise: .03, shift: -.075, back: true },
+  'legion-go': { kind: 'handheld', size: [2.0, 1.22], cpu: [-.38, -.34, .36], gpu: [.0, -.34, .25], memory: [-.14, .0, .6, .17], disk: [-.82, .26, .45, .236], battery: [.22, .33, 1.54, .36], net: [-.84, -.12, .2, .14], drive: 'M.2 2242', slot: [-.37, -.585], flash: [-.77, -.47, .062, .08], panel: '8.8"  2560 × 1600', pads: '2.4 GHz', /* W25R256JW, 8 x 6 mm, measured from the processor on iFixit's photo of the board */ ram: 'LPDDR5X', fans: [[.495, -.33, .19]], build: 'legionGo', quiet: true, far: 6.5, tilt: 1.14, rise: .03, shift: -.075, back: true },
 };
 
 export class Scene {
@@ -323,7 +323,7 @@ export class Scene {
     const P = PRODUCTS[info.product], K = P || KINDS[kind] || KINDS.laptop, body = this.body = new T.Group(), _ = this.stance = null, board = this.board = new T.Group(), line = rim(.3, .8), hot = rim(.62, .8);
     if (P) kind = P.kind;
     this.kind = KINDS[kind] ? kind : 'laptop'; this.product = P || null; this.stand = !!K.stand; const box = kind === 'desktop' || kind === 'tower';
-    this.world.add(body); body.add(board); this.board = board; this.keys = {}; this.rings = []; this.sticks = {}; this.finger = this.wheel = this.glass = this.print = this.places = null;
+    this.world.add(body); body.add(board); this.board = board; this.keys = {}; this.rings = []; this.sticks = {}; this.glassSpot = null; this.finger = this.wheel = this.glass = this.print = this.places = null;
     const [W, D] = K.size;
     const layer = (object, y, gap) => { object.userData = { y, gap }; body.add(object); this.layers.push(object); return object; };
     // the board itself, with its traces
@@ -571,6 +571,7 @@ export class Scene {
     // the front: only its lines, so that everything inside is seen through it. The screen is 189.5 x 118.4 mm
     const glass = layer(new T.Group(), .1, .7); draw(glass, frame, 0, .013, true, strong); draw(glass, round(203, 39, 593, 370, 4), 0, .007, true, fine);
     const trace = this._screen(1.895, 1.184); trace.position.y = -.002; glass.add(trace);
+    this.glassSpot = at(new T.Object3D(), .62, .013, -.3); glass.add(this.glassSpot); // where the line of the screen ends
     // what holds front and back together at the corners
     const side = new T.Mesh(block(frame, -.15, .1), shell(.5, .7)); layer(side, 0, 0);
 
@@ -880,7 +881,7 @@ export class Scene {
     const p = this.parts[this.aim], list = this.notes?.[this.aim]; if (!p || !list) return [];
     const w = this.canvas.clientWidth, h = this.canvas.clientHeight; return list.map(([words, at, up, main, of]) => { const spot = typeof at === 'function' ? at() : at; if (!spot) return [words, -99, -99, up, main]; const v = (this.parts[of] || p).group.localToWorld(spot.clone()).project(this.camera); return [words, (v.x + 1) / 2 * w, (1 - v.y) / 2 * h, up, main]; });
   }
-  where(name) { const p = this.parts[name]; if (!p) return null; const v = p.anchor.getWorldPosition(V(0, 0, 0)).project(this.camera), w = this.canvas.clientWidth, h = this.canvas.clientHeight; return [(v.x + 1) / 2 * w, (1 - v.y) / 2 * h]; }
+  where(name) { const p = this.parts[name], a = p ? p.anchor : name === 'pad' ? this.sticks.R3?.cap : name === 'system' ? this.parts.bios?.anchor : name === 'screen' ? this.glassSpot : null; if (!a) return null; const v = a.getWorldPosition(V(0, 0, 0)).project(this.camera), w = this.canvas.clientWidth, h = this.canvas.clientHeight; return [(v.x + 1) / 2 * w, (1 - v.y) / 2 * h]; }
 
   resize() {
     const w = this.canvas.clientWidth, h = this.canvas.clientHeight, ratio = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt((this.budget || 1e9) / Math.max(1, w * h))) * this.quality;

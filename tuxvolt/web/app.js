@@ -37,10 +37,10 @@ function glideAll(dt) {
 // ---- the labels around the machine -----------------------------------------
 
 let fastest = 6000;  // the bar of the fans is full at the fastest they were seen
-const tags = new Map(), lines = $('#lines'), NS = 'http://www.w3.org/2000/svg';
+let padState = null; const started = performance.now(), tags = new Map(), lines = $('#lines'), NS = 'http://www.w3.org/2000/svg';
 function wanted() {
   const gpu = now.graphics[0] && 'gpu.' + now.graphics[0].card, disk = now.disks[0] && 'disk.' + now.disks[0].name, net = now.network[0] && 'net.' + now.network[0].name, fans = now.fans.length && 'fans', power = now.battery ? 'battery' : net;
-  if (scene.product?.quiet) return { left: [now.disks.map(d => 'disk.' + d.name).find(id => id.startsWith('disk.mmc')), 'cpu', disk, 'memory'].filter(Boolean), right: [fans, gpu, power].filter(Boolean) };
+  if (scene.product?.quiet) return { left: [now.disks.map(d => 'disk.' + d.name).find(id => id.startsWith('disk.mmc')), 'cpu', disk, 'memory', 'system'].filter(Boolean), right: [fans, gpu, 'screen', legion() && 'pad', power].filter(Boolean) };
   const [left, right] = (['desktop', 'tower', 'allinone'].includes(form()) ? [['cpu', net, disk], ['memory', fans, gpu]] : [['cpu', 'memory', power], [gpu, fans, disk]]).map(side => side.filter(Boolean)); // on the side where the part is, so that the lines do not cross
   return { left, right };
 }
@@ -53,6 +53,9 @@ function speed(b) {
 }
 function tell(id) {
   const [kind, ...rest] = id.split('.'), name = rest.join('.');
+  if (kind === 'screen') { const c = hello.controls.find(c => c.id === 'screen'), rate = hello.controls.flatMap(c => c.kind === 'items' ? c.value : []).find(i => i.key === 'refresh')?.value; return { title: _('screen'), model: scene.product?.panel, n: c ? Math.round(100 * c.value / c.top) : 0, unit: '%', sub: ['', [rate && `${rate} Hz`, _('screen_light')].filter(Boolean).join('  ')] }; }
+  if (kind === 'pad') { const p = padState; return p ? { title: _('controller'), model: scene.product?.pads, n: Math.min(p.left, p.right), unit: '%', sub: ['', `◀ ${num(p.left)}%   ${num(p.right)}% ▶`] } : { title: _('controller'), model: scene.product?.pads, words: '…', share: 0, sub: ['', ''] }; }
+  if (kind === 'system') { const up = Math.round(hello.system.up + (performance.now() - started) / 1000), d = Math.floor(up / 86400), h = Math.floor(up % 86400 / 3600), m = Math.floor(up % 3600 / 60); return { title: _('system'), model: hello.system.kernel, words: hello.system.system || 'Linux', share: 0, sub: ['', `${_('running_for')} ${d ? d + ' d ' : ''}${h} h ${m} min`] }; }
   if (kind === 'cpu') return { title: _('processor'), model: hello.cpu.name, n: now.cpu.load, unit: '%', sub: [warm(now.cpu.temperature), now.cpu.clock && `${num(now.cpu.clock, 2)} GHz`], heat: now.cpu.temperature };
   if (kind === 'memory') return { title: _('ram'), model: scene.product?.ram, n: now.memory.load, unit: '%', sub: ['', `${size(now.memory.used)} / ${size(now.memory.total, 0)}`] };
   if (kind === 'gpu') { const g = now.graphics.find(g => g.card === name); if (!g) return null; return g.load == null ? { title: _('graphics'), model: g.name, words: _(g.state === 'awake' ? 'no_reading' : g.state), share: 0, sub: ['', ''] } : { title: _('graphics'), model: g.name, n: g.load, unit: '%', sub: [warm(g.temperature), g.watts && `${num(g.watts)} W`], heat: g.temperature }; }
@@ -69,14 +72,14 @@ function place() {
   [left, right].forEach((side, r) => side.forEach((id, n) => {
     let t = tags.get(id);
     if (!t) {
-      const node = el('button', { className: 'tag', onclick: () => go('part', id), onpointerenter: () => node.classList.add('lit'), onpointerleave: () => node.classList.remove('lit') }, el('b'), el('span', { className: 'n' }), el('span', { className: 's' }, el('em'), ' ', el('span')), el('u'));
+      const node = el('button', { className: 'tag', onclick: () => id === 'pad' ? toPad('test') : id === 'screen' || id === 'system' ? go(id === 'screen' ? 'lights' : 'computer') : go('part', id), onpointerenter: () => node.classList.add('lit'), onpointerleave: () => node.classList.remove('lit') }, el('b'), el('span', { className: 'n' }), el('span', { className: 's' }, el('em'), ' ', el('span')), el('u'));
       const line = document.createElementNS(NS, 'path'), dot = document.createElementNS(NS, 'circle'); dot.setAttribute('r', 2.6); lines.append(line, dot); $('#tags').append(node);
       tags.set(id, t = { node, line, dot, on: 0 }); setTimeout(() => node.classList.add('in'), config.motion === false ? 0 : 900 + (r * 3 + n) * 190);
     }
     t.right = !!r; t.node.classList.toggle('right', !!r);
     const s = t.node.style;
     if (narrow) { s.left = `${start + n * (innerWidth - start - edge) / 3}px`; s.right = 'auto'; s.top = r ? 'auto' : '96px'; s.bottom = r ? '172px' : 'auto'; }
-    else { const top = tall * .17 + 24, room = tall - top - 178; s.top = `${top + (side.length > 1 ? n * room / (side.length - 1) * .86 : 0)}px`; s.bottom = 'auto'; s[r ? 'right' : 'left'] = `${r ? edge : start}px`; s[r ? 'left' : 'right'] = 'auto'; }
+    else { const many = side.length > 4, top = many ? Math.max(104, tall * .13) : tall * .17 + 24, room = tall - top - (many ? 150 : 178); s.top = `${top + (side.length > 1 ? n * room / (side.length - 1) * (many ? 1 : .86) : 0)}px`; s.bottom = 'auto'; s[r ? 'right' : 'left'] = `${r ? edge : start}px`; s[r ? 'left' : 'right'] = 'auto'; }
   }));
 }
 function tagAll() {
@@ -623,14 +626,21 @@ const ICONS = { bios: '<rect x="6" y="4" width="12" height="16" rx="1.500"/><pat
 /** A page only shows up when this machine has something for it. */
 const HAS = { bios: () => hello.setup, pad: () => hello.controls.some(c => c.id === 'controller'), fans: () => now?.fans?.length || hello.controls.some(c => c.kind === 'asus' && Object.keys(c.value.fans).length), battery: () => now?.battery || hello.controls.some(c => ['switch', 'care'].includes(c.kind)), lights: () => hello.controls.some(c => c.kind === 'range' || c.kind === 'items' || c.kind === 'asus' && (c.value.lights.length || Object.keys(c.value.settings).some(n => SCREEN.includes(n)))) };
 /** Below the pages, the parts of this machine: each with its drawing, its numbers and what can be changed in it. */
+const has = p => p in PAGES && (!HAS[p] || HAS[p]());
+function pageButton(p) { const words = p === 'bios' ? 'BIOS' : _({ machine: 'home', lights: 'screen_lights', pad: 'controller' }[p] || p), b = el('button', { onclick: () => go(p), ariaLabel: words }); b.dataset.page = p; b.innerHTML = `<svg viewBox="0 0 24 24">${ICONS[p]}</svg>`; b.append(el('span', { textContent: words })); return b; }
+/** The parts, in the order of what matters in a machine: what thinks, what draws, what remembers, what keeps, what feeds and cools, what shows and what is held, and last what starts it all. */
+const RANK = ['cpu', 'gpu', 'memory', 'disk', 'card', 'battery', 'fans', 'lights', 'pad', 'net', 'bios', 'computer'];
 function shelf() {
-  const all = order().filter(id => scene.parts[id] || id.startsWith('net.')), box = $('#dock section'); if (!box || box.dataset.all === all.join()) return; box.dataset.all = all.join();
-  box.replaceChildren(el('small', { textContent: _('parts') }), ...all.map(id => { const kind = id.split('.')[0], words = tell(id)?.title || _(kind === 'net' ? 'network' : kind), b = el('button', { onclick: () => go('part', id), ariaLabel: words }); b.dataset.part = id; b.innerHTML = `<svg viewBox="0 0 24 24">${ICONS[id.startsWith('disk.mmc') ? 'card' : kind]}</svg>`; b.append(el('span', { textContent: words })); return b; }));
-  for (const p of ['battery', 'fans']) { const b = $(`#dock [data-page=${p}]`); if (b) b.hidden = all.includes(p) && !(p === 'fans' && hello.controls.some(c => c.kind === 'asus')); } // the part says it all
+  const all = order().filter(id => scene.parts[id] || id.startsWith('net.')), box = $('#dock section'); if (!box || box.dataset.all === all.join() + hello.controls.length) return; box.dataset.all = all.join() + hello.controls.length;
+  const asus = hello.controls.some(c => c.kind === 'asus'), pages = ['battery', 'fans', 'lights', 'pad', 'bios', 'computer'].filter(p => has(p) && (!['battery', 'fans'].includes(p) || !all.includes(p) || p === 'fans' && asus));
+  const rank = id => { const kind = id.startsWith('disk.mmc') ? 'card' : id.split('.')[0]; return RANK.indexOf(kind) * 100 + (all.indexOf(id) + 1) / 10 + (all.includes(id) ? 0 : .05); };
+  const items = [...all, ...pages].sort((a, b) => rank(a) - rank(b));
+  box.replaceChildren(el('small', { textContent: _('parts') }), ...items.map((id, n) => { if (pages.includes(id) && (!all.includes(id) || items.indexOf(id) !== n)) return pageButton(id); const kind = id.split('.')[0], words = tell(id)?.title || _(kind === 'net' ? 'network' : kind), b = el('button', { onclick: () => go('part', id), ariaLabel: words }); b.dataset.part = id; b.innerHTML = `<svg viewBox="0 0 24 24">${ICONS[id.startsWith('disk.mmc') ? 'card' : kind]}</svg>`; b.append(el('span', { textContent: words })); return b; }));
+  light();
 }
 function go(where, id = null) {
   poses(where);
-  if (where === 'battery' && scene.parts.battery && $('#dock [data-page=battery]')?.hidden) return go('part', 'battery');
+  if (where === 'battery' && scene.parts.battery && !$('#dock [data-page=battery]')) return go('part', 'battery');
   if (where === view && id === part) { if (where === 'machine') scene.focus(null); return; }
   const left = refresh; refresh = null; view = where; part = id; left?.leave?.(); body.dataset.view = where; panel.scrollTop = 0;
   back.hidden = where !== 'part'; back.lastChild.textContent = _('overview');
@@ -689,7 +699,7 @@ function receive(message) {
   if (message.hello) {
     hello = message.hello; config = hello.config; texts = hello.texts; digits = {}; body.classList.toggle('fingers', !!hello.fingers); if (hello.fingers) { hand.bare(); scene.budget = 1.7e6; scene.resize(); } document.documentElement.lang = hello.language.replace('_', '-'); document.documentElement.dir = /^(ar|fa|he|ur)/.test(hello.language) ? 'rtl' : 'ltr';
     $('#who h1').textContent = hello.machine.name || hello.system.host || _('computer'); $('#who p').textContent = [hello.system.system, hello.system.kernel].filter(Boolean).join('   ');
-    $('#dock').append(...Object.keys(PAGES).filter(p => !HAS[p] || HAS[p]()).map(p => { const words = p === 'bios' ? 'BIOS' : _({ machine: 'home', lights: 'screen_lights', pad: 'controller' }[p] || p), b = el('button', { onclick: () => go(p), ariaLabel: words }); b.dataset.page = p; b.innerHTML = `<svg viewBox="0 0 24 24">${ICONS[p]}</svg>`; b.append(el('span', { textContent: words })); return b; }), el('section')); paint();
+    const top = ['machine', 'performance', 'monitor'].filter(has).map(pageButton); $('#dock').append(...top, el('section'), el('section', { className: 'end' }, pageButton('settings'))); paint();
     const fold = el('button', { className: 'fold', ariaLabel: _('side_bar'), onclick: e => { e.stopPropagation(); slim(); } }); fold.innerHTML = '<svg viewBox="0 0 24 24"><path d="M14 6l-6 6 6 6"/></svg>'; $('#dock').append(fold); body.classList.toggle('slim', !!config.slim);
     dress(); modes(); light();
   }
@@ -703,6 +713,7 @@ function receive(message) {
   if (message.control) { const c = hello.controls.find(c => c.id === message.control.id); if (c) { const said = c.said || '', changed = JSON.stringify(c.value) !== JSON.stringify(message.control.value); Object.assign(c, { value: message.control.value, said: ['asus', 'hhd', 'powerstation'].includes(c.kind) && message.control.worked ? _('asus_done') : message.control.worked === false ? _('did_not_take') : message.control.note ? _('holding_back', message.control.note) : '' }); if (message.control.worked === false) toast(_('did_not_take')); modes(); paint(); if (['performance', 'fans', 'battery', 'lights', 'pad', 'part'].includes(view) && (changed || 'worked' in message.control || said !== c.said) && c.kind !== 'range') ['asus', 'hhd', 'buttons'].includes(c.kind) ? rerender() : renew(); } }
   if (message.raw) felt(message.raw);
   if (message.borrowers) { borrowers = message.borrowers; refresh?.owners?.(); }
+  if (message.pad_state) { padState = message.pad_state; tagAll(); }
   if (message.pads) { hand.pads(message.pads); if (testing && !hello.controls.some(c => c.id === 'controller') && message.pads[0]) felt({ on: STANDARD.filter((n, i) => n && message.pads[0].buttons[i] > .5), axes: message.pads[0].axes, lt: message.pads[0].buttons[6] || 0, rt: message.pads[0].buttons[7] || 0 }); }
   if (message.config) config = message.config;
   if ('firmware' in message && hello) { hello.firmware = message.firmware; if (view === 'computer') rerender(); }

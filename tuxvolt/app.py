@@ -4,6 +4,7 @@ import json
 import mimetypes
 import os
 import subprocess
+import time
 import threading
 import sys
 
@@ -58,6 +59,7 @@ class App(Gtk.Application):
         self.sampler = Sampler(self._root, self.config["every"], self._nvidia)
         self.sampler.heard.append(self._heard)
         self.controls = self._find(self.sampler.files, lambda: GLib.idle_add(self._changed), chosen=self.config["asus_lights"])
+        self._pad_seen = -99.0
         self.items, self._page, self._part, self._reader = items.find(self.sampler.files) if self._root == "/" else [], "machine", "", None
         self.controls = [*self.controls, *self.items, *(buttons.find() if self._root == "/" else [])]
         GLib.timeout_add_seconds(3, self._look_again)
@@ -250,11 +252,22 @@ class App(Gtk.Application):
 
     def _look_again(self, everything=False):
         """They may be changed elsewhere meanwhile: in the menu of Steam, in the settings of the desktop."""
-        if self._ready and (everything or self._page in ("lights", "performance", "pad", "part") and self.window.is_active()):
+        if self._ready and (everything or self._page in ("machine", "lights", "performance", "pad", "part") and self.window.is_active()):
             threading.Thread(target=self._look, args=(everything,), daemon=True).start()
+        if self._ready and self._page == "machine" and self.window.is_active() and not self._reader and any(one.id == "controller" for one in self.items) and time.monotonic() - self._pad_seen > 8:
+            self._pad_seen = time.monotonic()
+            threading.Thread(target=self._pad_state, daemon=True).start()
         if self._ready and self._page == "part" and self._part in ("cpu", "gpu", "memory") and self.window.is_active():
             threading.Thread(target=self._borrowers, daemon=True).start()
         return True
+
+    def _pad_state(self):
+        try:
+            out = subprocess.run(["sudo", "-n", "/usr/bin/python3", os.path.join(os.path.dirname(os.path.abspath(__file__)), "legion_pad.py"), "--state"], capture_output=True, text=True, timeout=5).stdout
+            found = json.loads(out.strip().splitlines()[-1])
+        except (OSError, ValueError, IndexError, subprocess.SubprocessError):
+            return
+        GLib.idle_add(lambda: self.tell(pad_state=found) and False)
 
     def _borrowers(self):
         found = {"cpu": borrowers.programs(), "gpu": borrowers.graphics()}
