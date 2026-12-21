@@ -570,5 +570,7 @@
  "bd_heartbeat": "Detak jantung",
  "bd_particles": "Partikel",
  "show_all": "Tampilkan semua",
- "show_less": "Ciutkan"
+ "show_less": "Ciutkan",
+ "power_peak": "Puncak",
+ "at_most": "maks."
 }

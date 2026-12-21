@@ -570,5 +570,7 @@
  "bd_heartbeat": "心跳",
  "bd_particles": "粒子",
  "show_all": "显示全部",
- "show_less": "收起"
+ "show_less": "收起",
+ "power_peak": "峰值",
+ "at_most": "最大"
 }

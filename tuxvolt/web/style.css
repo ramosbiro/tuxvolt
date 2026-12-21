@@ -213,3 +213,4 @@ body:is([data-view=monitor],[data-view=settings],[data-view=computer],[data-view
 @media (min-width:900px) and (min-aspect-ratio:1/1){.pad[data-view=part] #panel .ctl.card:has(>input[type=range]:focus),.pad[data-view=part] #panel .ctl.group>.rule:has(>input[type=range]:focus),.pad[data-view=part] #panel .ctl.alone:has(>.rule>input[type=range]:focus){border-radius:18px}}
 .pad #pose button:focus,.pad #panel .turn button:focus{outline-offset:-3px;border-radius:50%}
 .pad .tag:focus{border-radius:5px}
+#panel .sum{display:flex;align-items:baseline;gap:10px;margin-top:4px;font-size:14px;font-variant-numeric:tabular-nums;color:var(--soft)}#panel .sum b{flex:1;font-weight:400;color:var(--soft)!important}#panel .sum span{color:var(--ink)}#panel .sum small{font-size:13px;color:var(--soft)}#panel .sum.over span{color:#ff8f6b}

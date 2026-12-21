@@ -570,5 +570,7 @@
  "bd_heartbeat": "धड़कन",
  "bd_particles": "कण",
  "show_all": "सभी दिखाएँ",
- "show_less": "समेटें"
+ "show_less": "समेटें",
+ "power_peak": "शिखर",
+ "at_most": "अधिकतम"
 }

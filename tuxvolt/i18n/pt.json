@@ -570,5 +570,7 @@
  "bd_heartbeat": "Batimento",
  "bd_particles": "Partículas",
  "show_all": "Mostrar tudo",
- "show_less": "Recolher"
+ "show_less": "Recolher",
+ "power_peak": "Pico",
+ "at_most": "máx."
 }

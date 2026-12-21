@@ -570,5 +570,7 @@
  "bd_heartbeat": "Kalp atışı",
  "bd_particles": "Parçacıklar",
  "show_all": "Tümünü göster",
- "show_less": "Daralt"
+ "show_less": "Daralt",
+ "power_peak": "Tepe",
+ "at_most": "en çok"
 }

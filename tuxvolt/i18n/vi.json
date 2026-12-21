@@ -570,5 +570,7 @@
  "bd_heartbeat": "Nhịp tim",
  "bd_particles": "Hạt",
  "show_all": "Hiện tất cả",
- "show_less": "Thu gọn"
+ "show_less": "Thu gọn",
+ "power_peak": "Đỉnh",
+ "at_most": "tối đa"
 }

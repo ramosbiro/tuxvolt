@@ -8,7 +8,7 @@ import unittest
 from tuxvolt import controls, i18n
 from tuxvolt.__main__ import without_overlay
 from tuxvolt.config import Config
-from tuxvolt.powerstation import boost_top
+from tuxvolt.powerstation import boost_top, firmware_top
 from tuxvolt.facts import disk_size, size
 from tuxvolt.update import newest, numbers
 
@@ -64,13 +64,15 @@ class SmallThings(unittest.TestCase):
 
     def test_the_top_of_the_boost_does_not_shrink(self):
         with tempfile.TemporaryDirectory() as root:
-            self.assertEqual([boost_top(20, 5, now, root) for now in (12, 11, 10)], [12, 12, 12])
-            for name, top in (("ppt_pl2_sppt", 35), ("ppt_pl3_fppt", 41)):
+            self.assertIsNone(firmware_top("ppt_pl2_sppt", root))
+            self.assertEqual([boost_top(20, 5, now, None) for now in (12, 11, 10)], [12, 12, 12])
+            for name, top in (("ppt_pl2_sppt", 35), ("ppt_pl1_spl", 30)):
                 os.makedirs(os.path.join(root, "x/attributes", name))
                 with open(os.path.join(root, "x/attributes", name, "max_value"), "w", encoding="utf-8") as file:
                     file.write(f"{top}\n")
-            self.assertEqual([boost_top(20, 5, now, root) for now in (12, 10, 0)], [12, 12, 12])
-            self.assertEqual([boost_top(tdp, 5, 0, root) for tdp in (15, 30, 35)], [17, 2, 0])
+            self.assertEqual((firmware_top("ppt_pl1_spl", root), firmware_top("ppt_pl2_sppt", root)), (30, 35))
+            self.assertEqual([boost_top(20, 5, now, 35) for now in (12, 10, 0)], [15, 15, 15])
+            self.assertEqual([boost_top(tdp, 5, 0, 35) for tdp in (15, 30, 35)], [20, 5, 0])
 
     def test_the_overlay_of_steam_stays_out(self):
         self.assertEqual(without_overlay("/a/steamrt64/gameoverlayrenderer.so:/a/steamrt32/gameoverlayrenderer.so"), "")

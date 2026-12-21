@@ -570,5 +570,7 @@
  "bd_heartbeat": "심장 박동",
  "bd_particles": "입자",
  "show_all": "모두 표시",
- "show_less": "접기"
+ "show_less": "접기",
+ "power_peak": "피크",
+ "at_most": "최대"
 }

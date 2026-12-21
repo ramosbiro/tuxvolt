@@ -323,9 +323,12 @@ function hhdBlocks(c) {
 // ───── PowerStation: power limit of handhelds (powerstation.py) ─────
 function powerBlocks(c, only = null) {
   const v = c.value, set = (what, value) => { c.said = _('waiting'); send({ do: 'control', id: c.id, value: { what, value } }); };
+  // the boost comes on top of the power limit, and the firmware has a top for the two together
+  const both = { tdp: Math.round(v.tdp || 0), boost: Math.round(v.boost || 0) }, sum = el('span'), peak = el('div', { className: 'sum' }, el('b', { textContent: _('power_peak') }), sum, v.peak ? el('small', { textContent: `${_('at_most')} ${v.peak} W` }) : '');
+  const add = () => { sum.textContent = `${both.tdp} + ${both.boost} = ${both.tdp + both.boost} W`; peak.classList.toggle('over', !!v.peak && both.tdp + both.boost > v.peak); };
   const slider = (what, title, now, low, high, unit) => { const out = el('output'), r = el('input', { type: 'range', min: low, max: high, step: 1, value: now, ariaLabel: title,
-    oninput: () => { show(); clearTimeout(r.wait); r.wait = setTimeout(() => set(what, +r.value), 450); } }), show = () => { out.textContent = `${num(+r.value)} ${unit}`; r.style.setProperty('--v', (r.value - low) / ((high - low) || 1)); };
-    show(); return el('div', { className: 'rule' }, el('header', { className: 'row' }, el('b', { textContent: title }), out), r); };
+    oninput: () => { show(); clearTimeout(r.wait); r.wait = setTimeout(() => set(what, +r.value), 450); } }), show = () => { out.textContent = `${num(+r.value)} ${unit}`; r.style.setProperty('--v', (r.value - low) / ((high - low) || 1)); if (what in both) { both[what] = +r.value; add(); } };
+    show(); return el('div', { className: 'rule' }, el('header', { className: 'row' }, el('b', { textContent: title }), out), r, what === 'boost' ? peak : ''); };
   const want = kind => !only || only.includes(kind);
   return [each(block(_('power_title'), el('small', { className: 'tag', textContent: 'PowerStation' }), el('p', { className: 'note', textContent: c.said || '' }),
     want('tdp') && v.tdp != null && slider('tdp', _('tdp'), Math.round(v.tdp), Math.round(v.min || 3), Math.round(v.max || 30), 'W'),

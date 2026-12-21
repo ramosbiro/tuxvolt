@@ -570,5 +570,7 @@
  "bd_heartbeat": "Сердцебиение",
  "bd_particles": "Частицы",
  "show_all": "Показать все",
- "show_less": "Свернуть"
+ "show_less": "Свернуть",
+ "power_peak": "Пик",
+ "at_most": "макс."
 }

@@ -570,5 +570,7 @@
  "bd_heartbeat": "Серцебиття",
  "bd_particles": "Частинки",
  "show_all": "Показати всі",
- "show_less": "Згорнути"
+ "show_less": "Згорнути",
+ "power_peak": "Пік",
+ "at_most": "макс."
 }

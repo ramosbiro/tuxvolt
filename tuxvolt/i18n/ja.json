@@ -570,5 +570,7 @@
  "bd_heartbeat": "鼓動",
  "bd_particles": "粒子",
  "show_all": "すべて表示",
- "show_less": "折りたたむ"
+ "show_less": "折りたたむ",
+ "power_peak": "ピーク",
+ "at_most": "最大"
 }

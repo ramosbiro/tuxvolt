@@ -18,30 +18,34 @@ def _all(path, interface):
     return _bus().call_sync(NAME, path, "org.freedesktop.DBus.Properties", "GetAll", GLib.Variant("(s)", (interface,)), None, 0, 3000, None).unpack()[0]
 
 
-def boost_top(tdp, declared, now, root="/sys/class/firmware-attributes"):
-    """How far the boost goes. PowerStation says 5 on a Legion Go that leaves the factory with more; what is in use cannot be
-    the top either, or it would shrink with each step down. The firmware knows: the short limit is tdp + boost, and
-    PowerStation makes the instant one a quarter higher."""
+def firmware_top(name, root="/sys/class/firmware-attributes"):
+    """The most the firmware takes: ppt_pl1_spl for the power limit, ppt_pl2_sppt for that and the boost together. On a
+    Legion Go PowerStation says 35 and 5, and the chip stops at 30 and at 35 for the two; None when it does not say."""
     tops = []
-    for name, share in (("ppt_pl2_sppt", 1), ("ppt_pl3_fppt", 1.25)):
-        for path in glob.glob(os.path.join(root, "*/attributes", name, "max_value")):
-            try:
-                with open(path, encoding="utf-8") as file:
-                    tops.append(int(file.read()) / share - (tdp or 0))
-            except (OSError, ValueError):
-                pass
+    for path in glob.glob(os.path.join(root, "*/attributes", name, "max_value")):
+        try:
+            with open(path, encoding="utf-8") as file:
+                tops.append(int(file.read()))
+        except (OSError, ValueError):
+            pass
+    return min((one for one in tops if one > 0), default=None)
+
+
+def boost_top(tdp, declared, now, top):
+    """How far the boost goes. PowerStation says 5 on a Legion Go that leaves the factory with more; what is in use cannot be
+    the top either, or it would shrink with each step down."""
     _seen[0] = max(_seen[0], now or 0)  # without the firmware: the highest there was since it opened
-    return max(int(min(tops)), now or 0, 0) if tops else max(declared or 0, _seen[0])
+    return max(top - round(tdp or 0), now or 0, 0) if top else max(declared or 0, _seen[0])
 
 
 _seen = [0]
 
 
 def read():
-    """{card, name, tdp, min, max, boost, max_boost, profile, throttle, cpu_boost, smt, cores, count} or None."""
+    """{card, name, tdp, min, max, boost, max_boost, peak, profile, throttle, cpu_boost, smt, cores, count} or None."""
     try:
         cards = _bus().call_sync(NAME, GPU, "org.shadowblip.GPU", "EnumerateCards", None, None, 0, 3000, None).unpack()[0]
-        found = None
+        found, top, most = None, firmware_top("ppt_pl2_sppt"), firmware_top("ppt_pl1_spl")
         for card in cards:
             try:
                 tdp = _all(card, TDP)
@@ -50,8 +54,8 @@ def read():
             info = _all(card, CARD)
             pick = lambda *names: next((tdp[n] for n in names if n in tdp), None)  # noqa: E731 -- MinTDP in the docs, MinTdp on a Legion Go
             profiles = list(pick("PowerProfilesAvailable") or PROFILES)
-            found = {"card": card, "name": info.get("Device") or info.get("Name", ""), "tdp": pick("TDP"), "min": pick("MinTdp", "MinTDP"), "max": pick("MaxTdp", "MaxTDP"), "boost": pick("Boost"),
-                     "max_boost": boost_top(pick("TDP"), pick("MaxBoost"), pick("Boost")), "profile": pick("PowerProfile"), "profiles": profiles + (["custom"] if pick("PowerProfile") == "custom" and "custom" not in profiles else []),
+            found = {"card": card, "name": info.get("Device") or info.get("Name", ""), "tdp": pick("TDP"), "min": pick("MinTdp", "MinTDP"), "max": min(one for one in (pick("MaxTdp", "MaxTDP") or 30, most) if one), "boost": pick("Boost"),
+                     "max_boost": boost_top(pick("TDP"), pick("MaxBoost"), pick("Boost"), top), "peak": top, "profile": pick("PowerProfile"), "profiles": profiles + (["custom"] if pick("PowerProfile") == "custom" and "custom" not in profiles else []),
                      "throttle": pick("ThermalThrottleLimitC"), "manual_clock": info.get("ManualClock"), "clock": info.get("ClockValueMhzMax"), "clock_low": info.get("ClockLimitMhzMin"), "clock_high": info.get("ClockLimitMhzMax")}
             break
         if not found:
