@@ -7,9 +7,12 @@ from gi.repository import GLib
 
 from .hardware import asus
 
-DEFAULTS = {"palette": "auto", "form": "auto", "fahrenheit": False, "every": 1.0, "motion": True, "size": [1180, 760], "updates": True, "asus_lights": {}, "auto_ac": "", "auto_battery": "", "auto_game": "", "auto_notify": True, "auto_background": False, "auto_refresh": False, "accent": "auto", "update_checked": 0, "version": "", "test_builds": False, "slim": False, "spin": True}
+DEFAULTS = {"palette": "auto", "form": "auto", "fahrenheit": False, "every": 1.0, "motion": True, "size": [1180, 760], "updates": True, "asus_lights": {}, "auto_ac": "", "auto_battery": "", "auto_game": "", "auto_notify": True, "auto_background": False, "auto_refresh": False, "accent": "auto", "update_checked": 0, "version": "", "test_builds": False, "slim": False, "spin": True, "colors": [], "gradients": [], "backdrop": "contours", "backdrop_color": "auto", "backdrop_light": 1.0}
 
-PALETTES = ("auto", "ironbow", "arctic", "lava", "phosphor", "ultraviolet", "whitehot")
+PALETTES = ("auto", "ironbow", "arctic", "lava", "phosphor", "ultraviolet", "whitehot", "turbo", "viridis", "plasma", "inferno", "magma", "synthwave")
+BACKDROPS = ("contours", "circuit", "network", "hexagons", "lightning", "tornado", "grid", "rain", "stars", "tunnel", "aurora", "nebula", "waves", "radar", "bars", "dna", "fiber", "none")
+COLOR = re.compile(r"#[0-9a-f]{6}")
+GRADIENT = re.compile(r"#[0-9a-f]{6}(,#[0-9a-f]{6}){1,7}")  # two to eight colors, from cold to hot
 FORMS = ("auto", "tablet", "laptop", "desktop", "tower", "mini", "allinone", "handheld")
 
 
@@ -41,7 +44,7 @@ class Config(dict):
         for key, value in saved.items():
             if key in DEFAULTS and (type(value) is type(DEFAULTS[key]) or isinstance(DEFAULTS[key], float) and type(value) is int):
                 self[key] = value
-        if self["palette"] not in PALETTES:
+        if self["palette"] not in PALETTES and not GRADIENT.fullmatch(self["palette"]):
             self["palette"] = "auto"
         if self["form"] not in FORMS:
             self["form"] = "auto"
@@ -49,8 +52,14 @@ class Config(dict):
         for key in ("auto_ac", "auto_battery", "auto_game"):
             if self[key] not in ("", "power-saver", "balanced", "performance"):
                 self[key] = ""
-        if self["accent"] != "auto" and not re.fullmatch(r"#[0-9a-f]{6}", self["accent"]):
-            self["accent"] = "auto"
+        for key in ("accent", "backdrop_color"):
+            if self[key] != "auto" and not COLOR.fullmatch(self[key]):
+                self[key] = "auto"
+        if self["backdrop"] not in BACKDROPS:
+            self["backdrop"] = "contours"
+        self["backdrop_light"] = min(2.0, max(.2, float(self["backdrop_light"])))
+        for key, rule in (("colors", COLOR), ("gradients", GRADIENT)):  # what the person mixed and saved
+            self[key] = [one for one in self[key] if isinstance(one, str) and rule.fullmatch(one)][-24:]
         self["asus_lights"] = {k: v for k, v in self["asus_lights"].items() if isinstance(v, list) and len(v) == 3 and all(isinstance(x, str) for x in v) and asus.check_light(*v)}
         if len(self["size"]) != 2 or not all(type(one) is int and 300 <= one <= 10000 for one in self["size"]):
             self["size"] = list(DEFAULTS["size"])

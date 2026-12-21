@@ -1,7 +1,8 @@
 // What floats over the hologram, and what goes between it and the program.
-import { share, Scene } from './scene.js';
+import { PRODUCTS, share, Scene } from './scene.js';
+import { BACKDROPS } from './backdrops.js';
 import { hands } from './hands.js';
-import { PALETTES, color, css, forMaker, heatOf, pick } from './palette.js';
+import { PALETTES, color, css, forMaker, heatOf, listOf, pick, recount } from './palette.js';
 
 const $ = (q, from = document) => from.querySelector(q), body = document.body;
 const el = (tag, set = {}, ...children) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(set)) k.startsWith('on') ? e.addEventListener(k.slice(2), v) : k in e && k !== 'style' ? e[k] = v : e.setAttribute(k, v); e.append(...children.filter(c => c != null && c !== false)); return e; };
@@ -13,6 +14,8 @@ const disk = b => b >= 1e12 ? `${num(b / 1e12, Math.round(b / 1e11) % 10 ? 1 : 0
 const warm = t => t == null ? '' : config.fahrenheit ? `${num(t * 9 / 5 + 32)} °F` : `${num(t)} °C`;
 
 const scene = new Scene($('#scene')), bridge = window.webkit?.messageHandlers?.tuxvolt;
+/** What is known of the real machine, whatever drawing was chosen for it. */
+const maker = () => PRODUCTS[hello.machine.product];
 const FORMS = ['tablet', 'laptop', 'desktop', 'tower', 'mini', 'allinone', 'handheld'], form = () => FORMS.includes(config.form) ? config.form : hello.machine.kind;
 
 // ---- numbers that glide, and get wider as they grow ------------------------
@@ -45,7 +48,7 @@ function wanted() {
   return { left, right };
 }
 /** What kind of disk it is, in the words printed on its box. */
-const driveName = d => d.name?.startsWith('mmcblk') ? _('sd_card') : d.kind === 'nvme' ? `SSD ${d === now.disks[0] && scene.product?.drive || 'M.2'} NVMe` : { hdd: 'HDD', ssd: 'SSD SATA', usb: 'USB', flash: 'Flash' }[d.kind] || _('disk');
+const driveName = d => d.name?.startsWith('mmcblk') ? _('sd_card') : d.kind === 'nvme' ? `SSD ${d === now.disks[0] && maker()?.drive || 'M.2'} NVMe` : { hdd: 'HDD', ssd: 'SSD SATA', usb: 'USB', flash: 'Flash' }[d.kind] || _('disk');
 /** How fast it charges, as a phone says it: by how much of the whole battery an hour would give. Near the end every battery slows down. */
 function speed(b) {
   if (!b || b.state !== 'charging' || !(b.watts > .5) || !b.capacity) return null;
@@ -53,11 +56,11 @@ function speed(b) {
 }
 function tell(id) {
   const [kind, ...rest] = id.split('.'), name = rest.join('.');
-  if (kind === 'screen') { const c = hello.controls.find(c => c.id === 'screen'), rate = hello.controls.flatMap(c => c.kind === 'items' ? c.value : []).find(i => i.key === 'refresh')?.value; return { title: _('screen'), model: scene.product?.panel, n: c ? Math.round(100 * c.value / c.top) : 0, unit: '%', sub: ['', [rate && `${rate} Hz`, _('screen_light')].filter(Boolean).join('  ')] }; }
+  if (kind === 'screen') { const c = hello.controls.find(c => c.id === 'screen'), rate = hello.controls.flatMap(c => c.kind === 'items' ? c.value : []).find(i => i.key === 'refresh')?.value; return { title: _('screen'), model: maker()?.panel, n: c ? Math.round(100 * c.value / c.top) : 0, unit: '%', sub: ['', [rate && `${rate} Hz`, _('screen_light')].filter(Boolean).join('  ')] }; }
   if (kind === 'pad') { const p = padState, side = n => padSide(p, n), charge = n => side(n) === 'pad_off' ? '—' : `${num(n ? p.right : p.left)}%`; return p ? { title: _('controller'), model: _('battery'), words: `${charge(0)} ${charge(1)}`, bold: true, share: Math.min(p.left, p.right) / 100, sub: ['', `${_(side(0))}  |  ${_(side(1))}`] } : { title: _('controller'), model: _('battery'), words: '…', share: 0, sub: ['', ''] }; }
   if (kind === 'system') { const up = Math.round(hello.system.up + (performance.now() - started) / 1000), d = Math.floor(up / 86400), h = Math.floor(up % 86400 / 3600), m = Math.floor(up % 3600 / 60); return { title: _('system'), model: hello.system.kernel, words: hello.system.system || 'Linux', share: 0, sub: ['', `${_('running_for')} ${d ? d + ' d ' : ''}${h} h ${m} min`] }; }
   if (kind === 'cpu') return { title: _('processor'), model: hello.cpu.name, n: now.cpu.load, unit: '%', sub: [warm(now.cpu.temperature), now.cpu.clock && `${num(now.cpu.clock, 2)} GHz`], heat: now.cpu.temperature };
-  if (kind === 'memory') return { title: _('ram'), model: scene.product?.ram, n: now.memory.load, unit: '%', sub: ['', `${size(now.memory.used)} / ${size(now.memory.total, 0)}`] };
+  if (kind === 'memory') return { title: _('ram'), model: maker()?.ram, n: now.memory.load, unit: '%', sub: ['', `${size(now.memory.used)} / ${size(now.memory.total, 0)}`] };
   if (kind === 'gpu') { const g = now.graphics.find(g => g.card === name); if (!g) return null; return g.load == null ? { title: _('graphics'), model: g.name, words: _(g.state === 'awake' ? 'no_reading' : g.state), share: 0, sub: ['', ''] } : { title: _('graphics'), model: g.name, n: g.load, unit: '%', sub: [warm(g.temperature), g.watts && `${num(g.watts)} W`], heat: g.temperature }; }
   if (kind === 'disk') { const d = now.disks.find(d => d.name === name); if (!d) return null; return { title: driveName(d), model: d.model, n: d.load, unit: '%', sub: [warm(d.temperature), `${size(d.read + d.write)}/s`], heat: d.temperature }; }
   if (kind === 'fans') { const top = Math.max(...now.fans.map(f => f[1])); return { title: _(now.fans.length > 1 ? 'fans' : 'fan'), n: top, unit: 'rpm', share: top / (fastest = Math.max(fastest, top)), sub: ['', now.fans.length > 1 ? now.fans.slice(0, 3).map(f => num(f[1])).join('  ') : ''] }; }
@@ -599,7 +602,7 @@ function setupButton() {
 }
 /** The BIOS: what it is, the way in, and what is worth changing in it. The names are the ones on its own screen, as the maker writes them. */
 function biosPage() {
-  const sheet = hello.profile?.find(([title]) => title === 'BIOS'), dl = facts(), known = scene.product?.quiet, set = now?.graphics?.[0]?.memory, one = (name, words, value) => block(name, null, value && el('p', { className: 'note', textContent: value }), el('p', { textContent: words }));
+  const sheet = hello.profile?.find(([title]) => title === 'BIOS'), dl = facts(), known = maker()?.quiet, set = now?.graphics?.[0]?.memory, one = (name, words, value) => block(name, null, value && el('p', { className: 'note', textContent: value }), el('p', { textContent: words }));
   if (sheet) { dl.classList.add('sheet'); dl.fill(sheet[1]); }
   panel.replaceChildren(...[el('h2', { textContent: 'BIOS' }), card(el('p', { textContent: _('bios_what') }), ...setupButton()), sheet && card(dl),
     ...known ? [one('Charging Speed Selection', _('speed_bios_note')), one('UMA Frame Buffer Size', _('bios_uma'), set && _('bios_now', size(set))), one('Maximum Memory Data Clock Speed', _('bios_mem')), one('Core Number', _('bios_core'), _('bios_now', hello.cpu.cores || '')), block(_('settings'), null, el('p', { textContent: _('bios_leave') }), el('p', { textContent: _('bios_hands') }))] : []].filter(Boolean));
@@ -625,14 +628,58 @@ function computer() {
 }
 
 /** What this machine is called by whoever bought it, when its drawing is its own. */
-const device = () => scene.product?.called && [scene.product.called, (hello.cpu.full || hello.cpu.name || '').match(/Z\d( Extreme)?/)?.[0]].filter(Boolean).join(' ');
+const device = () => maker()?.called && [maker().called, (hello.cpu.full || hello.cpu.name || '').match(/Z\d( Extreme)?/)?.[0]].filter(Boolean).join(' ');
+// ---- a color of one's own: the square says how strong and how light, the bar says which ----
+const toHsv = hex => { const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255), v = Math.max(r, g, b), d = v - Math.min(r, g, b); return [d ? (v === r ? (g - b) / d + 6 : v === g ? (b - r) / d + 2 : (r - g) / d + 4) % 6 * 60 : 0, v ? d / v : 0, v]; };
+const toHex = (h, s, v) => '#' + [5, 3, 1].map(n => { const k = (n + h / 60) % 6; return Math.round(255 * v * (1 - s * Math.max(0, Math.min(k, 4 - k, 1)))).toString(16).padStart(2, '0'); }).join('');
+function picker(from, change) {
+  let [h, s, v] = toHsv(from);
+  const point = el('button', { className: 'dot', ariaLabel: _('light_color') }), square = el('div', { className: 'square' }, point), said = el('output'), hue = el('input', { type: 'range', className: 'hue', min: 0, max: 359, step: 1, value: Math.round(h), ariaLabel: _('light_color') });
+  const show = () => { const hex = toHex(h, s, v), [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)); square.style.setProperty('--h', toHex(h, 1, 1)); point.style.cssText = `left:${s * 100}%;top:${(1 - v) * 100}%;--c:${hex}`; said.textContent = `R ${r}   G ${g}   B ${b}   ${hex.toUpperCase()}`; return hex; };
+  const told = () => change(show()), put = e => { const b = square.getBoundingClientRect(); s = Math.min(1, Math.max(0, (e.clientX - b.left) / b.width)); v = 1 - Math.min(1, Math.max(0, (e.clientY - b.top) / b.height)); told(); };
+  square.addEventListener('pointerdown', e => { e.preventDefault(); square.setPointerCapture(e.pointerId); put(e); const move = m => put(m), end = () => { square.removeEventListener('pointermove', move); }; square.addEventListener('pointermove', move); square.addEventListener('pointerup', end, { once: true }); square.addEventListener('pointercancel', end, { once: true }); });
+  point.addEventListener('nudge', e => { s = Math.min(1, Math.max(0, s + e.detail[0] * .025)); v = Math.min(1, Math.max(0, v + e.detail[1] * .025)); told(); });
+  hue.addEventListener('input', () => { h = +hue.value; told(); });
+  show(); return el('div', { className: 'picker' }, square, el('div', { className: 'rule' }, hue), said);
+}
+const ACCENTS = ['auto', '#ffa02e', '#ff6b2c', '#ff3b5c', '#e2001a', '#ff5fb0', '#b36bff', '#5f7dff', '#2ec5ff', '#17d4b6', '#3ddc84', '#a8e62e', '#ffd23f', '#ffffff'];
+const FILMS = { turbo: 'Turbo', viridis: 'Viridis', plasma: 'Plasma', inferno: 'Inferno', magma: 'Magma', synthwave: 'Synthwave' }; // these are their names everywhere
+let mixing = null, stopAt = 0;  // which color is being mixed, and which one of the gradient
 function settings() {
-  const set = values => { config = { ...config, ...values }; send({ do: 'config', values }); dress(); }, news = el('p', { className: 'note' }), bar = el('div', { className: 'bar', hidden: true }, el('i')), look = el('button', { className: 'key', textContent: _('look_now'), onclick: () => send({ do: 'update' }) });
-  const film = el('div', { className: 'film', role: 'radiogroup' }, ...['auto', ...Object.keys(PALETTES)].map(name => el('button', { role: 'radio', ariaChecked: String(config.palette === name), onclick: e => { [...film.children].forEach(c => c.ariaChecked = String(c === e.currentTarget)); set({ palette: name }); scene.pulse(); } }, el('i', { style: `background:linear-gradient(90deg,${(PALETTES[name] || PALETTES[forMaker(hello.machine.maker)]).join()})` }), name === 'auto' ? _('auto_color') : _('film_' + name))));
-  const ACCENTS = ['auto', '#ffa02e', '#ff3b5c', '#e2001a', '#2ec5ff', '#3ddc84', '#b36bff', '#ffd23f', '#ffffff'];
-  const accent = el('div', { className: 'keys', role: 'radiogroup' }, ...ACCENTS.map(c => el('button', { className: c === 'auto' ? 'key' : 'swatch', role: 'radio', ariaLabel: c === 'auto' ? _('accent_auto') : c, textContent: c === 'auto' ? _('accent_auto') : '', style: c === 'auto' ? '' : `--c:${c}`, ariaChecked: String((config.accent || 'auto') === c), ariaPressed: String((config.accent || 'auto') === c), onclick: () => { set({ accent: c }); tint(); rerender(); } })));
-  panel.replaceChildren(el('h2', { textContent: _('settings') }), block(_('accent'), null, accent), block(_('form'), null, choice(['auto', ...FORMS.filter(f => !device() || f !== hello.machine.kind)], config.form || 'auto', v => { set({ form: v }); built = ''; receive({ now }); scene.pulse(); }, v => v === 'auto' ? device() || _('form_auto') : _(v))), block(_('film'), null, film), block(_('every'), choice([.5, 1, 2, 5], config.every, v => set({ every: v }), v => `${num(v, v < 1 ? 1 : 0)} s`)), block(_('temperature'), choice([false, true], !!config.fahrenheit, v => set({ fahrenheit: v }), v => v ? 'Fahrenheit °F' : 'Celsius °C')), block(_('motion'), toggle(config.motion, v => set({ motion: v }))),
-    block(_('updates'), toggle(config.updates, v => set({ updates: v })), el('div', { className: 'rule line' }, el('b', { textContent: _('test_builds') }), toggle(!!config.test_builds, v => set({ test_builds: v }))), el('div', { className: 'tools' }, look, news), bar), block(`TuxVolt ${hello.version}`, null, el('p', { textContent: _('about') }), el('p', { textContent: _('independent'), style: 'margin:8px 0' }), el('p', { textContent: _('no_warranty') }), el('div', { className: 'tools' }, ...['website', 'code', 'report'].map(l => el('button', { className: 'key', textContent: _(l), onclick: () => send({ do: 'open', link: l }) })))));
+  let late = 0; const keep = values => { config = { ...config, ...values }; dress(); clearTimeout(late); late = setTimeout(() => send({ do: 'config', values }), 200); };
+  const set = values => { clearTimeout(late); config = { ...config, ...values }; send({ do: 'config', values: { ...values, palette: config.palette, accent: config.accent, backdrop_color: config.backdrop_color, backdrop_light: config.backdrop_light } }); dress(); }, news = el('p', { className: 'note' }), bar = el('div', { className: 'bar', hidden: true }, el('i')), look = el('button', { className: 'key', textContent: _('look_now'), onclick: () => send({ do: 'update' }) });
+  const again = (values, open) => { set(values); mixing = open; tint(); rerender(); }, small = (words, act, main) => el('button', { className: 'key' + (main ? ' main' : ''), textContent: _(words), onclick: act });
+  // one color: the ones that come, the saved ones, and one's own
+  const colorRow = (key, words, plain) => {
+    const mine = config[key] || 'auto', known = [...ACCENTS, ...config.colors || []], lone = !known.includes(mine), kept = mixing === key ? key : null;
+    const pot = c => el('button', { className: 'swatch', role: 'radio', ariaLabel: c, style: `--c:${c}`, ariaChecked: String(mine === c), ariaPressed: String(mine === c), onclick: () => again({ [key]: c }, kept) });
+    const other = el('button', { className: 'swatch mix', role: 'radio', ariaLabel: _('light_color'), ariaChecked: String(lone), ariaPressed: String(lone), textContent: '+', onclick: () => { mixing = kept ? null : key; rerender(); } });
+    const row = [el('div', { className: 'keys', role: 'radiogroup' }, el('button', { className: 'key', role: 'radio', textContent: words, ariaChecked: String(mine === 'auto'), onclick: () => again({ [key]: 'auto' }, null) }), ...known.slice(1).map(pot), other)];
+    if (kept) row.push(picker(mine === 'auto' ? plain() : mine, hex => { [...row[0].children].forEach(c => c.ariaChecked = c.ariaPressed = String(c === other)); keep({ [key]: hex }); tint(); }), el('div', { className: 'tools' }, small('save', () => { const c = config[key]; again({ colors: known.includes(c) || c === 'auto' ? config.colors || [] : [...config.colors || [], c].slice(-24) }, null); }, true), (config.colors || []).includes(mine) && small('erase', () => again({ colors: config.colors.filter(c => c !== mine), [key]: 'auto' }, null))));
+    return row;
+  };
+  const warm = at => () => '#' + color(at).map(v => Math.round(v * 255).toString(16).padStart(2, '0')).join('');
+  // behind the machine: small pictures of each, made one at a time
+  const views = el('div', { className: 'film behind', role: 'radiogroup' }, ...BACKDROPS.map(name => el('button', { role: 'radio', ariaChecked: String((config.backdrop || 'contours') === name), onclick: e => { [...views.children].forEach(c => c.ariaChecked = String(c === e.currentTarget)); set({ backdrop: name }); } }, el('canvas', { width: 156, height: 96 }), _('bd_' + name))));
+  const draw = n => { const c = views.children[n]?.firstChild; if (!c?.isConnected) return; scene.sample(BACKDROPS[n], c); requestAnimationFrame(() => draw(n + 1)); }; setTimeout(() => draw(0), 60);
+  const force = el('input', { type: 'range', min: .2, max: 2, step: .05, value: config.backdrop_light ?? 1, ariaLabel: _('s_night_strength'), oninput: () => { felt2(); keep({ backdrop_light: +force.value }); } }), much = el('output'), felt2 = () => { much.textContent = `${num(force.value * 100)}%`; force.style.setProperty('--v', (force.value - .2) / 1.8); }; felt2();
+  // the colors of the heat
+  const own = config.gradients || [], real = config.palette === 'auto' ? forMaker(hello.machine.maker) : config.palette, band = list => `background:linear-gradient(90deg,${list.join()})`;
+  const strip = (name, words) => el('button', { role: 'radio', ariaChecked: String(config.palette === name), onclick: () => { stopAt = 0; again({ palette: name }, mixing === 'heat' && /^#/.test(name) ? 'heat' : null); scene.pulse(); } }, el('i', { style: band(listOf(name === 'auto' ? forMaker(hello.machine.maker) : name)) }), words);
+  const loose = /^#/.test(config.palette) && !own.includes(config.palette);
+  const mix = el('button', { className: 'mix', role: 'radio', ariaChecked: String(loose), onclick: () => { if (mixing === 'heat') mixing = null; else { mixing = 'heat'; stopAt = 0; if (!/^#/.test(config.palette)) set({ palette: listOf(real).join() }); } rerender(); } }, el('i', { textContent: '+', style: loose ? band(listOf(real)) : '' }), _('own_gradient'));
+  const film = [el('div', { className: 'film', role: 'radiogroup' }, strip('auto', _('auto_color')), ...Object.keys(PALETTES).map(name => strip(name, FILMS[name] || _('film_' + name))), ...own.map((g, n) => strip(g, `${_('own_gradient')} ${n + 1}`)), mix)];
+  if (mixing === 'heat' && /^#/.test(config.palette)) {
+    let list = listOf(config.palette); stopAt = Math.min(stopAt, list.length - 1);
+    const wide = el('i', { className: 'band', style: band(list) }), pots = el('div', { className: 'keys', role: 'radiogroup' }, ...list.map((c, n) => el('button', { className: 'swatch', role: 'radio', ariaLabel: `${n + 1}`, style: `--c:${c}`, ariaChecked: String(n === stopAt), ariaPressed: String(n === stopAt), onclick: () => { stopAt = n; rerender(); } })));
+    film.push(wide, el('div', { className: 'rule bare2 many' }, el('b', { textContent: _('how_many_colors') }), choice([2, 3, 4, 5, 6, 7, 8], list.length, n => { stopAt = Math.min(stopAt, n - 1); again({ palette: recount(list, n).join() }, 'heat'); }, String)), pots,
+      picker(list[stopAt], hex => { list = list.map((c, n) => n === stopAt ? hex : c); pots.children[stopAt].style.setProperty('--c', hex); wide.style.cssText = band(list); keep({ palette: list.join() }); }),
+      el('div', { className: 'tools' }, small('save', () => again({ gradients: own.includes(config.palette) ? own : [...own, config.palette].slice(-24) }, null), true), own.includes(config.palette) && small('erase', () => again({ gradients: own.filter(g => g !== config.palette), palette: 'auto' }, null))));
+  }
+  const part = words => el('h3', { className: 'part', textContent: _(words) });
+  panel.replaceChildren(el('h2', { textContent: _('settings') }), part('look'), block(_('accent'), null, ...colorRow('accent', _('accent_auto'), warm(.8))), block(_('film'), null, ...film), block(_('backdrop'), null, views), block(_('backdrop_color'), null, ...colorRow('backdrop_color', _('film'), warm(.5))), el('section', { className: 'ctl card' }, el('div', { className: 'rule bare2' }, el('header', { className: 'row' }, el('b', { textContent: `${_('backdrop')}: ${_('s_night_strength').toLowerCase()}` }), much), force)), block(_('form'), null, choice(['auto', ...FORMS], config.form || 'auto', v => { set({ form: v }); built = ''; receive({ now }); scene.pulse(); }, v => v === 'auto' ? device() || _('form_auto') : _(v))), block(_('motion'), toggle(config.motion, v => { set({ motion: v }); poses(view); })),
+    part('readings'), block(_('every'), choice([.5, 1, 2, 5], config.every, v => set({ every: v }), v => `${num(v, v < 1 ? 1 : 0)} s`)), block(_('temperature'), choice([false, true], !!config.fahrenheit, v => set({ fahrenheit: v }), v => v ? 'Fahrenheit °F' : 'Celsius °C')),
+    part('system'), block(_('updates'), toggle(config.updates, v => set({ updates: v })), el('div', { className: 'rule line' }, el('b', { textContent: _('test_builds') }), toggle(!!config.test_builds, v => set({ test_builds: v }))), el('div', { className: 'tools' }, look, news), bar), block(`TuxVolt ${hello.version}`, null, el('p', { textContent: _('about') }), el('p', { textContent: _('independent'), style: 'margin:8px 0' }), el('p', { textContent: _('no_warranty') }), el('div', { className: 'tools' }, ...['website', 'code', 'report'].map(l => el('button', { className: 'key', textContent: _(l), onclick: () => send({ do: 'open', link: l }) })))));
   return { now: () => {}, update(u) { const busy = ['looking', 'downloading', 'installing'].includes(u.state); look.textContent = _(u.state === 'ready' ? 'install' : 'look_now'); look.disabled = busy; look.classList.toggle('main', u.state === 'ready'); news.textContent = !u.state ? '' : (u.state === 'other' ? _('updates_other') : _('update_' + u.state, u.version)) + (busy && u.progress != null ? ` ${num(100 * u.progress)}%` : ''); bar.hidden = !busy; bar.classList.toggle('busy', u.progress == null); bar.style.setProperty('--v', u.progress ?? 0); } };
 }
 
@@ -703,16 +750,17 @@ function modes() {
 }
 /** The colors of the letters come from the same palette as the machine. */
 function dress() {
-  pick(config.palette === 'auto' ? forMaker(hello.machine.maker) : config.palette); scene.motion = config.motion !== false; body.classList.toggle('still', !scene.motion); still = -1;
+  pick(config.palette === 'auto' ? forMaker(hello.machine.maker) : config.palette); scene.backdrop(config.backdrop || 'contours', /^#/.test(config.backdrop_color) ? config.backdrop_color : '', config.backdrop_light ?? 1); scene.motion = config.motion !== false; body.classList.toggle('still', !scene.motion); still = -1; due = true;
 }
 let still = 0;
-function tint() { const s = document.documentElement.style, light = color(.8); s.setProperty('--light', css(.8)); s.setProperty('--warm', css(.6)); s.setProperty('--cold', css(.26)); const b = color(.02); s.setProperty('--back', `rgb(${b.map(v => Math.round(v * 46)).join(' ')})`); s.setProperty('--on', light[0] * .3 + light[1] * .6 + light[2] * .1 > .45 ? '#140b06' : '#fff');
+function tint() { const s = document.documentElement.style, light = color(.8); s.setProperty('--light', css(.8)); s.setProperty('--warm', css(.6)); s.setProperty('--cold', css(.26)); const b = /^#/.test(config.backdrop_color) ? [1, 3, 5].map(i => parseInt(config.backdrop_color.slice(i, i + 2), 16) / 255 * .4) : color(.02); s.setProperty('--back', `rgb(${b.map(v => Math.round(v * 46)).join(' ')})`); s.setProperty('--on', light[0] * .3 + light[1] * .6 + light[2] * .1 > .45 ? '#140b06' : '#fff');
   if (/^#[0-9a-f]{6}$/.test(config.accent || '')) { const [r, g, b2] = [1, 3, 5].map(i => parseInt(config.accent.slice(i, i + 2), 16) / 255); s.setProperty('--light', config.accent); s.setProperty('--on', r * .3 + g * .6 + b2 * .1 > .45 ? '#140b06' : '#fff'); } }
 
 // ---- what the program says -------------------------------------------------
 
 let built = '';
 function receive(message) {
+  due = true;
   if (message.hello) {
     hello = message.hello; config = hello.config; texts = hello.texts; digits = {}; body.classList.toggle('fingers', !!hello.fingers); if (hello.fingers) { hand.bare(); scene.budget = 1.7e6; scene.resize(); } document.documentElement.lang = hello.language.replace('_', '-'); document.documentElement.dir = /^(ar|fa|he|ur)/.test(hello.language) ? 'rtl' : 'ltr';
     $('#who h1').textContent = hello.machine.name || hello.system.host || _('computer'); $('#who p').textContent = [hello.system.system, hello.system.kernel].filter(Boolean).join('   ');
@@ -740,7 +788,7 @@ function receive(message) {
   if (message.stopped) toast(_(message.stopped.worked ? 'asked_to_end' : 'could_not_end', message.stopped.name));
 }
 
-let last = performance.now(), pace = 0, heavy = 0, easy = 0, room = 4, skip = 0, resized = false, shape = 0;
+let last = performance.now(), pace = 0, heavy = 0, easy = 0, room = 4, skip = 0, due = true, resized = false, shape = 0;
 /** In the same frame that draws: a canvas that changes size is empty until the next drawing, and the page would blink. */
 function fit() {
   resized = false; scene.side = innerWidth > 760 && innerWidth > innerHeight ? parseFloat(getComputedStyle(body).getPropertyValue('--side')) / innerWidth : null; scene.resize(); if (!now) return;
@@ -750,17 +798,17 @@ function fit() {
 function frame(time) {
   requestAnimationFrame(frame);
   const dt = Math.min(.1, (time - last) / 1000);
-  if (resized) fit(); else if (config.motion === false && !scene.held && time - last < 200) return; // without movement, a few times a second are enough
+  if (resized) fit(); else if (config.motion === false && scene.calm > 0 && !scene.held && !testing && !due) return; // without movement it is drawn when there is something new: a reading, a finger, another page
   else if (document.hidden || bridge && (!document.hasFocus() || !hello?.fingers && now?.battery?.state === 'discharging' && scene.calm > 5) && !scene.held && !scene.fixed && (skip ^= 1)) return; // half as often on battery, or behind another window
   if (hello?.fingers && !resized && !scene.held && !(testing && scene.follow) && time - last < 12) return; // 60 a second are enough on a fast screen; fewer, and the slow turn is seen to stutter
   last = time; if (!now) return;
-  pace += (dt - pace) * .12;
-  if (!scene.fixed && scene.revealed > 1.5) { // a modest card gets a lighter picture, but only when it lasts; and it comes back whole once there is room
+  if (config.motion === false) pace = heavy = easy = 0; else pace += (dt - pace) * .12; // still: the time between two pictures says nothing of the card
+  if (!scene.fixed && config.motion !== false && scene.revealed > 1.5) { // a modest card gets a lighter picture, but only when it lasts; and it comes back whole once there is room
     heavy = pace > .042 ? heavy + dt : 0; easy = pace < .028 ? easy + dt : 0;
     if (heavy > 2.5 && scene.quality > (hello?.fingers ? .75 : .5)) { scene.lighter(); heavy = easy = 0; room *= 2; pace = .02; scene.resize(); }
     else if (easy > room && scene.quality < scene.whole) { scene.fuller(); heavy = easy = 0; scene.resize(); }
   }
-  scene.frame(dt); glideAll(dt); connect(); if (view !== 'machine') refresh?.frame?.(); if (still < 60) { tint(); still++; }
+  due = false; const still2 = config.motion === false && !scene.held && !testing; scene.frame(still2 ? 5 : dt, dt); glideAll(dt); connect(); if (view !== 'machine') refresh?.frame?.(); if (still < 60) { tint(); still++; }
 }
 addEventListener('resize', () => { resized = true; });
 addEventListener('keydown', e => { if (e.key === 'Escape' || e.altKey && e.key === 'ArrowLeft') go('machine'); if (e.ctrlKey && e.key >= '1' && e.key <= '9' && Object.keys(PAGES)[e.key - 1]) { e.preventDefault(); go(Object.keys(PAGES)[e.key - 1]); } if (view === 'part' && /^Arrow(Left|Right)$/.test(e.key)) { const all = order(); go('part', all[(all.indexOf(part) + (e.key === 'ArrowRight' ? 1 : -1) + all.length) % all.length]); } });

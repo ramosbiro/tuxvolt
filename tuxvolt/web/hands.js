@@ -20,7 +20,7 @@ export function hands(does) {
   const direct = () => body.classList.contains('direct') || body.classList.contains('fingers');
   const under = e => e.target.closest?.('input[type=range]') || direct() && [...panel.querySelectorAll('input[type=range]:not(:disabled)')].find(one => { const b = one.getBoundingClientRect(); return b.width && e.clientX >= b.left && e.clientX <= b.right && e.clientY >= b.top && e.clientY <= b.bottom; }) || null;
   const box = t => t.closest?.('#panel,#dock');
-  const own = t => t.closest?.('.curve,input[type=search],input[type=color]');
+  const own = t => t.closest?.('.curve,.square,input[type=search],input[type=color]');
   const slide = (range, x) => {
     const b = range.getBoundingClientRect(), half = 13, low = +range.min, high = +range.max, step = +range.step || 1;
     let share = Math.min(1, Math.max(0, (x - b.left - half) / Math.max(1, b.width - 2 * half)));

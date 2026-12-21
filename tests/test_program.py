@@ -30,7 +30,7 @@ class TextsTest(unittest.TestCase):
             known = json.load(file)
         with open(os.path.join(HERE, "tuxvolt/web/app.js"), encoding="utf-8") as file:
             used = set(re.findall(r"_\('([a-z_]+)'", file.read()))
-        self.assertEqual(used - set(known) - {"update_", "film_", "fan_", "light_", "calibrated_", "tab_", "mouse_", "as_", "asus_by_", "a_", "e_", "ct_", "ps_"}, set())
+        self.assertEqual(used - set(known) - {"update_", "film_", "bd_", "fan_", "light_", "calibrated_", "tab_", "mouse_", "as_", "asus_by_", "a_", "e_", "ct_", "ps_"}, set())
 
 
 class ConfigTest(unittest.TestCase):
@@ -42,6 +42,8 @@ class ConfigTest(unittest.TestCase):
             config = Config(path)
             self.assertEqual((config["palette"], config["every"], config["motion"], config["fahrenheit"]), ("auto", 10.0, True, True))
             self.assertNotIn("other", config)
+            config.accept({"colors": ["#12ab34", "red", 3], "gradients": ["#000000,#ffffff", "#000000"], "palette": "#000000,#ff0000,#ffffff"})
+            self.assertEqual((config["colors"], config["gradients"], config["palette"]), (["#12ab34"], ["#000000,#ffffff"], "#000000,#ff0000,#ffffff"))
             config.accept({"palette": "arctic", "every": 2})
             self.assertEqual((Config(path)["palette"], Config(path)["every"]), ("arctic", 2))
 

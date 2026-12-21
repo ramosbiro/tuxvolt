@@ -5,11 +5,11 @@ import { RenderPass } from './vendor/RenderPass.js';
 import { UnrealBloomPass } from './vendor/UnrealBloomPass.js';
 import { OutputPass } from './vendor/OutputPass.js';
 import { all, color, heatOf, melt } from './palette.js';
+import { BACKDROPS, OVER, TINT, source } from './backdrops.js';
 
 const V = (x, y, z) => new T.Vector3(x, y, z);
-const shared = { uTime: { value: 0 }, uReveal: { value: -4 }, uPulse: { value: 99 }, uPulseFrom: { value: V(0, 0, 0) }, uPalette: { value: Array.from({ length: 6 }, () => V(0, 0, 0)) } };
-const PAINT = `uniform vec3 uPalette[6]; vec3 paint(float h){h=clamp(h,0.,.999)*5.;int i=int(h);float f=fract(h);
-  vec3 a=uPalette[0],b=uPalette[1];if(i==1){a=uPalette[1];b=uPalette[2];}else if(i==2){a=uPalette[2];b=uPalette[3];}else if(i==3){a=uPalette[3];b=uPalette[4];}else if(i==4){a=uPalette[4];b=uPalette[5];}return mix(a,b,f);}`;
+const shared = { uTime: { value: 0 }, uReveal: { value: -4 }, uPulse: { value: 99 }, uPulseFrom: { value: V(0, 0, 0) }, uPalette: { value: Array.from({ length: 16 }, () => V(0, 0, 0)) } };
+const PAINT = `uniform vec3 uPalette[16]; vec3 paint(float h){h=clamp(h,0.,.9999)*15.;int i=int(h);return mix(uPalette[i],uPalette[i+1],fract(h));}`;
 const WORLD = `varying vec3 vWorld; varying vec3 vNormalW; varying vec3 vLocal;`;
 const SWEEP = `uniform float uReveal,uPulse,uTime; uniform vec3 uPulseFrom; varying vec3 vWorld; varying vec3 vNormalW; varying vec3 vLocal;
   float edge(){float p=vWorld.x*.8+vWorld.y*.5+sin(vWorld.z*9.+uTime*2.)*.05;return uReveal-p;}
@@ -170,12 +170,15 @@ KINDS.allinone = { ...KINDS.laptop, size: [3.9, 2.4], battery: null, stand: true
  * Real machines, drawn from the maker's own measures and photos (Lenovo PSREF, ASUS spec sheet); 1 unit = 100 mm. No logos.
  * A machine that is not here keeps the plain shape of its kind: nothing is made up for it.
  */
-const PRODUCTS = {
+export const PRODUCTS = {
   // Legion Go 8APU1: gamepad 210 × 131 × 20.1 mm, 298.83 × 131 × 40.7 mm with the controllers; 8.8" 16:10 screen
   // ROG Flow Z13 2022 (GZ301): tablet 302 × 204 × 12–15.9 mm, 13.4" 16:10; keyboard cover 302 × 220 × 5.6 mm
   'flow-z13-2022': { kind: 'tablet', size: [2.8, 1.86], cpu: [-.42, -.34, .52], gpu: [.42, -.34, .44], memory: [-.42, .12, .7, .16], disk: [.5, .1, .5, .16], battery: [0, .56, 2.4, .42], net: [-1.15, -.2, .24, .22], fans: [[-1.12, -.62, .3], [1.12, -.62, .3]], build: 'flowZ13', far: 9.6, tilt: .86, rise: .2 },
   'legion-go': { kind: 'handheld', called: 'Legion Go 1', size: [2.0, 1.22], cpu: [-.38, -.34, .36], gpu: [.0, -.34, .25], memory: [-.14, .0, .6, .17], disk: [-.82, .26, .45, .236], battery: [.22, .33, 1.54, .36], net: [-.84, -.12, .2, .14], drive: 'M.2 2242', slot: [-.37, -.585], flash: [-.77, -.47, .062, .08], panel: '8.8"  2560 × 1600', pads: '2.4 GHz', /* W25R256JW, 8 x 6 mm, measured from the processor on iFixit's photo of the board */ ram: 'LPDDR5X', fans: [[.495, -.33, .19]], build: 'legionGo', quiet: true, far: 6.5, tilt: 1.14, rise: .03, shift: -.075, back: true },
 };
+
+/** Any handheld: one piece, the grips lower than the screen, a 7-inch 16:9 screen, the sticks one high and one low. */
+const HANDHELD = { ...PRODUCTS['legion-go'], called: null, panel: null, pads: null, any: true, far: 6.7 };
 
 export class Scene {
   constructor(canvas) {
@@ -201,19 +204,38 @@ export class Scene {
 
   // ---- around the machine
 
+  /** What is behind the machine: which picture, its own color ('' follows the heat) and how strong. */
+  backdrop(kind, own = '', light = 1) {
+    const b = this.behind, u = b.u; u.uLight.value = light; if (own) u.uTint.value.set(...[1, 3, 5].map(i => (parseInt(own.slice(i, i + 2), 16) / 255) ** 2.2), 1); else u.uTint.value.w = 0;
+    this.own = own; if (kind === b.kind) return; b.kind = kind; u.uIn.value = 0;
+    this.contours.visible = kind === 'contours'; b.quad.visible = !['contours', 'none'].includes(kind); this.dust.visible = !['none', 'stars', 'rain'].includes(kind); if (b.quad.visible) b.quad.material = this._paper(kind);
+  }
+  _paper(kind) { return this.behind.papers[kind] ||= new T.ShaderMaterial({ transparent: true, depthWrite: false, depthTest: false, blending: T.AdditiveBlending, uniforms: this.behind.u, vertexShader: OVER, fragmentShader: source(kind, PAINT) }); }
+  /** A small picture of one of them, for who is choosing. */
+  sample(kind, canvas) {
+    const w = canvas.width, h = canvas.height, pen2 = canvas.getContext('2d'); if (kind === 'none') { pen2.fillStyle = '#05040c'; pen2.fillRect(0, 0, w, h); return; }
+    const b = this.behind, u = b.u, small = b.small ||= { target: new T.WebGLRenderTarget(w, h), world: new T.Scene(), eye: new T.PerspectiveCamera(40, w / h, .1, 40), quad: new T.Mesh(new T.PlaneGeometry(2, 2)) }, bytes = new Uint8Array(w * h * 4), was = [u.uWide.value.x, u.uPixel.value, u.uIn.value, u.uLight.value, u.uTime.value];
+    let world = small.world, floor = null; if (kind === 'contours') { floor = this.contours.clone(); floor.visible = true; world = new T.Scene(); world.add(floor); small.eye.position.set(0, 5.5, 6); small.eye.lookAt(0, -1.2, 0); } else { small.quad.material = this._paper(kind); small.quad.frustumCulled = false; if (!small.quad.parent) world.add(small.quad); }
+    u.uWide.value.set(w / h * 1.0, 1); u.uPixel.value = 1.1 / h; u.uIn.value = 1; u.uLight.value = 1.5; const reveal = shared.uReveal.value; shared.uReveal.value = 9; this.gl.setRenderTarget(small.target); this.gl.clear(); this.gl.render(world, small.eye); this.gl.readRenderTargetPixels(small.target, 0, 0, w, h, bytes); this.gl.setRenderTarget(null);
+    u.uWide.value.x = was[0]; u.uPixel.value = was[1]; u.uIn.value = was[2]; u.uLight.value = was[3]; shared.uReveal.value = reveal;
+    const out = pen2.createImageData(w, h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const a = ((h - 1 - y) * w + x) * 4, c = (y * w + x) * 4; for (let i = 0; i < 3; i++) out.data[c + i] = 255 * Math.min(1, Math.sqrt(Math.max(0, bytes[a + i] - 2) / 253) * 1.1) + 6; out.data[c + 3] = 255; } pen2.putImageData(out, 0, 0);
+  }
   _floor() {
+    const tint = { value: new T.Vector4(0, 0, 0, 0) }, light = { value: 1 }, enter = { value: 1 };
+    const quad = new T.Mesh(new T.PlaneGeometry(2, 2)); quad.frustumCulled = false; quad.renderOrder = -20; quad.visible = false; quad.raycast = () => {}; this.world.add(quad);
+    this.behind = { kind: 'contours', quad, papers: {}, u: { ...shared, uTint: tint, uLight: light, uIn: enter, uPixel: { value: .001 }, uWide: { value: new T.Vector2(1.6, 1) } } };
     this.warm = Array.from({ length: 6 }, () => new T.Vector4(0, 0, 0, 0));
-    const m = new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, uniforms: { ...shared, uWarm: { value: this.warm } }, vertexShader: `varying vec2 vAt; void main(){vAt=(modelMatrix*vec4(position,1.)).xz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-      fragmentShader: `${PAINT} uniform vec4 uWarm[6]; uniform float uTime,uReveal,uPulse; varying vec2 vAt; float field(vec2 p){float s=0.;for(int i=0;i<6;i++){vec2 d=p-uWarm[i].xy;s+=uWarm[i].z*exp(-dot(d,d)/uWarm[i].w);}return s+.035*sin(p.x*1.3+uTime*.22)+.035*cos(p.y*1.1-uTime*.17);}
+    const m = new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, uniforms: { ...shared, uTint: tint, uLight: light, uIn: enter, uWarm: { value: this.warm } }, vertexShader: `varying vec2 vAt; void main(){vAt=(modelMatrix*vec4(position,1.)).xz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+      fragmentShader: `${PAINT}${TINT} uniform float uLight,uIn; uniform vec4 uWarm[6]; uniform float uTime,uReveal,uPulse; varying vec2 vAt; float field(vec2 p){float s=0.;for(int i=0;i<6;i++){vec2 d=p-uWarm[i].xy;s+=uWarm[i].z*exp(-dot(d,d)/uWarm[i].w);}return s+.035*sin(p.x*1.3+uTime*.22)+.035*cos(p.y*1.1-uTime*.17);}
         void main(){float r=length(vAt);float h=field(vAt);float k=h*11.-uTime*.16;float w=fwidth(k)+.0001;float l=1.-smoothstep(0.,1.6,abs(fract(k)-.5)/w*1.);float major=1.-smoothstep(0.,1.8,abs(fract(k/4.)-.5)/(w/4.));
-        float fade=smoothstep(7.5,1.2,r)*smoothstep(-1.,3.,uReveal*2.-r*.5);vec3 c=paint(.16+h*.85)*(l*.16+major*.3+h*.07);c+=paint(.85)*exp(-pow((r-uPulse)*2.4,2.))*smoothstep(7.,.5,uPulse)*(.10+l*.6);gl_FragColor=vec4(c*fade,1.);}` });
+        float fade=smoothstep(7.5,1.2,r)*smoothstep(-1.,3.,uReveal*2.-r*.5);vec3 c=tone(.16+h*.85)*(l*.16+major*.3+h*.07);c+=tone(.85)*exp(-pow((r-uPulse)*2.4,2.))*smoothstep(7.,.5,uPulse)*(.10+l*.6);gl_FragColor=vec4(c*fade*uLight*uIn,1.);}` });
     const p = new T.Mesh(new T.PlaneGeometry(18, 18, 1, 1), m); p.rotation.x = -Math.PI / 2; p.position.y = -1.25;
-    this.world.add(p);
+    this.world.add(p); this.contours = p; p.renderOrder = -20;
     const n = 260, a = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) { a[i * 3] = (Math.random() - .5) * 13; a[i * 3 + 1] = Math.random() * 5 - 1.2; a[i * 3 + 2] = (Math.random() - .5) * 11; }
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(a, 3));
-    this.dust = new T.Points(g, new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, uniforms: { ...shared, uScale: { value: 1 } }, vertexShader: `uniform float uTime,uScale; varying float vA; void main(){vec3 p=position;p.y=mod(p.y+uTime*(.03+.05*fract(p.x*9.))+1.2,5.)-1.2;p.x+=sin(uTime*.2+p.z)*.15;vec4 v=modelViewMatrix*vec4(p,1.);vA=smoothstep(-1.2,.2,p.y)*smoothstep(3.8,1.5,p.y)*(.3+.7*fract(p.z*7.));gl_Position=projectionMatrix*v;gl_PointSize=uScale*14./-v.z;}`,
-      fragmentShader: `${PAINT} uniform float uReveal; varying float vA; void main(){float f=smoothstep(.5,.1,length(gl_PointCoord-.5));gl_FragColor=vec4(paint(.55)*f*vA*.4*smoothstep(0.,3.,uReveal),1.);}` }));
+    this.dust = new T.Points(g, new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, uniforms: { ...shared, uTint: tint, uScale: { value: 1 } }, vertexShader: `uniform float uTime,uScale; varying float vA; void main(){vec3 p=position;p.y=mod(p.y+uTime*(.03+.05*fract(p.x*9.))+1.2,5.)-1.2;p.x+=sin(uTime*.2+p.z)*.15;vec4 v=modelViewMatrix*vec4(p,1.);vA=smoothstep(-1.2,.2,p.y)*smoothstep(3.8,1.5,p.y)*(.3+.7*fract(p.z*7.));gl_Position=projectionMatrix*v;gl_PointSize=uScale*14./-v.z;}`,
+      fragmentShader: `${PAINT}${TINT} uniform float uReveal; varying float vA; void main(){float f=smoothstep(.5,.1,length(gl_PointCoord-.5));gl_FragColor=vec4(tone(.55)*f*vA*.4*smoothstep(0.,3.,uReveal),1.);}` }));
     this.world.add(this.dust);
   }
 
@@ -320,8 +342,8 @@ export class Scene {
     if (this.body) this.world.remove(this.body);
     [...this.links, ...this.work || [], ...this.flows || [], ...this.breath || []].forEach(l => this.world.remove(l.stream.points));
     this.parts = {}; this.links = []; this.flows = []; this.layers = []; this.fans = []; this.air = []; this.breath = []; this.work = []; this.easel = null;
-    const P = PRODUCTS[info.product], K = P || KINDS[kind] || KINDS.laptop, body = this.body = new T.Group(), _ = this.stance = null, board = this.board = new T.Group(), line = rim(.3, .8), hot = rim(.62, .8);
-    if (P) kind = P.kind;
+    const P = PRODUCTS[info.product] || (kind === 'handheld' ? HANDHELD : null), K = P || KINDS[kind] || KINDS.laptop, body = this.body = new T.Group(), _ = this.stance = null, board = this.board = new T.Group(), line = rim(.3, .8), hot = rim(.62, .8);
+    if (P) kind = P.kind || kind;
     this.kind = KINDS[kind] ? kind : 'laptop'; this.product = P || null; this.stand = !!K.stand; const box = kind === 'desktop' || kind === 'tower';
     this.world.add(body); body.add(board); this.board = board; this.keys = {}; this.rings = []; this.sticks = {}; this.glassSpot = null; this.finger = this.wheel = this.glass = this.print = this.places = null;
     const [W, D] = K.size;
@@ -551,10 +573,12 @@ export class Scene {
     const strong = rim(.6, 1.15), fine = rim(.5, .8), glow = rim(.72, 1.7), dark = ink(), darker = ink(.6), round3 = ink(1, 1.1);
     for (const m of [strong, fine, glow]) m.side = T.DoubleSide;
     body.rotation.set(0, 0, 0); body.position.y = 0;
-    const EDGE = [[164, 22.4], [130, 32], [89, 46.6], [61, 59.6], [50, 68], [42, 78], [36, 90]]; // the top of the controllers, where LB and RB begin
+    const any = !!this.product.any, flip = list => list.map(([x, y]) => [999 - x, y]).reverse(), soften = list => new T.CatmullRomCurve3(list.map(([x, y]) => V(x, 0, y)), false, 'centripetal').getPoints(44).map(p => [p.x, p.z]);
+    const EDGE = any ? [[150, 21.6], [120, 24], [80, 35], [48, 55], [26, 85], [16, 118]] : [[164, 22.4], [130, 32], [89, 46.6], [61, 59.6], [50, 68], [42, 78], [36, 90]]; // the top of the controllers, where LB and RB begin
     this.places = (at, front) => { const x = at.x / S + 499.5, y = at.z / S + 224; 
+      if (any && (y > 446 ? x > 150 && x < 849 : y > 427 && x > 176 && x < 824)) return null;
       if (front === 'rim') { const side = Math.min(x, 999 - x), n = EDGE.findIndex(p => p[0] <= side); return side < 40 || n === 0 && y < 32 || n > 0 && y < EDGE[n][1] + (EDGE[n - 1][1] - EDGE[n][1]) * (side - EDGE[n][0]) / (EDGE[n - 1][0] - EDGE[n][0]) + 10 ? 'rim' : null; }
-      return x < 20 || x > 980 || y < 8 || y > 440 ? null : x < 176 || x > 824 ? 'pad' : front ? 'screen' : 'back'; };
+      return x < (any ? 8 : 20) || x > (any ? 991 : 980) || y < 8 || y > (any ? 454 : 440) ? null : x < 176 || x > 824 ? 'pad' : front ? 'screen' : 'back'; };
     const draw = (to, list, y, width = .008, closed = true, material = fine) => { const m = new T.Mesh(pen(P(list), width, closed), material); m.position.y = y; to.add(m); return m; };
     const circle = (x, y, r, n = 48) => Array.from({ length: n }, (_, i) => [x + r * Math.cos(i / n * 2 * Math.PI), y + r * Math.sin(i / n * 2 * Math.PI)]);
     const round = (x, y, w, h, r) => [[x + w - r, y + r, -90], [x + w - r, y + h - r, 0], [x + r, y + h - r, 90], [x + r, y + r, 180]].flatMap(([cx, cy, from]) => Array.from({ length: 6 }, (_, i) => { const a = (from + i * 18) * Math.PI / 180; return [cx + r * Math.cos(a), cy + r * Math.sin(a)]; }));
@@ -566,19 +590,20 @@ export class Scene {
     const slab = list => { const g = new T.ExtrudeGeometry(new T.Shape(list.map(([x, h]) => new T.Vector2(X(x), h))), { depth: Z(427) - Z(21), bevelEnabled: false }); g.translate(0, 0, Z(21)); return g; };
     // the back: the shell, the grille of the fan across the top, the kickstand over most of the rest
     const frame = round(176, 21, 648, 406, 5);
-    const back = layer(new T.Group(), -.12, -.5); back.add(new T.Mesh(slab([[176, .05], [194, .05], [213, -.03], [787, -.03], [806, .05], [824, .05], [824, .07], [806, .07], [787, .03], [213, .03], [194, .07], [176, .07]]), darker));
-    { const low3 = [[176, .048], [194, .048], [213, -.032], [787, -.032], [806, .048], [824, .048]], run = (list, material = fine, width = .0045) => back.add(new T.Mesh(new T.TubeGeometry(list.slice(1).reduce((path, p, i) => (path.add(new T.LineCurve3(list[i], p)), path), new T.CurvePath()), list.length * 6, width, 5), material));
+    const back = layer(new T.Group(), -.12, -.5); back.add(new T.Mesh(slab(any ? [[176, -.02], [824, -.02], [824, .03], [176, .03]] : [[176, .05], [194, .05], [213, -.03], [787, -.03], [806, .05], [824, .05], [824, .07], [806, .07], [787, .03], [213, .03], [194, .07], [176, .07]]), darker));
+    { const low3 = any ? [[176, -.022], [824, -.022]] : [[176, .048], [194, .048], [213, -.032], [787, -.032], [806, .048], [824, .048]], run = (list, material = fine, width = .0045) => back.add(new T.Mesh(new T.TubeGeometry(list.slice(1).reduce((path, p, i) => (path.add(new T.LineCurve3(list[i], p)), path), new T.CurvePath()), list.length * 6, width, 5), material));
       for (const y of [21, 427]) run(low3.map(([x, h]) => V(X(x), h, Z(y))), strong);
       for (const [x, h] of low3) run([V(X(x), h, Z(21)), V(X(x), h, Z(427))], strong); }
     for (let i = 0; i < 11; i++) for (const y of [-.034, .034]) draw(back, [[216, 68 + i * 10.5], [742, 68 + i * 10.5]], y, .006, false, fine);
     draw(back, round(751, 67, 26, 106, 3), -.034, .007, true, fine);
-    const kick = round(225, 208, 550, 217, 5), stand = layer(new T.Group(), -.2, -.75); stand.add(new T.Mesh(block(kick, -.006, .006), darker)); for (const y of [-.008, .008]) draw(stand, kick, y, .009, true, strong);
+    if (any) { for (const s of [0, 1]) for (let i = 0; i < 9; i++) { const l = [[236 + i * 19, 330], [252 + i * 19, 372]]; draw(back, s ? flip(l) : l, -.034, .007, false, fine); } for (const [x, y] of [[196, 44], [803, 44], [196, 404], [803, 404], [499.5, 404]]) draw(back, circle(x, y, 5, 16), -.034, .006, true, fine); }
+    const kick = round(225, 208, 550, 217, 5), stand = any ? null : layer(new T.Group(), -.2, -.75); if (stand) { stand.add(new T.Mesh(block(kick, -.006, .006), darker)); for (const y of [-.008, .008]) draw(stand, kick, y, .009, true, strong); }
     // the front: only its lines, so that everything inside is seen through it. The screen is 189.5 x 118.4 mm
-    const glass = layer(new T.Group(), .1, .7); draw(glass, frame, 0, .013, true, strong); draw(glass, round(203, 39, 593, 370, 4), 0, .007, true, fine);
-    const trace = this._screen(1.895, 1.184); trace.position.y = -.002; glass.add(trace);
+    const glass = layer(new T.Group(), .1, .7); if (any) for (const y of [21, 427]) draw(glass, [[176, y], [824, y]], 0, .013, false, strong); else draw(glass, frame, 0, .013, true, strong); draw(glass, any ? round(204, 57, 591, 334, 4) : round(203, 39, 593, 370, 4), 0, .007, true, fine);
+    const trace = this._screen(1.895, any ? 1.066 : 1.184); trace.position.y = -.002; glass.add(trace);
     this.glassSpot = at(new T.Object3D(), .62, .013, -.3); glass.add(this.glassSpot); // where the line of the screen ends
     // what holds front and back together at the corners
-    const side = new T.Mesh(slab([[176, -.07], [194, -.07], [213, -.15], [787, -.15], [806, -.07], [824, -.07], [824, .1], [176, .1]]), shell(.5, .7)); layer(side, 0, 0);
+    const side = new T.Mesh(slab(any ? [[176, -.14], [824, -.14], [824, .1], [176, .1]] : [[176, -.07], [194, -.07], [213, -.15], [787, -.15], [806, -.07], [824, -.07], [824, .1], [176, .1]]), shell(.5, .7)); layer(side, 0, 0);
 
     /** A face of the machine to draw on, in the same points as the rest: `right` is the right of whoever reads it, `out` is where it looks. */
     const face = (to, x, height, y, right, out) => { const u = V(...right).normalize(), n = V(...out).normalize(), g = new T.Group(); g.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(u, n, V(0, 0, 0).crossVectors(u, n))); g.position.set(X(x), height, Z(y)); to.add(g); return g; };
@@ -601,7 +626,7 @@ export class Scene {
       list.forEach((p, i) => { const a = list[(i - 1 + n) % n], b = list[(i + 1) % n], bend = Math.abs(Math.atan2((p[0] - a[0]) * (b[1] - p[1]) - (p[1] - a[1]) * (b[0] - p[0]), (p[0] - a[0]) * (b[0] - p[0]) + (p[1] - a[1]) * (b[1] - p[1]))); if (bend > .4) wire(to, [V(foot[i][0] * S, .003, foot[i][1] * S), V(p[0] * S, high + .002, p[1] * S)], .0028); });
     };
     const low = (to, x, height, y) => face(to, x, height, y, [-1, 0, 0], [0, -1, 0]);  // what is read from behind
-    write(low(stand, 500, -.012, 321), 'LEGION', 2.7, 0, 0, .010);
+    if (stand) write(low(stand, 500, -.012, 321), 'LEGION', 2.7, 0, 0, .010);
 
     // the top edge, from the maker's own view of it: volume, USB-C, the card; the air, the headphones and the power button
     // where the maintenance manual of the 83E1 has it (figures 18 to 20): the blower in its housing, the fins of the cooler, the outlet of the top edge
@@ -620,17 +645,18 @@ export class Scene {
     mark(top, circle(along(792), -12, 14, 36), .012, true, glow); mark(top, [[along(792), -18], [along(792), -12]], .006, false); mark(top, Array.from({ length: 13 }, (_, i) => { const a = (-50 + i * 280 / 12) * Math.PI / 180; return [along(792) + 6 * Math.cos(a), -12 + 6 * Math.sin(a)]; }), .006, false);
     for (const from of [204, 725]) for (let i = 0; i < 9; i++) mark(top, [[along(from + i * 9) - 3, 18 + i % 2 * 7], [along(from + i * 9) + 3, 18 + i % 2 * 7]], .005, false, fine);
     // the bottom edge: the other USB-C, and where a nail opens the stand
-    const foot = face(side, 499.5, -.025, 428.2, [1, 0, 0], [0, 0, 1]); mark(foot, round(240 - 499.5 - 14, -20, 28, 10, 5), .008); mark(foot, [[-33, 37], [-27, 31], [27, 31], [33, 37]], .007, false);
+    const foot = face(side, 499.5, -.025, 428.2, [1, 0, 0], [0, 0, 1]); mark(foot, round(240 - 499.5 - 14, -20, 28, 10, 5), .008); if (!any) mark(foot, [[-33, 37], [-27, 31], [27, 31], [33, 37]], .007, false);
 
-    const LEFT = [[176, 21], [164, 22], [130, 32], [89, 47], [61, 60], [50, 68], [42, 78], [36, 90], [31, 102], [31, 346], [36, 358], [42, 370], [50, 380], [61, 388], [89, 401], [130, 416], [164, 426], [176, 427]];
-    const RIGHT = [[824, 21], [836, 21], [846, 24], [905, 44], [940, 59], [950, 66], [957, 74], [962, 82], [966, 95], [968, 110], [968, 338], [966, 353], [962, 366], [957, 374], [950, 382], [940, 389], [905, 404], [846, 424], [836, 427], [824, 427]];
+    const round7 = any && soften([[176, 21], [150, 21.6], [120, 24], [80, 35], [48, 55], [26, 85], [14, 126], [10, 176], [12, 232], [18, 300], [30, 362], [50, 414], [76, 442], [104, 446], [130, 437], [154, 429], [176, 427]]);
+    const LEFT = any ? round7 : [[176, 21], [164, 22], [130, 32], [89, 47], [61, 60], [50, 68], [42, 78], [36, 90], [31, 102], [31, 346], [36, 358], [42, 370], [50, 380], [61, 388], [89, 401], [130, 416], [164, 426], [176, 427]];
+    const RIGHT = any ? flip(round7) : [[824, 21], [836, 21], [846, 24], [905, 44], [940, 59], [950, 66], [957, 74], [962, 82], [966, 95], [968, 110], [968, 338], [966, 353], [962, 366], [957, 374], [950, 382], [940, 389], [905, 404], [846, 424], [836, 427], [824, 427]];
     const TOP = .1, up = TOP + .004;
     // behind each one, the grip the palm closes around: half a round bar that goes on from the trigger down to the bottom edge
-    const RIM = -.045, DEEP = .285, HALF = 72.5, bulge = u => (1 - Math.min(1, Math.abs(u)) ** 2.3) ** (1 / 2.3);
+    const RIM = -.045, DEEP = any ? .25 : .285, HALF = any ? 77 : 72.5, MID = any ? [93, 906] : [103.5, 896], bulge = u => (1 - Math.min(1, Math.abs(u)) ** 2.3) ** (1 / 2.3);
     const MEET = 87, waist = y => { const d = y - MEET, ease = (a, b) => { const t = Math.min(1, Math.max(0, (d - a) / (b - a))); return t * t * (3 - 2 * t); }; return 1 - .20 * ease(13, 36) + .11 * ease(36, 95) - .10 * ease(215, 340); }; // a collar, the waist for the finger, the swell for the palm
     const pad = (shape, middle) => {
-      const g = new T.Group(), curve = (x, y = MEET) => RIM - DEEP * bulge((x - middle) / HALF) * waist(y); g.add(new T.Mesh(block(shape, RIM, TOP), dark)); draw(g, shape, up, .013, true, strong); draw(g, shape, RIM, .008, true, fine);
-      const end = x => { const d = middle < 500 ? 176 - x : x - 824; return 427 - .335 * d - 45 * Math.max(0, (d - 95) / 49) ** 2.5; }, turn = d => .72 + .28 * (1 - (1 - Math.min(1, d / 36)) ** 2.4) ** (1 / 2.4); // the heel: round on every side, no corner
+      const g = new T.Group(), curve = (x, y = MEET) => RIM - DEEP * bulge((x - middle) / HALF) * waist(y); g.add(new T.Mesh(block(shape, RIM, TOP), dark)); draw(g, shape, up, .013, !any, strong); draw(g, shape, RIM, .008, !any, fine);
+      const end = x => { if (any) { const u = middle < 500 ? x : 999 - x, low5 = round7.slice(round7.findIndex(p => p[1] > 230)); for (let i = 1; i < low5.length; i++) if (low5[i][0] >= u) { const [a, b] = [low5[i - 1], low5[i]]; return a[1] + (b[1] - a[1]) * Math.max(0, u - a[0]) / Math.max(.01, b[0] - a[0]) - 4; } return 423; } const d = middle < 500 ? 176 - x : x - 824; return 427 - .335 * d - 45 * Math.max(0, (d - 95) / 49) ** 2.5; }, turn = d => .72 + .28 * (1 - (1 - Math.min(1, d / 36)) ** 2.4) ** (1 / 2.4); // the heel: round on every side, no corner
       const N = 48, M = 56, spots = [], faces = [], rim3 = [], collar = [], foot3 = [], row = M + 5;
       for (let i = 0; i <= N; i++) {
         const x = middle - HALF * Math.cos(i / N * Math.PI), y1 = end(x), put = (y, h) => spots.push(X(x), h, Z(y));
@@ -672,11 +698,11 @@ export class Scene {
       const whole = sign > 0 ? edge : edge.slice(0, -1), cutoff = ([a, b], by) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]); return [a[0] + (b[0] - a[0]) / l * by, a[1] + (b[1] - a[1]) / l * by]; }, inner = [cutoff(whole, Math.min(6, Math.hypot(whole[1][0] - whole[0][0], whole[1][1] - whole[0][1]) * .9)), ...whole.slice(1, -1), cutoff([...whole].reverse(), 6)];
       belt(over(12.2, inner), HIGH - .020, LOW + .020, .0026);
       for (const end of [0, edge.length - 1]) for (const y of [LOW, HIGH]) wire(g, [edge, over(11.5)].map(l => V(X(l[end][0]), y, Z(l[end][1]))), .0036);
-      write(face(g, sign > 0 ? 121.5 : 877.5, .022, 20, [-75, 0, 24.2 * sign], [-24.2 * sign, 0, -75]), name + 'B', 1.8, 0, 0, .009);
+      write(face(g, ...any ? [sign > 0 ? 97 : 902, .022, 18, [-40, 0, 11 * sign], [-11 * sign, 0, -40]] : [sign > 0 ? 121.5 : 877.5, .022, 20, [-75, 0, 24.2 * sign], [-24.2 * sign, 0, -75]]), name + 'B', 1.8, 0, 0, .009);
       const second = g.children.length;
       // a hollow for the finger: it leaves from the top of the band, sinks, and comes out again along the whole rim of the grip
-      const middle = sign > 0 ? 103.5 : 896, BACK = DEEP - .004, N = 48, M = 18, spots = [], faces = [], tip = [], mouth = [];
-      const top = x => { let y = 102; for (let i = 1; i < edge.length; i++) { const [a, b] = [edge[i - 1], edge[i]]; if ((x - a[0]) * (x - b[0]) <= 0 && a[0] !== b[0]) { y = a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0]); break; } } if (y === 102 && Math.abs(x - 499.5) < 340) y = 21; const d = sign > 0 ? x - 31 : 968 - x; return Math.min(y, 102 - Math.min(24, d * 2.2)) - 7 * Math.min(1, d / 40); };
+      const middle = sign > 0 ? MID[0] : MID[1], BACK = DEEP - .004, N = 48, M = 18, spots = [], faces = [], tip = [], mouth = [];
+      const top = x => { let y = 102; for (let i = 1; i < edge.length; i++) { const [a, b] = [edge[i - 1], edge[i]]; if ((x - a[0]) * (x - b[0]) <= 0 && a[0] !== b[0]) { y = a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0]); break; } } if (y === 102 && Math.abs(x - 499.5) < 340) y = 21; const d = any ? sign > 0 ? x - 15 : 984 - x : sign > 0 ? x - 31 : 968 - x; return Math.min(y, 102 - Math.min(24, d * 2.2)) - 7 * Math.min(1, d / 40); };
       const spot = (u, t) => { const x = middle + u * HALF * .985, b = bulge(u), to = MEET - 9 - 19 * b ** 2, from = Math.min(top(x), to - 2); return [X(x), RIM - .006 - BACK * b * t, Z(from + (to - from) * t + 88 * t * (1 - t) * b)]; };
       for (let i = 0; i <= N; i++) {
         const u = -Math.cos(i / N * Math.PI), last = spot(u, 1);
@@ -712,6 +738,12 @@ export class Scene {
     };
     const key = (g, list, high = .020, width = .007) => { const xs = list.map(p => p[0]), ys = list.map(p => p[1]), cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2; knob(face(g, cx, TOP, cy, [1, 0, 0], [0, 1, 0]), list.map(([x, y]) => [x - cx, y - cy]), high, width); };
 
+    function screenLight(w, h) {
+    // what the screen gives: as bright and as warm as it is
+    const lit = new T.Mesh(new T.PlaneGeometry(w * S, h * S).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ transparent: true, opacity: 0, blending: T.AdditiveBlending, depthWrite: false, depthTest: false })); lit.raycast = () => {}; layer(lit, TOP + .02, .3); lit.position.x = X(500); lit.position.z = Z(224); this.glass = lit.material;
+    const paper = document.createElement('canvas'); paper.width = 200; paper.height = 120; const map = new T.CanvasTexture(paper), seen = new T.Mesh(lit.geometry, new T.MeshBasicMaterial({ map, transparent: true, opacity: 0, blending: T.AdditiveBlending, depthWrite: false, depthTest: false })); seen.raycast = () => {}; lit.add(seen); this.print = { paper, map, material: seen.material };
+    }
+    if (any) { this._anyKeys({ pad, shoulder, stick, named, key, draw, circle, round, turned, hot, block, knob, face, wire }, { LEFT, RIGHT, EDGE, flip, MID, TOP, up, ABC, strong, fine, dark }); screenLight.call(this, 591, 334); return; }
     // left: the stick, the Legion button, the cross, Menu and View below it
     const left = pad(LEFT, 103.5); shoulder(left, [[164, 22.4], [130, 32], [89, 46.6], [61, 59.6], [50, 68], [42, 78], [36, 90], [31, 104]], 1, 'L');
     stick(left, 78, 113, 'L3');
@@ -757,9 +789,21 @@ export class Scene {
     };
     named('M1', right, () => side3([[TOP - .01, 112], [TOP - .01, 168], [WIDE, 168], [WIDE, 120], [RIM, 112]], 'M1', 140));
     named('M2', right, () => side3([[TOP - .01, 173], [TOP - .01, 240], [.02, 252], [WIDE, 240], [WIDE, 173]], 'M2', 206));
-    // what the screen gives: as bright and as warm as it is
-    const lit = new T.Mesh(new T.PlaneGeometry(612 * S, 383 * S).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ transparent: true, opacity: 0, blending: T.AdditiveBlending, depthWrite: false, depthTest: false })); lit.raycast = () => {}; layer(lit, TOP + .02, .3); lit.position.x = X(500); lit.position.z = Z(224); this.glass = lit.material;
-    const paper = document.createElement('canvas'); paper.width = 200; paper.height = 120; const map = new T.CanvasTexture(paper), seen = new T.Mesh(lit.geometry, new T.MeshBasicMaterial({ map, transparent: true, opacity: 0, blending: T.AdditiveBlending, depthWrite: false, depthTest: false })); seen.raycast = () => {}; lit.add(seen); this.print = { paper, map, material: seen.material };
+    screenLight.call(this, 612, 383);
+  }
+
+  /** The controls of a handheld that is no one in particular, with the same hand that drew the Legion Go. */
+  _anyKeys({ pad, shoulder, stick, named, key, draw, circle, round, turned, hot, block }, { LEFT, RIGHT, EDGE, flip, MID, TOP, up, ABC, strong, fine, dark }) {
+    const left = pad(LEFT, MID[0]), right = pad(RIGHT, MID[1]); shoulder(left, EDGE, 1, 'L'); shoulder(right, flip(EDGE), -1, 'R');
+    stick(left, 92, 124, 'L3'); stick(right, 890, 236, 'R3');
+    const W = 12, L = 36, cx = 109, cy = 236, move = list => list.map(([x, y]) => [x + cx, y + cy]), bend = (x, y, r, from, to) => Array.from({ length: 5 }, (_, i) => { const a = (from + (to - from) * i / 4) * Math.PI / 180; return [x + r * Math.cos(a), y + r * Math.sin(a)]; });
+    const arm = [...bend(-W - 3, -W - 3, 3, 90, 0), ...bend(-W + 4, -L + 4, 4, 180, 270), ...bend(W - 4, -L + 4, 4, 270, 360)];
+    key(left, move([0, 90, 180, 270].flatMap(turn => turned(arm, 0, 0, turn))), .026); draw(left, circle(cx, cy, 8, 28), TOP + .029, .005, true, fine);
+    for (const [name, turn] of [['UP', 0], ['RIGHT', 90], ['DOWN', 180], ['LEFT', 270]]) { const of = move(turned([[-W, -W], [-W, -L + 4], [-W + 4, -L], [W - 4, -L], [W, -L + 4], [W, -W], [0, -4]], 0, 0, turn)), lit = new T.Group(); for (const [y, w] of [[TOP + .034, .011], [TOP + .004, .008]]) draw(lit, of, y, w, true, strong); lit.add(new T.Mesh(block(of, TOP + .002, TOP + .034), dark)); hot(name, left, 0, 0, [lit]); this.keys[name].pieces = []; }
+    for (const [name, x, y] of [['Y', 890, 90], ['X', 862, 118], ['B', 918, 118], ['A', 890, 146]]) named(name, right, () => { key(right, circle(x, y, 13, 32), .018); for (const stroke of ABC[name]) draw(right, stroke.map(([a, b]) => [x + a, y + b]), TOP + .024, .007, false, strong); });
+    for (const [name, g, x, y] of [['VIEW', left, 152, 62], ['MENU', right, 847, 62], ['LL', left, 158, 176], ['LR', right, 841, 176]]) named(name, g, () => key(g, round(x - 10, y - 6, 20, 12, 5.9), .016));
+    for (let i = 0; i < 6; i++) { const slit = [[70 + i * 13, 330 + i * 2], [62 + i * 13, 362 + i * 2]]; draw(left, slit, up, .006, false, fine); draw(right, flip(slit), up, .006, false, fine); } // the speakers
+    named('Y1', left, () => left.on(round(118, 206, 34, 82, 9), .02, 'M2', .95)); named('Y3', right, () => right.on(round(847, 206, 34, 82, 9), .02, 'M1', .95));
   }
 
   /** ASUS ROG Flow Z13 (2022): the tablet with its kickstand, and the keyboard cover lying in front of it (ASUS spec sheet). */
@@ -894,6 +938,7 @@ export class Scene {
     this.sized = [w, h, ratio].join();
     this.gl.setPixelRatio(ratio); this.gl.setSize(w, h, false); this.composer.setPixelRatio(ratio); this.composer.setSize(w, h);
     this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
+    this.behind.u.uWide.value.set(w / h, 1); this.behind.u.uPixel.value = 1 / (h * ratio);
     this.dust.material.uniforms.uScale.value = h * ratio / 800; this.links.forEach(l => { l.stream.u.uScale.value = h * ratio / 800; }); [...this.breath || [], ...this.work || [], ...this.flows || []].forEach(one => { one.stream.u.uScale.value = h * ratio / 800; });
   }
 
@@ -908,17 +953,19 @@ export class Scene {
     if (this.quality === this.whole && this.samples) for (const target of [this.composer.renderTarget1, this.composer.renderTarget2]) { target.samples = this.samples; target.dispose(); }
   }
 
-  frame(dt) {
+  /** `real` is the time that went by: without movement `dt` is long, and everything is at once where it goes. */
+  frame(dt, real = dt) {
     const t = shared.uTime.value += this.motion ? dt : 0, soft = k => 1 - Math.exp(-dt * k);
     melt(soft(3)); const stops = all(); shared.uPalette.value.forEach((v, n) => v.set(...stops.slice(n * 3, n * 3 + 3).map(c => c * c))); // to linear light
-    const back = color(.02); this.ground.setRGB(back[0] * .006, back[1] * .006, back[2] * .010); this.gl.setClearColor(this.ground, 1);
+    this.behind.u.uIn.value += (1 - this.behind.u.uIn.value) * soft(2.2);
+    const back = this.own ? [1, 3, 5].map(i => parseInt(this.own.slice(i, i + 2), 16) / 255 * .35) : color(.02); this.ground.setRGB(back[0] * .006, back[1] * .006, back[2] * .010); this.gl.setClearColor(this.ground, 1);
     this.revealed += dt; shared.uReveal.value = this.motion ? -3.2 + Math.min(1, this.revealed / 2.4) ** 1.3 * 9 : 9;
     if (shared.uPulse.value < 20) shared.uPulse.value += dt * 5.5;
     CASE.value += ((this.aim ? .16 : 1) - CASE.value) * soft(3);
     this.open += (this.openGoal - this.open) * soft(2.6);
     for (const l of this.layers) l.position.y = l.userData.y + l.userData.gap * this.open;
     const breathe = this.motion ? Math.sin(t * .7) * .035 : 0; this.body.position.y = ({ desktop: .35, tower: .62, allinone: .55 }[this.kind] ?? -.05) + breathe;
-    const body = this.body, pivot = V(0, 0, 0); this.calm = this.held ? 0 : this.calm + dt;
+    const body = this.body, pivot = V(0, 0, 0); this.calm = this.held ? 0 : this.calm + real;
     this.stance ||= body.quaternion.clone(); body.quaternion.copy(this.stance); body.position.x = body.position.z = 0;
     if (this.aim && this.parts[this.aim]) this.parts[this.aim].anchor.getWorldPosition(pivot); else pivot.set(0, { laptop: .62, tower: .5, desktop: .25, allinone: .35 }[this.kind] ?? (this.product?.back ? body.position.y : .08), this.kind === 'tablet' ? .4 : 0);
     const shows = this.motion && !this.parked && !this.held && this.whole && this.product?.back && this.calm > 10; if (!shows) this.turning = null;
