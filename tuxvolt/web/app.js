@@ -329,7 +329,7 @@ function powerBlocks(c, only = null) {
   const want = kind => !only || only.includes(kind);
   return [each(block(_('power_title'), el('small', { className: 'tag', textContent: 'PowerStation' }), el('p', { className: 'note', textContent: c.said || '' }),
     want('tdp') && v.tdp != null && slider('tdp', _('tdp'), Math.round(v.tdp), Math.round(v.min || 3), Math.round(v.max || 30), 'W'),
-    want('tdp') && v.max_boost > 0 && slider('boost', _('tdp_boost'), Math.round(v.boost || 0), 0, Math.round(v.max_boost), 'W'),
+    want('tdp') && (v.max_boost > 0 || v.boost != null) && slider('boost', _('tdp_boost'), Math.round(v.boost || 0), 0, Math.round(v.max_boost), 'W'),
     want('tdp') && v.profile && el('div', { className: 'rule' }, el('b', { textContent: _('ps_profile') }), choice(v.profiles || [], v.profile, x => set('profile', x), x => _({ 'low-power': 'power-saver', 'power-saving': 'power-saver', 'max-performance': 'performance', custom: 'ps_custom' }[x] || x))),
     want('tdp') && v.throttle != null && slider('throttle', _('ps_throttle'), Math.round(v.throttle), 60, 100, '°C'),
     want('cpu') && v.cpu_boost != null && el('div', { className: 'rule line' }, el('b', { textContent: _('cpu_boost') }), toggle(v.cpu_boost, on => set('cpu_boost', on))),

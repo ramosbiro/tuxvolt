@@ -1,6 +1,9 @@
 """PowerStation (ShadowBlip), the performance daemon of Bazzite and ChimeraOS handhelds: power limit (TDP) and boost of
 the chip, its power profile and thermal limit, turbo and SMT of the processor. Any user of the session may ask it, as
 the Steam menu does through steamos-manager. TuxVolt asks the same daemon, so the two never fight."""
+import glob
+import os
+
 from gi.repository import Gio, GLib
 
 NAME, CPU, GPU = "org.shadowblip.PowerStation", "/org/shadowblip/Performance/CPU", "/org/shadowblip/Performance/GPU"
@@ -13,6 +16,25 @@ def _bus():
 
 def _all(path, interface):
     return _bus().call_sync(NAME, path, "org.freedesktop.DBus.Properties", "GetAll", GLib.Variant("(s)", (interface,)), None, 0, 3000, None).unpack()[0]
+
+
+def boost_top(tdp, declared, now, root="/sys/class/firmware-attributes"):
+    """How far the boost goes. PowerStation says 5 on a Legion Go that leaves the factory with more; what is in use cannot be
+    the top either, or it would shrink with each step down. The firmware knows: the short limit is tdp + boost, and
+    PowerStation makes the instant one a quarter higher."""
+    tops = []
+    for name, share in (("ppt_pl2_sppt", 1), ("ppt_pl3_fppt", 1.25)):
+        for path in glob.glob(os.path.join(root, "*/attributes", name, "max_value")):
+            try:
+                with open(path, encoding="utf-8") as file:
+                    tops.append(int(file.read()) / share - (tdp or 0))
+            except (OSError, ValueError):
+                pass
+    _seen[0] = max(_seen[0], now or 0)  # without the firmware: the highest there was since it opened
+    return max(int(min(tops)), now or 0, 0) if tops else max(declared or 0, _seen[0])
+
+
+_seen = [0]
 
 
 def read():
@@ -29,7 +51,7 @@ def read():
             pick = lambda *names: next((tdp[n] for n in names if n in tdp), None)  # noqa: E731 -- MinTDP in the docs, MinTdp on a Legion Go
             profiles = list(pick("PowerProfilesAvailable") or PROFILES)
             found = {"card": card, "name": info.get("Device") or info.get("Name", ""), "tdp": pick("TDP"), "min": pick("MinTdp", "MinTDP"), "max": pick("MaxTdp", "MaxTDP"), "boost": pick("Boost"),
-                     "max_boost": max(pick("MaxBoost") or 0, pick("Boost") or 0), "profile": pick("PowerProfile"), "profiles": profiles + (["custom"] if pick("PowerProfile") == "custom" and "custom" not in profiles else []),
+                     "max_boost": boost_top(pick("TDP"), pick("MaxBoost"), pick("Boost")), "profile": pick("PowerProfile"), "profiles": profiles + (["custom"] if pick("PowerProfile") == "custom" and "custom" not in profiles else []),
                      "throttle": pick("ThermalThrottleLimitC"), "manual_clock": info.get("ManualClock"), "clock": info.get("ClockValueMhzMax"), "clock_low": info.get("ClockLimitMhzMin"), "clock_high": info.get("ClockLimitMhzMax")}
             break
         if not found:

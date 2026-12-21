@@ -8,6 +8,7 @@ import unittest
 from tuxvolt import controls, i18n
 from tuxvolt.__main__ import without_overlay
 from tuxvolt.config import Config
+from tuxvolt.powerstation import boost_top
 from tuxvolt.facts import disk_size, size
 from tuxvolt.update import newest, numbers
 
@@ -60,6 +61,16 @@ class SmallThings(unittest.TestCase):
         sums = "a" * 64 + "  tuxvolt_0.2.0_all.deb\n" + "b" * 64 + "  tuxvolt-0.2.0-1.noarch.rpm\n"
         self.assertEqual(newest(sums, "rpm"), ("0.2.0", "tuxvolt-0.2.0-1.noarch.rpm", "b" * 64))
         self.assertGreater(numbers("0.10.0"), numbers("0.9.9"))
+
+    def test_the_top_of_the_boost_does_not_shrink(self):
+        with tempfile.TemporaryDirectory() as root:
+            self.assertEqual([boost_top(20, 5, now, root) for now in (12, 11, 10)], [12, 12, 12])
+            for name, top in (("ppt_pl2_sppt", 35), ("ppt_pl3_fppt", 41)):
+                os.makedirs(os.path.join(root, "x/attributes", name))
+                with open(os.path.join(root, "x/attributes", name, "max_value"), "w", encoding="utf-8") as file:
+                    file.write(f"{top}\n")
+            self.assertEqual([boost_top(20, 5, now, root) for now in (12, 10, 0)], [12, 12, 12])
+            self.assertEqual([boost_top(tdp, 5, 0, root) for tdp in (15, 30, 35)], [17, 2, 0])
 
     def test_the_overlay_of_steam_stays_out(self):
         self.assertEqual(without_overlay("/a/steamrt64/gameoverlayrenderer.so:/a/steamrt32/gameoverlayrenderer.so"), "")
