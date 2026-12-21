@@ -734,7 +734,7 @@ function receive(message) {
   if (message.stopped) toast(_(message.stopped.worked ? 'asked_to_end' : 'could_not_end', message.stopped.name));
 }
 
-let last = performance.now(), slow = 0, skip = 0, resized = false, shape = 0;
+let last = performance.now(), pace = 0, heavy = 0, easy = 0, room = 4, skip = 0, resized = false, shape = 0;
 /** In the same frame that draws: a canvas that changes size is empty until the next drawing, and the page would blink. */
 function fit() {
   resized = false; scene.side = innerWidth > 760 && innerWidth > innerHeight ? parseFloat(getComputedStyle(body).getPropertyValue('--side')) / innerWidth : null; scene.resize(); if (!now) return;
@@ -748,8 +748,12 @@ function frame(time) {
   else if (document.hidden || bridge && (!document.hasFocus() || now?.battery?.state === 'discharging' && scene.calm > 5) && !scene.held && !scene.fixed && (skip ^= 1)) return; // half as often on battery, or behind another window
   if (hello?.fingers && !resized && !scene.held && !(testing && scene.follow) && time - last < (scene.calm > 1.2 && scene.revealed > 4 ? 31 : 12)) return; // a handheld: the picture must not spend what the games need
   last = time; if (!now) return;
-  const resting = hello?.fingers && scene.calm > 1; if (!resting) slow += (dt - slow) * .12; if (!scene.fixed && !resting && // slow on purpose is not slow
-    slow > .042 && scene.quality > .5 && scene.revealed > 1.5) { scene.lighter(); slow = .02; scene.resize(); } // a modest card gets a lighter picture
+  const resting = hello?.fingers && scene.calm > 1; pace += (dt - pace) * .12; // slow on purpose is not slow
+  if (!scene.fixed && scene.revealed > 1.5) { // a modest card gets a lighter picture, but only when it lasts; and it comes back whole once there is room
+    heavy = !resting && pace > .042 ? heavy + dt : 0; easy = pace < (resting ? .042 : .028) ? easy + dt : 0;
+    if (heavy > 2.5 && scene.quality > (hello?.fingers ? .75 : .5)) { scene.lighter(); heavy = easy = 0; room *= 2; pace = .02; scene.resize(); }
+    else if (easy > room && scene.quality < scene.whole) { scene.fuller(); heavy = easy = 0; scene.resize(); }
+  }
   scene.frame(dt); glideAll(dt); connect(); if (view !== 'machine') refresh?.frame?.(); if (still < 60) { tint(); still++; }
 }
 addEventListener('resize', () => { resized = true; });

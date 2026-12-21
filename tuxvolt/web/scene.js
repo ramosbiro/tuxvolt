@@ -194,7 +194,7 @@ export class Scene {
     this.bloom = new UnrealBloomPass(new T.Vector2(256, 256), .5, .5, .2);
     this.composer.addPass(this.bloom);
     this.composer.addPass(new OutputPass());
-    this.quality = soft ? .75 : 1; this.fixed = false;
+    this.quality = this.whole = soft ? .75 : 1; this.fixed = false;
     this._floor();
     this._hand();
   }
@@ -895,7 +895,12 @@ export class Scene {
   /** For a modest card: fewer points, then no glow and no smoothing. */
   lighter() {
     this.quality -= .25; this.bloom.enabled = this.quality > .5;
-    for (const target of [this.composer.renderTarget1, this.composer.renderTarget2]) if (target.samples) { target.samples = 0; target.dispose(); }
+    for (const target of [this.composer.renderTarget1, this.composer.renderTarget2]) if (target.samples) { this.samples = target.samples; target.samples = 0; target.dispose(); }
+  }
+  /** And back again, a step at a time. */
+  fuller() {
+    this.quality = Math.min(this.whole, this.quality + .25); this.bloom.enabled = this.quality > .5;
+    if (this.quality === this.whole && this.samples) for (const target of [this.composer.renderTarget1, this.composer.renderTarget2]) { target.samples = this.samples; target.dispose(); }
   }
 
   frame(dt) {
