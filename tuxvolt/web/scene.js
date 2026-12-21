@@ -868,7 +868,7 @@ export class Scene {
     const m = this.follow && test && test.turned, aim = this.lean ||= new T.Quaternion();
     if (m) { const s = [1, -1, -1], k = (i, j) => s[i] * s[j] * m[i * 3 + j]; aim.slerp(new T.Quaternion().setFromRotationMatrix(new T.Matrix4().set(k(0, 0), k(0, 1), k(0, 2), 0, k(1, 0), k(1, 1), k(1, 2), 0, k(2, 0), k(2, 1), k(2, 2), 0, 0, 0, 0, 1)), soft(14)); }
     else aim.slerp(new T.Quaternion(), soft(8));
-    if (Math.abs(aim.w) < .99999) { this.body.quaternion.multiply(aim); this.body.updateMatrixWorld(true); }
+    if (m || Math.abs(aim.w) < .99999) { this.body.quaternion.multiply(aim); this.body.updateMatrixWorld(true); } // while it follows, always: a turn too small to count would come and go
   }
   /** Where the words about the part in sight go: [words, x, y, height, main]. */
   /** Which blocks of the memory belong to the part in sight: they stay lit, and the others go dark. 0 the programs, 1 the graphics, 2 what was read from the disk. */
