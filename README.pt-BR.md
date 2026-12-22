@@ -2,7 +2,7 @@
 
 **Veja o seu computador Linux por dentro, ao vivo.** [Site, com o programa rodando na página](https://ramosbiro.github.io/tuxvolt/?lang=pt) · [Baixar](https://github.com/ramosbiro/tuxvolt/releases/latest) · [English](README.md)
 
-![Um 2 em 1 desenhado em camadas, com processador, ventoinhas, memória e bateria no lugar](docs/shots/machine.webp)
+![Um Lenovo Legion Go desenhado a traço, com as peças aparecendo por dentro e as leituras em volta](docs/shots/machine.webp)
 
 O TuxVolt é uma central de hardware para Linux. Ele desenha em 3D a máquina em que está rodando, com as peças que ela tem de verdade, no lugar em que ficam, na cor da temperatura real, e muda o que o fabricante deixa mudar. Arraste para girar, toque numa peça e a câmera mergulha nela.
 
@@ -15,6 +15,9 @@ O TuxVolt é uma central de hardware para Linux. Ele desenha em 3D a máquina em
 - **Tudo medido**: cada núcleo do processador, placa de vídeo (NVIDIA, AMD, Intel), memória e quem usa, discos, ventoinhas, bateria, rede, processos e todo sensor que o kernel publica.
 - **Toque e controle em tudo**, também no modo game do Steam, a 60 quadros por segundo num portátil. Cores, degradês e fundos próprios. Em 18 idiomas.
 - **Educado**: a placa de vídeo que dorme para poupar bateria continua dormindo, ele mostra quanto ele próprio gasta e não envia nada a lugar nenhum. Usa só o que o Linux já oferece; o que precisa de administrador pede a senha pelo próprio sistema (polkit), ou usa o `sudo` só onde ele não pede senha.
+
+
+<p><img src="docs/shots/legion.webp" width="49%" alt="O Legion Go de costas"> <img src="docs/shots/cpu.webp" width="49%" alt="A página do processador: TDP, reforço e o total watt a watt"> <img src="docs/shots/controllers.webp" width="49%" alt="O teste dos controles"> <img src="docs/shots/controls.webp" width="49%" alt="A página da BIOS"></p>
 
 ## Instalar
 

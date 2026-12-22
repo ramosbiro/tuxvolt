@@ -2,7 +2,7 @@
 
 **See inside your Linux computer, live.** [Website, with the program running in the page](https://ramosbiro.github.io/tuxvolt/) · [Download](https://github.com/ramosbiro/tuxvolt/releases/latest) · [Português](README.pt-BR.md)
 
-![A 2-in-1 drawn in layers, with its processor, fans, memory and battery in place](docs/shots/machine.webp)
+![A Lenovo Legion Go drawn in ink, with its parts seen through it and the readings around](docs/shots/machine.webp)
 
 TuxVolt is a hardware control center for Linux. It draws the machine it runs on in 3D, with the parts it really has, where they are, in the color of their real temperature, and it changes what the maker lets change. Drag to turn it, touch a part and the camera dives into it.
 
@@ -15,6 +15,9 @@ TuxVolt is a hardware control center for Linux. It draws the machine it runs on 
 - **Everything measured**: every thread of the processor, graphics (NVIDIA, AMD, Intel), memory and who uses it, disks, fans, battery, network, processes and every sensor the kernel publishes.
 - **Touch and controller everywhere**, also in the game mode of Steam, at 60 frames a second on a handheld. Own colors, gradients and backgrounds. In 18 languages.
 - **Polite**: a graphics card that sleeps to save battery is left asleep, it shows how much it uses itself, and it sends nothing anywhere. It only uses what Linux already offers; what needs an administrator asks for the password through the system (polkit), or uses `sudo` only where it asks for no password.
+
+
+<p><img src="docs/shots/legion.webp" width="49%" alt="The Legion Go from behind"> <img src="docs/shots/cpu.webp" width="49%" alt="The processor page: power limit, boost and the total watt by watt"> <img src="docs/shots/controllers.webp" width="49%" alt="The test of the controllers"> <img src="docs/shots/controls.webp" width="49%" alt="The BIOS page"></p>
 
 ## Install
 
