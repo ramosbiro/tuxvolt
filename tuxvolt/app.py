@@ -173,7 +173,7 @@ class App(Gtk.Application):
 
     def _gear_now(self):
         """The gear plugged in, told to the page when it changes."""
-        found = _safe(gear.find, [])
+        found = _safe(lambda: gear.find(self._root), [])
         if found != getattr(self, "_gear_last", None):
             self._gear_last = found
             self.tell(gear=found)
