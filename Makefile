@@ -5,6 +5,7 @@ ID       = io.github.ramosbiro.TuxVolt
 VERSION := $(shell sed -n 's/^__version__ = "\(.*\)"/\1/p' tuxvolt/__init__.py)
 APP      = $(DESTDIR)$(DATADIR)/tuxvolt/tuxvolt
 PYTHON  ?= /usr/bin/python3
+UDEVDIR ?= /usr/lib/udev/rules.d
 
 .PHONY: site check install install-user uninstall-user deb rpm dist clean
 
@@ -30,7 +31,8 @@ ifndef NO_SYSTEM
 	chmod 755 $(DESTDIR)$(DATADIR)/tuxvolt/install-update
 	sed 's|@datadir@|$(DATADIR)|' data/asus-helper.in > $(DESTDIR)$(DATADIR)/tuxvolt/asus-helper
 	chmod 755 $(DESTDIR)$(DATADIR)/tuxvolt/asus-helper
-	install -d $(DESTDIR)$(DATADIR)/polkit-1/actions
+	install -d $(DESTDIR)$(DATADIR)/polkit-1/actions $(DESTDIR)$(UDEVDIR)
+	install -m644 data/70-tuxvolt-gear.rules $(DESTDIR)$(UDEVDIR)/70-tuxvolt-gear.rules
 	sed 's|@datadir@|$(DATADIR)|' data/$(ID).policy.in > $(DESTDIR)$(DATADIR)/polkit-1/actions/$(ID).policy
 endif
 

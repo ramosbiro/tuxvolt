@@ -1,0 +1,8 @@
+# TuxVolt: the person at the computer may talk to these ASUS ROG devices, as Armoury Crate and ROG Gear Link do on other
+# systems (lighting, buttons, DPI, actuation). Only these models; nothing for root, nothing for other users.
+# ROG Falchion Ace 75 HE (keyboard)
+KERNEL=="hidraw*", ATTRS{idVendor}=="0b05", ATTRS{idProduct}=="1c7d", TAG+="uaccess"
+KERNEL=="hidraw*", ATTRS{idVendor}=="0b05", ATTRS{idProduct}=="1c7e", TAG+="uaccess"
+# ROG Spatha X (mouse: cable and its 2.4 GHz receiver in the dock)
+KERNEL=="hidraw*", ATTRS{idVendor}=="0b05", ATTRS{idProduct}=="1977", TAG+="uaccess"
+KERNEL=="hidraw*", ATTRS{idVendor}=="0b05", ATTRS{idProduct}=="1979", TAG+="uaccess"

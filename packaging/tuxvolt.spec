@@ -44,3 +44,4 @@ make install DESTDIR=%{buildroot} PREFIX=/usr
 /usr/share/metainfo/*.xml
 /usr/share/man/man1/tuxvolt.1*
 /usr/share/polkit-1/actions/io.github.ramosbiro.TuxVolt.policy
+/usr/lib/udev/rules.d/70-tuxvolt-gear.rules

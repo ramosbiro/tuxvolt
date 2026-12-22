@@ -30,6 +30,7 @@ from .facts import facts  # noqa: E402
 from .hardware.nvidia import Nvidia  # noqa: E402
 from .i18n import _  # noqa: E402
 from .pad import Pad  # noqa: E402
+from . import gear, webhid  # noqa: E402
 from .touch import Touch  # noqa: E402
 from .sampler import Sampler  # noqa: E402
 from .update import Updater  # noqa: E402
@@ -105,7 +106,9 @@ class App(Gtk.Application):
         self.window = Gtk.ApplicationWindow(application=self, title="TuxVolt", icon_name=APP_ID)
         self.window.set_default_size(*self.config["size"])
         self.window.set_size_request(360, 420)
-        self.window.add(view)
+        self.stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.SLIDE_LEFT_RIGHT, transition_duration=220)  # the program, and the pages of the gear makers over it
+        self.stack.add_named(view, "main")
+        self.window.add(self.stack)
         self.window.connect("delete-event", lambda *_a: self.config.change(size=list(self.window.get_size())))
         self.window.connect("window-state-event", lambda _w, event: self.sampler.rest() if event.new_window_state & Gdk.WindowState.ICONIFIED else self.sampler.start())
         self.pad = Pad(lambda pads: self.tell(pads=pads))  # a controller, read from the kernel while the window is in use
@@ -113,6 +116,68 @@ class App(Gtk.Application):
         self.window.connect("notify::is-active", lambda window, _p: [one.start() if window.is_active() else one.rest() for one in (self.pad, self.touch)])
         self.window.show_all()
         self.sampler.start()
+        GLib.timeout_add_seconds(3, self._gear_now)
+
+    # ---- the pages of the gear makers (ROG Gear Link), inside the window ---------------------------
+
+    def _gear_view(self):
+        """A second page, kept apart: its own storage (so the settings of the site stay), only the ASUS pages, and WebHID
+        (webhid.py) to reach the keyboard as Chrome would."""
+        if getattr(self, "gear_view", None):
+            return self.gear_view
+        folder = os.path.join(GLib.get_user_data_dir(), "tuxvolt", "gearlink")
+        data = WebKit2.WebsiteDataManager(base_data_directory=folder, base_cache_directory=os.path.join(GLib.get_user_cache_dir(), "tuxvolt", "gearlink"))
+        context = WebKit2.WebContext.new_with_website_data_manager(data)
+        manager = WebKit2.UserContentManager()
+        manager.add_script(WebKit2.UserScript.new(webhid.HID_SHIM, WebKit2.UserContentInjectedFrames.ALL_FRAMES, WebKit2.UserScriptInjectionTime.START, None, None))
+        manager.register_script_message_handler("tuxhid")
+        view = WebKit2.WebView(web_context=context, user_content_manager=manager)
+        say = lambda js: view.evaluate_javascript(js, -1, None, None, None, None, None) if hasattr(view, "evaluate_javascript") else view.run_javascript(js, None, None, None)
+        self.hid = webhid.Bridge(say)
+        manager.connect("script-message-received::tuxhid", lambda _m, message: _safe(lambda: self.hid.ask(json.loads(message.get_js_value().to_json(0))), None))
+        view.get_settings().set_property("enable-developer-extras", bool(os.environ.get("TUXVOLT_INSPECT")))
+        view.connect("decide-policy", self._gear_decide)
+        back = Gtk.Button(label="← TuxVolt", relief=Gtk.ReliefStyle.NONE)
+        back.connect("clicked", lambda _b: self._gear_close())
+        title = Gtk.Label(label="ROG Gear Link", xalign=0)
+        bar = Gtk.Box(spacing=12, margin=6); bar.pack_start(back, False, False, 0); bar.pack_start(title, True, True, 0)
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL); box.pack_start(bar, False, False, 0); box.pack_start(view, True, True, 0)
+        box.show_all()
+        self.stack.add_named(box, "gear")
+        self.gear_view = view
+        return view
+
+    def _gear_decide(self, _view, decision, kind):
+        if kind != WebKit2.PolicyDecisionType.NAVIGATION_ACTION and kind != WebKit2.PolicyDecisionType.NEW_WINDOW_ACTION:
+            return False
+        uri = decision.get_navigation_action().get_request().get_uri()
+        if webhid.allowed(uri) and kind == WebKit2.PolicyDecisionType.NAVIGATION_ACTION:
+            return False
+        decision.ignore()
+        if uri.startswith("https://"):
+            _safe(lambda: Gtk.show_uri_on_window(self.window, uri, Gdk.CURRENT_TIME), None)  # anything else opens in the browser
+        return True
+
+    def _gear_close(self):
+        if getattr(self, "hid", None):
+            self.hid.close_all()
+        self.stack.set_visible_child_name("main")
+
+    def _do_gear_site(self, what):
+        """Opens the maker's own page for a device (now: ROG Gear Link for the Falchion keyboards)."""
+        view = self._gear_view()
+        uri = what.get("uri") or webhid.HOME
+        if webhid.allowed(uri):
+            view.load_uri(uri)
+            self.stack.set_visible_child_name("gear")
+
+    def _gear_now(self):
+        """The gear plugged in, told to the page when it changes."""
+        found = _safe(gear.find, [])
+        if found != getattr(self, "_gear_last", None):
+            self._gear_last = found
+            self.tell(gear=found)
+        return True
 
     def _reload(self):
         """The page stopped, as when a graphics driver fails: it comes back once, lighter."""
@@ -178,7 +243,8 @@ class App(Gtk.Application):
             self._heard(self.sampler.now)
         threading.Thread(target=self._read_profile, daemon=True).start()
         self._look_again(everything=True)
-
+        self._gear_last = None
+        self._gear_now()
     def _read_profile(self):
         found = _safe(lambda: profile.read(self.sampler), [])
         GLib.idle_add(self._found_profile, found)
