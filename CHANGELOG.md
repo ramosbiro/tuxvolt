@@ -2,6 +2,18 @@
 
 This project follows [semantic versioning](https://semver.org).
 
+## 0.2.0 (2026-12-22)
+
+- The whole Legion Go, front and back, from the owner's photos: triggers, grips, rear buttons, the wheel, the fan where the manual has it. It follows the hands and every finger: pinch, twist, turn.
+- Chips with the graphics inside, like the Z1 Extreme, Z2 Extreme and the Steam Deck chip, are drawn as one chip split in the middle; the processor page lights the left half, the graphics page the right one.
+- All of the performance lives in the processor page: power limit, boost with the total as a panel lit watt by watt, profile, temperature, Turbo, SMT, fixed graphics clock, FPS limit, tearing and low latency. The separate performance page is gone. Limits come from the firmware.
+- Controllers: test of every button, stick, trigger and gyroscope, calibration and remapping; where each side is (device or 2.4 GHz receiver) and its battery.
+- A BIOS page with the way into it; the battery page starts with what can be changed and tells how fast it charges.
+- Settings anew: own colors and gradients, a library of backgrounds that lie under the machine and dissolve to the sides, long lists folded in two rows.
+- Every page in cards, one option per card, technical names kept as they are, Celsius or Fahrenheit, texts in all 18 languages.
+- The controller goes row by row and reaches everything.
+- Smoother: 60 frames a second on a handheld, only what changed is drawn again, and the Steam overlay is kept out (it held the window 50 ms nine times a second, which made it flash after a while).
+
 ## 0.1.1 (2026-12-17)
 
 - Three more shapes: full tower, with up to six fans and four disks in place, mini PC and all-in-one.
