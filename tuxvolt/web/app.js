@@ -789,7 +789,7 @@ function receive(message) {
     dress(); modes(); light();
   }
   if (message.now) {
-    now = message.now; beat = performance.now();
+    now = message.now; beat = performance.now(); if ('cover' in now) scene.covered(now.cover);
     remember('cpu', now.cpu.load); remember('memory', now.memory.load); remember('battery', now.battery?.watts); now.fans.forEach((f, n) => remember('fan.' + n, f[1])); now.graphics.forEach(g => remember('gpu.' + g.card, g.load ?? 0)); now.disks.forEach(d => remember('disk.' + d.name, d.load)); now.network.forEach(n => { remember(`net.${n.name}.received`, n.received); remember(`net.${n.name}.sent`, n.sent); });
     const info = { threads: hello.cpu.threads, efficient: hello.cpu.efficient, graphics: now.graphics.map(g => g.card), joined: !!now.graphics[0]?.inside, disks: now.disks.map(d => d.name), battery: !!now.battery, net: now.network[0]?.name, fans: now.fans.length }, same = JSON.stringify(info);
     if (same !== built) { built = same; queueMicrotask(() => { poses(view); shelf(); light(); paint(); }); scene.build(form(), { ...info, product: (config.form || 'auto') === 'auto' ? hello.machine.product : null }); resized = true; }

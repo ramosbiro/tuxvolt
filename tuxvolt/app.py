@@ -163,7 +163,8 @@ class App(Gtk.Application):
 
     def _heard(self, now):
         self.history.note(now.get("battery"))
-        self.tell(now={**now, "governor": self.sampler.cpu.governor(), "cost": self.sampler.cost})
+        cover = _safe(self.sampler.machine.cover, None)  # the keyboard of a Flow Z13: the drawing shows it only when it is on
+        self.tell(now={**now, "governor": self.sampler.cpu.governor(), "cost": self.sampler.cost, **({"cover": cover} if cover is not None else {})})
 
     # ---- what it may ask for ---------------------------------------------
 

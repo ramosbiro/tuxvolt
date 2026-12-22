@@ -40,6 +40,16 @@ class Machine:
         self.kind = self._kind(chassis, words, f"{vendor} {self.model}")
         self.product = next((key for key, (maker, match) in PRODUCTS.items() if self.maker == maker and re.search(match, f"{dmi['product_name']} {version} {family}", re.I)), None)
 
+    def cover(self):
+        """Whether the keyboard cover of a Flow Z13 is on it: it is a USB device of its own (0b05:1a30, used by no other ASUS
+        keyboard, as the kernel names it: hid-asus Z13 folio). None where the machine has no such cover."""
+        if self.product != "flow-z13-2022":
+            return None
+        for one in self.files.list("/sys/bus/usb/devices"):
+            if self.files.text(f"/sys/bus/usb/devices/{one}/idVendor") == "0b05" and self.files.text(f"/sys/bus/usb/devices/{one}/idProduct") == "1a30":
+                return True
+        return False
+
     def _kind(self, chassis, words, name):
         """The shape of the computer. The type of chassis says it, but boards of home-made computers may say anything: a
         battery and a screen of its own weigh more. Nothing tells a full tower from a smaller one: many fans or disks do."""
