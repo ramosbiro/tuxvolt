@@ -14,6 +14,20 @@ This project follows [semantic versioning](https://semver.org).
 - The controller goes row by row and reaches everything.
 - Smoother: 60 frames a second on a handheld, only what changed is drawn again, and the Steam overlay is kept out (it held the window 50 ms nine times a second, which made it flash after a while).
 
+
+Also since 0.1.1 (it came first in the test builds 0.1.90 to 0.1.95):
+
+- A new layout, like a hardware center: a side bar with the pages and the parts, pages only when the machine has them, and an accent color.
+- Handhelds: power limit (TDP) and boost through PowerStation, and the settings of Handheld Daemon where it runs.
+- ASUS: performance modes, fan curves, keyboard and Aura lights, through asusd or the kernel, with the password asked by the system only where needed. It waits for a real ASUS with Linux to be tried.
+- Battery care: how it charges and up to where, as the firmware lets it, and its health kept day by day.
+- Firmware: updates and security from the LVFS (fwupd), and the settings of the firmware the kernel shows.
+- Disks: how worn they are (UDisks2). Batteries of mice, keyboards, headsets and controllers (UPower).
+- Automations: the energy profile follows the charger and the games, with a notice; the screen lowers its refresh rate on battery.
+- Touch and controller in every page, also in the game mode of Steam, where the window does not hear of the controller by itself.
+- Get test builds, in the settings of updates, off by default.
+- 18 languages.
+
 ## 0.1.1 (2026-12-17)
 
 - Three more shapes: full tower, with up to six fans and four disks in place, mini PC and all-in-one.

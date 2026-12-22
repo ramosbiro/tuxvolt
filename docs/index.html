@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>TuxVolt: see inside your Linux computer</title>
-<meta name="description" content="Your computer in 3D, with its real parts, temperatures, loads and fans. A hardware monitor and control center for Linux. Free and open source.">
+<meta name="description" content="Your computer in 3D, with its real parts, temperatures and fans, and the controls of its maker: power limit, fans, battery, controllers and BIOS. A hardware control center for Linux. Free and open source.">
 <link rel="canonical" href="https://ramosbiro.github.io/tuxvolt/">
 <meta property="og:title" content="TuxVolt: see inside your Linux computer">
 <meta property="og:description" content="Your computer in 3D, with its real parts, temperatures, loads and fans. Try it in the page.">
@@ -36,20 +36,32 @@
 </section>
 
 <section class="pair">
-  <div><h2 data-pt="Cada núcleo é uma torre">Every core is a tower</h2>
-  <p data-pt="Toque no processador e a câmera mergulha até ele. As torres sobem com o uso de cada núcleo, as ventoinhas giram na rotação medida, e a energia corre da bateria até os chips tão rápido quanto o consumo.">Touch the processor and the camera dives to it. The towers rise with the load of each thread, the fans turn as fast as they were measured, and the energy runs from the battery to the chips as fast as it is spent.</p></div>
-  <img src="shots/cpu.webp" width="1280" height="800" loading="lazy" alt="">
+  <div><h2 data-pt="O seu aparelho, de verdade">Your machine, as it really is</h2>
+  <p data-pt="Num Lenovo Legion Go, o TuxVolt desenha o próprio aparelho, de frente e de costas, a partir das medidas oficiais: controles, gatilhos, botões de trás, a roda e a ventoinha no lugar certo, com as peças aparecendo por dentro. Ele segue o dedo: pinça, giro e arrasto.">On a Lenovo Legion Go, TuxVolt draws the machine itself, front and back, from its official measures: the controllers, triggers, rear buttons, the wheel and the fan where they really are, with the parts seen through it. It follows the fingers: pinch, twist and drag.</p>
+  <p data-pt="Em qualquer outro computador, ele descobre sozinho o formato e as peças: 2 em 1, notebook, desktop, full tower, mini PC, tudo em um ou portátil de jogos.">On any other computer it finds out the shape and the parts by itself: 2-in-1, laptop, desktop, full tower, mini PC, all-in-one or handheld.</p></div>
+  <img src="shots/legion.webp" width="1280" height="800" loading="lazy" alt="">
 </section>
 <section class="pair flip">
-  <div><h2 data-pt="Os controles que o seu computador tem">The controls your computer has</h2>
-  <p data-pt="Perfil de energia, limite de carga da bateria, luz do teclado e brilho da tela, pelos serviços que o Linux já oferece. Cada mudança é lida de volta, para confirmar que funcionou.">Power profile, charge limit of the battery, keyboard light and screen brightness, through the services Linux already offers. Each change is read back, to be sure that it worked.</p>
-  <p data-pt="Curvas de ventoinha, modos e luzes dos aparelhos ASUS são o próximo passo, e só entram depois de testados em aparelhos de verdade.">Fan curves, modes and lights of ASUS machines are the next step, and only come in after being tried on real ones.</p></div>
+  <div><h2 data-pt="Todo o desempenho num lugar só">All of the performance in one place</h2>
+  <p data-pt="Na página do processador: limite de potência (TDP), reforço com o total aceso watt a watt, perfil de energia, limite de temperatura, Turbo, SMT, clock fixo da placa de vídeo, limite de FPS, tearing e baixa latência. Os limites vêm do próprio firmware, e cada mudança é lida de volta para confirmar.">In the processor page: power limit (TDP), boost with the total lit watt by watt, energy profile, temperature limit, Turbo, SMT, a fixed graphics clock, FPS limit, tearing and low latency. The limits come from the firmware itself, and each change is read back to be sure it worked.</p>
+  <p data-pt="Chips com a placa de vídeo dentro, como o Z1 Extreme e o do Steam Deck, aparecem como um chip só, dividido ao meio: o processador de um lado, o vídeo do outro.">Chips with the graphics inside, like the Z1 Extreme and the Steam Deck chip, are drawn as one chip split in the middle: the processor on one side, the graphics on the other.</p></div>
+  <img src="shots/cpu.webp" width="1280" height="800" loading="lazy" alt="">
+</section>
+<section class="pair">
+  <div><h2 data-pt="Os controles do aparelho">The controllers of the machine</h2>
+  <p data-pt="Teste de cada botão, analógico, gatilho e giroscópio; calibração; troca do que cada botão faz, até quatro ao mesmo tempo; onde está cada lado (no aparelho ou no receptor) e a bateria de cada um. E todo o TuxVolt se usa pelo controle e pelo toque, linha a linha, também no modo game do Steam.">A test of every button, stick, trigger and gyroscope; calibration; changing what each button does, up to four at once; where each side is (on the machine or on the receiver) and the battery of each. And all of TuxVolt is used with the controller and by touch, row by row, also in the game mode of Steam.</p></div>
+  <img src="shots/controllers.webp" width="1280" height="800" loading="lazy" alt="">
+</section>
+<section class="pair flip">
+  <div><h2 data-pt="Bateria, BIOS e firmware">Battery, BIOS and firmware</h2>
+  <p data-pt="Como a bateria carrega e até onde, a saúde dela dia a dia, a página da BIOS com o caminho para entrar nela, as atualizações de firmware (LVFS) e o desgaste dos discos. Das ventoinhas, a rotação real; nos ASUS, modos, curvas de ventoinha e luzes.">How the battery charges and up to where, its health day by day, a BIOS page with the way into it, firmware updates (LVFS) and how worn the disks are. The real speed of the fans; on ASUS machines, modes, fan curves and lights.</p>
+  <p data-pt="Automações: o perfil de energia segue o carregador e os jogos, e a tela baixa a taxa de atualização na bateria.">Automations: the energy profile follows the charger and the games, and the screen lowers its refresh rate on battery.</p></div>
   <img src="shots/controls.webp" width="1280" height="800" loading="lazy" alt="">
 </section>
 <section class="pair">
-  <div><h2 data-pt="Leve, e educado">Light, and polite</h2>
-  <p data-pt="O pacote tem menos de meio megabyte. Uma placa de vídeo que está dormindo para poupar bateria continua dormindo: o TuxVolt não a acorda para perguntar como ela está. E mostra quanto ele próprio gasta.">The package is less than half a megabyte. A graphics card that sleeps to save battery is left asleep: TuxVolt does not wake it up to ask how it is. And it shows how much it uses itself.</p>
-  <p data-pt="Nunca roda como administrador e não envia nada a lugar nenhum. Só usa a internet para procurar versão nova.">It never runs as root and sends nothing anywhere. It only goes online to look for a new version.</p></div>
+  <div><h2 data-pt="Leve, educado e do seu jeito">Light, polite and yours</h2>
+  <p data-pt="Cores, degradês e fundos próprios, em 18 idiomas, a 60 quadros por segundo num portátil. Uma placa de vídeo que dorme para poupar bateria continua dormindo, e ele mostra quanto ele próprio gasta.">Your own colors, gradients and backgrounds, in 18 languages, at 60 frames a second on a handheld. A graphics card that sleeps to save battery is left asleep, and it shows how much it uses itself.</p>
+  <p data-pt="Não envia nada a lugar nenhum: só usa a internet para procurar versão nova. O que precisa de administrador pede a senha pelo próprio sistema.">It sends nothing anywhere: it only goes online to look for a new version. What needs an administrator asks for the password through the system itself.</p></div>
   <img src="shots/colors.webp" width="1280" height="800" loading="lazy" alt="">
 </section>
 
@@ -58,12 +70,12 @@
   <p data-pt="Baixe o pacote na página de versões e rode, na pasta dele:">Download the package from the releases page and run, in its folder:</p>
   <div class="tabs" role="tablist"></div>
   <div class="cmd"><code></code><button type="button" class="plain" data-pt="Copiar">Copy</button></div>
-  <p class="small" data-pt="Depois disso ele se atualiza sozinho, com a sua permissão. Primeira versão: testada em máquina virtual com Fedora KDE 45 e com computadores simulados. Se rodar no seu, conte para nós.">After that it updates itself, with your permission. First version: tried in a virtual machine with Fedora KDE 45 and with simulated computers. If it runs on yours, tell us.</p>
+  <p class="small" data-pt="Depois disso ele se atualiza sozinho, com a sua permissão. Testado num Lenovo Legion Go com Bazzite e numa máquina virtual com Fedora KDE; os outros computadores, com dados simulados. Se rodar no seu, conte para nós.">After that it updates itself, with your permission. Tried on a Lenovo Legion Go with Bazzite and in a virtual machine with Fedora KDE; other computers with simulated data. If it runs on yours, tell us.</p>
   <p class="go"><a class="key" href="https://github.com/ramosbiro/tuxvolt/releases/latest" data-pt="Ir para as versões">Go to the releases</a><a class="plain" href="https://github.com/ramosbiro/tuxvolt/issues/new/choose" data-pt="Contar como foi">Tell us how it went</a></p>
 </section>
 </main>
 <footer>
-  <p data-pt="Feito em Python, GTK, WebKit, WebGL e D-Bus, por Leandro Ramos. Licença GPL 3.0. Projeto independente, sem vínculo com nenhum fabricante; as marcas citadas são de seus donos.">Made in Python, GTK, WebKit, WebGL and D-Bus, by Leandro Ramos. GPL 3.0 license. Independent project, with no link to any maker; the brands named belong to their owners.</p>
+  <p data-pt="Feito em Python, GTK, WebKit, WebGL (three.js), D-Bus e InputPlumber, por Leandro Ramos. Licença GPL 3.0. Projeto independente, sem vínculo com nenhum fabricante; as marcas citadas são de seus donos.">Made in Python, GTK, WebKit, WebGL (three.js), D-Bus and InputPlumber, by Leandro Ramos. GPL 3.0 license. Independent project, with no link to any maker; the brands named belong to their owners.</p>
   <p><a href="https://ramosbiro.github.io/tuxkeys/">TuxKeys</a><a href="https://ramosbiro.github.io/tuxgrip/">TuxGrip</a><a href="https://ramosbiro.github.io/">ramosbiro.github.io</a></p>
 </footer>
 <script src="site.js"></script>

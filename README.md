@@ -4,16 +4,17 @@
 
 ![A 2-in-1 drawn in layers, with its processor, fans, memory and battery in place](docs/shots/machine.webp)
 
-TuxVolt draws the machine it runs on as a hologram: the parts it really has, where they are in a computer of its kind, in the color of their real temperature. Drag to turn it, touch a part and the camera dives into it.
+TuxVolt is a hardware control center for Linux. It draws the machine it runs on in 3D, with the parts it really has, where they are, in the color of their real temperature, and it changes what the maker lets change. Drag to turn it, touch a part and the camera dives into it.
 
-- **Every core is a tower** that rises with its load. Fans turn as fast as they were measured, and energy runs from the battery to the chips as fast as it is spent.
-- **2-in-1, laptop, desktop, full tower, mini PC, all-in-one and handheld**: it finds out which one yours is from what the maker wrote in the board, the battery, the screen, the fans and the disks. If it gets it wrong, you choose. The colors follow the maker. Six palettes, named after those of thermal cameras.
-- **Everything measured**: processor with all its threads, graphics (NVIDIA, AMD, Intel), memory, disks, fans, battery, network, processes and every sensor the kernel publishes.
-- **Controls your computer has**: power profile, charge limit, keyboard light and screen brightness. Each change is read back, to be sure that it worked.
-- **Light and polite**: less than half a megabyte to download. A graphics card that sleeps to save battery is left asleep. On battery it draws half as often, and it shows how much it uses itself.
-- **Never as root.** It only uses what Linux already offers to the person in front of the computer, and sends nothing anywhere.
-
-In English, Portuguese and Spanish for now.
+- **Your machine, as it is.** A Lenovo Legion Go is drawn from its official measures, front and back: controllers, triggers, rear buttons, the wheel and the fan, with the parts seen through it. Other computers get the shape of their kind, found out by itself: 2-in-1, laptop, desktop, full tower, mini PC, all-in-one or handheld.
+- **All of the performance in one place**: power limit (TDP), boost with the total lit watt by watt, energy profile, temperature limit, Turbo, SMT, fixed graphics clock, FPS limit, tearing and low latency, through PowerStation, Handheld Daemon, the firmware and Steam. Limits come from the firmware and every change is read back.
+- **Controllers**: a test of every button, stick, trigger and gyroscope, calibration, and changing what each button does (InputPlumber), with where each side is and its battery.
+- **Battery, BIOS and firmware**: how the battery charges and up to where, its health day by day, a BIOS page, firmware updates from the LVFS, how worn the disks are, and the batteries of mice, headsets and controllers.
+- **ASUS**: performance modes, fan curves, keyboard and Aura lights, through asusd or the kernel.
+- **Automations**: the energy profile follows the charger and the games; the screen lowers its refresh rate on battery.
+- **Everything measured**: every thread of the processor, graphics (NVIDIA, AMD, Intel), memory and who uses it, disks, fans, battery, network, processes and every sensor the kernel publishes.
+- **Touch and controller everywhere**, also in the game mode of Steam, at 60 frames a second on a handheld. Own colors, gradients and backgrounds. In 18 languages.
+- **Polite**: a graphics card that sleeps to save battery is left asleep, it shows how much it uses itself, and it sends nothing anywhere. It only uses what Linux already offers; what needs an administrator asks for the password through the system (polkit), or uses `sudo` only where it asks for no password.
 
 ## Install
 
@@ -35,16 +36,17 @@ It looks for new versions by itself and installs them with your permission.
 | Step | What | State |
 |---|---|---|
 | 1 | Readings and the controls Linux offers, on any PC | **0.1.0** |
-| 2 | ASUS: performance modes, fan curves, keyboard and Aura lights | Next. Each one only comes in after being tried on a real machine |
-| 3 | Automatic modes: by power source, by game | Planned |
-| 4 | Graphics cards: switching and limits | Planned |
-| 5 | Lenovo, MSI, Gigabyte, Dell, HP | Planned, with the help of whoever has them |
+| 2 | Handhelds: power limit, controllers, the Legion Go drawn as it is | **0.2.0**, tried on a Legion Go |
+| 3 | ASUS: modes, fan curves, keyboard and Aura lights | In 0.2.0, waiting for a real ASUS with Linux |
+| 4 | Automatic modes: by power source, by game | **0.2.0** |
+| 5 | Graphics cards: switching and limits | Planned |
+| 6 | MSI, Gigabyte, Dell, HP and more machines drawn as they are | Planned, with the help of whoever has them |
 
-[What has been tried, and where](docs/TESTED.md). This is a first version: if it runs on your computer, or does not, please [tell us](https://github.com/ramosbiro/tuxvolt/issues/new/choose).
+[What has been tried, and where](docs/TESTED.md). If it runs on your computer, or does not, please [tell us](https://github.com/ramosbiro/tuxvolt/issues/new/choose) with the output of `tuxvolt report`.
 
 ## How it is made
 
-Python 3 with GTK and WebKit for the window; WebGL with [three.js](https://threejs.org) for the hologram; `/proc`, `/sys`, hwmon and NVML for the readings; D-Bus (power-profiles-daemon or tuned, UPower, logind) for the controls. No build step. `python3 -m tests.fake desktop` opens it with a simulated computer.
+Python 3 with GTK and WebKit for the window; WebGL with [three.js](https://threejs.org) for the hologram; `/proc`, `/sys`, hwmon and NVML for the readings; D-Bus (power-profiles-daemon or tuned, UPower, logind, PowerStation, Handheld Daemon, InputPlumber, asusd, fwupd, UDisks2) and the firmware-attributes of the kernel for the controls; the controllers of the Legion Go read from their own HID interface. No build step. `python3 -m tests.fake desktop` opens it with a simulated computer.
 
 Related projects: [asusctl](https://github.com/OpenGamingCollective/asusctl), [g-helper-linux](https://github.com/utajum/g-helper-linux), [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB).
 
