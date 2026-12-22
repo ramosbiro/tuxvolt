@@ -703,9 +703,67 @@ function settings() {
   return { now: () => {}, update(u) { const busy = ['looking', 'downloading', 'installing'].includes(u.state); look.textContent = _(u.state === 'ready' ? 'install' : 'look_now'); look.disabled = busy; look.classList.toggle('main', u.state === 'ready'); news.textContent = !u.state ? '' : (u.state === 'other' ? _('updates_other') : _('update_' + u.state, u.version)) + (busy && u.progress != null ? ` ${num(100 * u.progress)}%` : ''); bar.hidden = !busy; bar.classList.toggle('busy', u.progress == null); bar.style.setProperty('--v', u.progress ?? 0); } };
 }
 
+// ---- the gear plugged in: keyboard, mouse, headset, controller (gear.py) ------------------------
+
+let gearList = [];
+const GEAR_ICONS = { keyboard: '<rect x="2.500" y="6" width="19" height="12" rx="2"/><path d="M6 10h.01M9 10h.01M12 10h.01M15 10h.01M18 10h.01M7 14h10"/>', mouse: '<rect x="6.500" y="3" width="11" height="18" rx="5.500"/><path d="M12 7v3"/>',
+  earbuds: '<path d="M7 4a3.500 3.500 0 0 1 3.500 3.500V13H8a3 3 0 0 1-3-3V6a2 2 0 0 1 2-2zM7 13v7M17 4a3.500 3.500 0 0 0-3.500 3.500V13H16a3 3 0 0 0 3-3V6a2 2 0 0 0-2-2zM17 13v7"/>',
+  gamepad: '<path d="M7 8h10a5 5 0 0 1 5 5.200c0 3-1 4.800-2.600 4.800S16.500 15.500 15 15H9c-1.500 0-2.800 3-4.400 3S2 16.200 2 13.200A5 5 0 0 1 7 8z"/><path d="M7 11v3M5.500 12.500h3M16 12h.01M18 13.500h.01"/>', other: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9 12h6"/>' };
+/** The gear, below the parts of the machine: each one opens its own page. */
+function gearShelf() {
+  const box = $('#dock section.gear'); if (!box) return;
+  box.hidden = !gearList.length;
+  box.replaceChildren(el('small', { textContent: _('gear') }), ...gearList.map((g, n) => { const b = el('button', { onclick: () => go('gear', n), ariaLabel: g.name }); b.dataset.page = 'gear'; b.dataset.part = n; b.innerHTML = `<svg viewBox="0 0 24 24">${GEAR_ICONS[g.kind] || GEAR_ICONS.other}</svg>`; b.append(el('span', { textContent: g.name.replace(/^ROG /, '') })); return b; }));
+  light();
+}
+let mouseState = null;
+/** The mouse, as Armoury Crate shows it: profile, the DPI steps with their colours, polling rate, lights and sleep. */
+function mouseBlocks() {
+  const m = mouseState, change = c => send({ do: 'mouse', change: c });
+  if (!m) return block(_('gear_setup'), null, el('p', { className: 'note', textContent: _('gear_mouse_reading') }));
+  if (m.denied) return block(_('gear_setup'), null, el('p', { className: 'note', textContent: _(m.command ? 'gear_denied_home' : 'gear_denied') }), m.command && el('pre', { className: 'command', textContent: m.command }), m.command && el('div', { className: 'tools' }, el('button', { className: 'key', textContent: _('gear_copy'), onclick: () => navigator.clipboard?.writeText(m.command).then(() => toast(_('gear_copied'))) })));
+  if (m.missing || m.error) return block(_('gear_setup'), null, el('p', { className: 'note', textContent: _('gear_mouse_silent') }));
+  const dpiRow = (v, n) => {
+    const out = el('output', { textContent: num(v) }), pick = el('input', { type: 'color', value: m.dpi_colors?.[n] || '#ffffff', ariaLabel: _('light_color'), onchange: () => change({ dpi: [n, +range.value, pick.value] }) });
+    const range = el('input', { type: 'range', min: 100, max: 19000, step: 50, value: v, ariaLabel: `DPI ${n + 1}`, oninput: () => { out.textContent = num(+range.value); range.style.setProperty('--v', (range.value - 100) / 18900); clearTimeout(range.wait); range.wait = setTimeout(() => change({ dpi: [n, +range.value, pick.value] }), 400); } });
+    range.style.setProperty('--v', (v - 100) / 18900);
+    return el('div', { className: 'rule line dpi' + (n + 1 === m.dpi_slot ? ' on' : '') }, pick, el('b', { textContent: `${n + 1}` }), range, out);
+  };
+  const zone = m.lights?.logo || Object.values(m.lights || {})[0] || { mode: 'static', color: '#ff0000', brightness: 100 };
+  let where = 'all';
+  const lightChange = more => change({ lights: { zone: where, mode: zone.mode, color: zone.color, brightness: zone.brightness, ...more } });
+  const bright = el('input', { type: 'range', min: 0, max: 100, value: zone.brightness, ariaLabel: _('gear_brightness'), oninput: () => { bright.style.setProperty('--v', bright.value / 100); clearTimeout(bright.wait); bright.wait = setTimeout(() => { zone.brightness = +bright.value; lightChange({}); }, 300); } });
+  bright.style.setProperty('--v', zone.brightness / 100);
+  return [
+    block(_('gear_profile'), null, choice([0, 1, 2, 3, 4], m.profile, v => change({ profile: v }), v => `${v + 1}`)),
+    block('DPI', el('output', { textContent: m.dpi?.[m.dpi_slot - 1] ? `${num(m.dpi[m.dpi_slot - 1])}` : '' }), ...(m.dpi || []).map(dpiRow)),
+    block(_('gear_rate'), null, choice([250, 500, 1000], m.rate, v => change({ rate: v }), v => `${v} Hz`),
+      el('div', { className: 'rule line' }, el('b', { textContent: _('gear_angle_snap') }), toggle(m.angle_snap, v => change({ angle_snap: v })))),
+    block(_('gear_lights'), el('input', { type: 'color', value: zone.color, ariaLabel: _('light_color'), onchange: e => { zone.color = e.target.value; lightChange({}); } }),
+      choice(['all', 'logo', 'wheel', 'underglow'], 'all', v => { where = v; }, v => _('gear_zone_' + v)),
+      choice(['static', 'breathing', 'cycle', 'rainbow', 'react', 'comet', 'battery', 'off'], zone.mode, v => { zone.mode = v; lightChange({}); }, v => _('gear_mode_' + v)), bright),
+    m.battery != null && block(_('gear_energy'), null, el('small', { textContent: _('gear_sleep') }), choice([1, 2, 3, 5, 10, 0], m.sleep, v => change({ energy: { sleep: v, low_warning: m.low_warning ?? 20 } }), v => v ? `${v} min` : _('gear_never')),
+      el('small', { textContent: _('gear_low_warning') }), choice([0, 10, 20, 30, 50], m.low_warning, v => change({ energy: { sleep: m.sleep ?? 10, low_warning: v } }), v => v ? `${v}%` : _('gear_never'))),
+  ];
+}
+/** One piece of gear: how it is connected, its battery and where it is set up. */
+function gearPage() {
+  const g = gearList[part]; if (!g) { panel.replaceChildren(); return {}; }
+  const facts = card(el('dl', { className: 'facts' }, ...[[_('gear_link'), g.links.join(' · ')], [_('battery'), (g.kind === 'mouse' && mouseState?.battery != null ? mouseState.battery : g.battery) == null ? '—' : `${num(g.kind === 'mouse' && mouseState?.battery != null ? mouseState.battery : g.battery)}%${g.kind === 'mouse' && mouseState?.charging ? ' ⚡' : ''}`]].map(([k, v]) => el('div', {}, el('dt', { textContent: k }), el('dd', { textContent: v })))));
+  const more = { keyboard: () => block(_('gear_setup'), null, el('p', { className: 'note', textContent: _('gear_keyboard_note') }), el('div', { className: 'tools' }, el('button', { className: 'key main', textContent: _('gear_open_site'), onclick: () => send({ do: 'gear_site' }) }))),
+    mouse: () => mouseBlocks(),
+    earbuds: () => block(_('gear_setup'), null, el('p', { className: 'note', textContent: _('gear_earbuds_note') })),
+    gamepad: () => block(_('gear_setup'), null, el('p', { className: 'note', textContent: _('gear_gamepad_note') })) }[g.kind];
+  if (scene.gearKind !== g.kind) { scene.showGear(g.kind); scene.gearKind = g.kind; }
+  if (g.kind === 'mouse' && !mouseState) send({ do: 'mouse' });
+  const hint = ['keyboard', 'mouse'].includes(g.kind) && el('p', { className: 'note', textContent: _('gear_try') });
+  panel.replaceChildren(el('h2', { textContent: g.name }), facts, ...[more?.()].flat().filter(Boolean), hint || '');
+  return {};
+}
+
 // ---- moving between them ---------------------------------------------------
 
-const PAGES = { machine: null, fans: fansPage, battery: batteryPage, lights: lightsPage, pad: padPage, monitor, computer, bios: biosPage, settings };
+const PAGES = { gear: gearPage, machine: null, fans: fansPage, battery: batteryPage, lights: lightsPage, pad: padPage, monitor, computer, bios: biosPage, settings };
 const ICONS = { bios: '<rect x="6" y="4" width="12" height="16" rx="1.500"/><path d="M3 7h3M3 10.300h3M3 13.700h3M3 17h3M18 7h3M18 10.300h3M18 13.700h3M18 17h3M9 7.500v.1"/>', pad: '<path d="M7 8h10a5 5 0 0 1 5 5.200c0 3-1 4.800-2.600 4.800S16.500 15.500 15 15.500H9C7.500 15.500 6.200 18 4.600 18S2 16.200 2 13.200A5 5 0 0 1 7 8z"/><path d="M8 10.500v3M6.500 12h3M16 11v.1M18 13v.1"/>', cpu: '<rect x="6" y="6" width="12" height="12" rx="2"/><path d="M10 10h4v4h-4zM9 3v3M15 3v3M9 18v3M15 18v3M3 9h3M3 15h3M18 9h3M18 15h3"/>', gpu: '<rect x="2" y="6" width="20" height="11" rx="2"/><circle cx="9" cy="11.500" r="2.600"/><circle cx="16" cy="11.500" r="2.600"/><path d="M5 17v3"/>', memory: '<rect x="2" y="7" width="20" height="9" rx="1"/><path d="M6 10v3M10 10v3M14 10v3M18 10v3M5 16v3M9 16v3M15 16v3M19 16v3"/>', disk: '<rect x="3" y="8" width="18" height="8" rx="1.500"/><path d="M6 11h4v2H6zM13 11h5v2h-5z"/>', card: '<path d="M6 3h8l4 4v14H6z"/><path d="M9 6v3M12 6v3"/>', net: '<path d="M3 9a14 14 0 0 1 18 0M6 12.500a9 9 0 0 1 12 0M9 16a4.500 4.500 0 0 1 6 0M12 19.500v.1"/>', computer: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 7.6v.1"/>', machine: '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>', fans: '<circle cx="12" cy="12" r="2"/><path d="M12 10c0-4 1-7 4-7 2 0 3 2 2 4l-4 4M14 12c4 0 7 1 7 4 0 2-2 3-4 2l-4-4M12 14c0 4-1 7-4 7-2 0-3-2-2-4l4-4M10 12c-4 0-7-1-7-4 0-2 2-3 4-2l4 4"/>', battery: '<rect x="2" y="7" width="17" height="10" rx="2"/><path d="M22 11v2M6 10v4M10 10v4"/>', lights: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.900 4.900l1.400 1.400M17.700 17.700l1.400 1.400M19.100 4.900l-1.400 1.400M6.300 17.700l-1.400 1.400"/>', monitor: '<path d="M3 12h4l3-8 4 16 3-8h4"/>', settings: '<circle cx="12" cy="12" r="3"/><path d="M10.24 5.12L10.52 2.52L13.48 2.52L13.76 5.12L15.62 5.89L17.66 4.25L19.75 6.34L18.11 8.38L18.88 10.24L21.48 10.52L21.48 13.48L18.88 13.76L18.11 15.62L19.75 17.66L17.66 19.75L15.62 18.11L13.76 18.88L13.48 21.48L10.52 21.48L10.24 18.88L8.38 18.11L6.34 19.75L4.25 17.66L5.89 15.62L5.12 13.76L2.52 13.48L2.52 10.52L5.12 10.24L5.89 8.38L4.25 6.34L6.34 4.25L8.38 5.89z"/>' };
 /** A page only shows up when this machine has something for it. */
 const HAS = { bios: () => hello.setup, pad: () => hello.controls.some(c => c.id === 'controller'), fans: () => now?.fans?.length || hello.controls.some(c => c.kind === 'asus' && Object.keys(c.value.fans).length), battery: () => now?.battery || hello.controls.some(c => ['switch', 'care'].includes(c.kind)), lights: () => hello.controls.some(c => c.kind === 'range' || c.kind === 'items' || c.kind === 'asus' && (c.value.lights.length || Object.keys(c.value.settings).some(n => SCREEN.includes(n)))) };
@@ -747,7 +805,14 @@ $('#center').onclick = center; $('#flip').onclick = () => { scene.zoom = 1; scen
 const back = $('#back');
 back.addEventListener('click', () => go('machine'));
 scene.back = () => go('machine');
-addEventListener('mouseup', e => { if (e.button === 3) go('machine'); });
+addEventListener('mouseup', e => { if (e.button === 3 && trying() !== 'mouse') go('machine'); });
+// on the page of a keyboard or a mouse, what is pressed lights on its drawing (and does not leave the page)
+const trying = () => view === 'gear' && ['keyboard', 'mouse'].includes(gearList[part]?.kind) ? gearList[part].kind : null;
+addEventListener('keydown', e => { if (trying() === 'keyboard') scene.pressGear(e.code, true); }, true);
+addEventListener('keyup', e => { if (trying() === 'keyboard') scene.pressGear(e.code, false); }, true);
+addEventListener('mousedown', e => { if (trying() === 'mouse') scene.pressGear(e.button, true); }, true);
+addEventListener('mouseup', e => { if (trying() === 'mouse') scene.pressGear(e.button, false); }, true);
+addEventListener('wheel', e => { if (trying() !== 'mouse') return; scene.pressGear(1, true); clearTimeout(scene.wheelOff); scene.wheelOff = setTimeout(() => scene.pressGear(1, false), 160); }, { passive: true });
 for (const kind of ['touchmove', 'gesturestart', 'gesturechange']) addEventListener(kind, e => { if (kind !== 'touchmove' || e.touches.length > 1) e.preventDefault(); }, { passive: false });  // a pinch never zooms the page: only the 3D
 addEventListener('wheel', e => { if (e.ctrlKey) e.preventDefault(); }, { passive: false });
 /** The wheel of the controller comes as the one of a mouse: while it is tried it turns in the drawing, and moves nothing else. */
@@ -761,7 +826,7 @@ addEventListener('pointerup', e => {
   if (!pressed) return; const still = Math.hypot(e.clientX - pressed[0], e.clientY - pressed[1]) < 24; pressed = null; if (!still) { tapped = 0; return; }
   const when = performance.now(), twice = when - tapped < 650; tapped = twice ? 0 : when; if (twice) slim();
 }, true);
-function light() { const b = (view === 'part' && [...document.querySelectorAll('#dock [data-part]')].find(o => o.dataset.part === part)) || $(`#dock button[data-page=${view === 'part' ? 'machine' : view}]`), i = $('#dock>i'); if (!b) return; document.querySelectorAll('#dock button').forEach(o => o.toggleAttribute('aria-current', o === b)); requestAnimationFrame(() => { i.style.transform = `translateY(${b.offsetTop}px)`; i.style.height = `${b.offsetHeight}px`; b.scrollIntoView({ block: 'nearest' }); }); }
+function light() { const b = (view === 'gear' && $(`#dock button[data-page=gear][data-part="${part}"]`)) || (view === 'part' && [...document.querySelectorAll('#dock [data-part]')].find(o => o.dataset.part === part)) || $(`#dock button[data-page=${view === 'part' ? 'machine' : view}]`), i = $('#dock>i'); if (!b) return; document.querySelectorAll('#dock button').forEach(o => o.toggleAttribute('aria-current', o === b)); requestAnimationFrame(() => { i.style.transform = `translateY(${b.offsetTop}px)`; i.style.height = `${b.offsetHeight}px`; b.scrollIntoView({ block: 'nearest' }); }); }
 let gone; const toast = words => { const t = $('#toast'); t.textContent = words; t.classList.add('on'); clearTimeout(gone); gone = setTimeout(() => t.classList.remove('on'), 2600); };
 
 function modes() {
@@ -784,12 +849,12 @@ function receive(message) {
   if (message.hello) {
     hello = message.hello; config = hello.config; texts = hello.texts; digits = {}; body.classList.toggle('fingers', !!hello.fingers); if (hello.fingers) { hand.bare(); scene.budget = 1.7e6; scene.resize(); } document.documentElement.lang = hello.language.replace('_', '-'); document.documentElement.dir = /^(ar|fa|he|ur)/.test(hello.language) ? 'rtl' : 'ltr';
     $('#who h1').textContent = hello.machine.name || hello.system.host || _('computer'); $('#who p').textContent = [hello.system.system, hello.system.kernel].filter(Boolean).join('   ');
-    const top = ['machine', 'monitor'].filter(has).map(pageButton); $('#dock').append(...top, el('section'), el('section', { className: 'end' }, pageButton('settings'))); paint();
+    const top = ['machine', 'monitor'].filter(has).map(pageButton); $('#dock').append(...top, el('section'), el('section', { className: 'gear' }), el('section', { className: 'end' }, pageButton('settings'))); gearShelf(); paint();
     const fold = el('button', { id: 'fold', ariaLabel: _('side_bar'), onclick: e => { e.stopPropagation(); slim(); } }); fold.innerHTML = '<svg viewBox="0 0 24 24"><path d="M14 6l-6 6 6 6"/></svg>'; $('#dock').after(fold); body.classList.toggle('slim', !!config.slim);
     dress(); modes(); light();
   }
   if (message.now) {
-    now = message.now; beat = performance.now();
+    now = message.now; beat = performance.now(); if ('cover' in now) scene.covered(now.cover);
     remember('cpu', now.cpu.load); remember('memory', now.memory.load); remember('battery', now.battery?.watts); now.fans.forEach((f, n) => remember('fan.' + n, f[1])); now.graphics.forEach(g => remember('gpu.' + g.card, g.load ?? 0)); now.disks.forEach(d => remember('disk.' + d.name, d.load)); now.network.forEach(n => { remember(`net.${n.name}.received`, n.received); remember(`net.${n.name}.sent`, n.sent); });
     const info = { threads: hello.cpu.threads, efficient: hello.cpu.efficient, graphics: now.graphics.map(g => g.card), joined: !!now.graphics[0]?.inside, disks: now.disks.map(d => d.name), battery: !!now.battery, net: now.network[0]?.name, fans: now.fans.length }, same = JSON.stringify(info);
     if (same !== built) { built = same; queueMicrotask(() => { poses(view); shelf(); light(); paint(); }); scene.build(form(), { ...info, product: (config.form || 'auto') === 'auto' ? hello.machine.product : null }); resized = true; }
@@ -800,6 +865,8 @@ function receive(message) {
   if (message.borrowers) { borrowers = message.borrowers; refresh?.owners?.(); }
   if (message.pad_state) { padState = message.pad_state; tagAll(); refresh?.state?.(); }
   if (message.pads) { hand.pads(message.pads); if (testing && !hello.controls.some(c => c.id === 'controller') && message.pads[0]) felt({ on: STANDARD.filter((n, i) => n && message.pads[0].buttons[i] > .5), axes: message.pads[0].axes, lt: message.pads[0].buttons[6] || 0, rt: message.pads[0].buttons[7] || 0 }); }
+  if (message.mouse) { mouseState = message.mouse; if (view === 'gear' && gearList[part]?.kind === 'mouse') refresh = gearPage(); }
+  if (message.gear) { gearList = message.gear; gearShelf(); if (view === 'gear') go('machine'); }
   if (message.config) config = message.config;
   if ('firmware' in message && hello) { hello.firmware = message.firmware; if (view === 'computer') rerender(); }
   if ('profile' in message && hello) { const first = !hello.profile; hello.profile = message.profile; if (['computer', 'bios'].includes(view) || first && view === 'part') rerender(); }
@@ -831,7 +898,7 @@ function frame(time) {
   due = false; const still2 = config.motion === false && !scene.held && !testing; scene.frame(still2 ? 5 : dt, dt); glideAll(dt); connect(); if (view !== 'machine') refresh?.frame?.(); if (still < 60) { tint(); still++; }
 }
 addEventListener('resize', () => { resized = true; });
-addEventListener('keydown', e => { if (e.key === 'Escape' || e.altKey && e.key === 'ArrowLeft') go('machine'); if (e.ctrlKey && e.key >= '1' && e.key <= '9' && Object.keys(PAGES)[e.key - 1]) { e.preventDefault(); go(Object.keys(PAGES)[e.key - 1]); } if (view === 'part' && /^Arrow(Left|Right)$/.test(e.key)) { const all = order(); go('part', all[(all.indexOf(part) + (e.key === 'ArrowRight' ? 1 : -1) + all.length) % all.length]); } });
+addEventListener('keydown', e => { if ((e.key === 'Escape' || e.altKey && e.key === 'ArrowLeft') && trying() !== 'keyboard') go('machine'); if (e.ctrlKey && e.key >= '1' && e.key <= '9' && Object.keys(PAGES)[e.key - 1]) { e.preventDefault(); go(Object.keys(PAGES)[e.key - 1]); } if (view === 'part' && /^Arrow(Left|Right)$/.test(e.key)) { const all = order(); go('part', all[(all.indexOf(part) + (e.key === 'ArrowRight' ? 1 : -1) + all.length) % all.length]); } });
 /** Every place of the drawing leads to its own page. */
 scene.touched = ({ part: id, key, place }) => {
   if (testing) return; // the fingers are trying the controllers

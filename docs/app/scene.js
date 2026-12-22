@@ -7,6 +7,7 @@ import { OutputPass } from './vendor/OutputPass.js';
 import { all, color, heatOf, melt } from './palette.js';
 import { TINT, source } from './backdrops.js';
 import { OVER, wide } from './wide.js';
+import { buildGear, moveGear, pressGear } from './gear3d.js';
 
 const V = (x, y, z) => new T.Vector3(x, y, z);
 const shared = { uTime: { value: 0 }, uReveal: { value: -4 }, uPulse: { value: 99 }, uPulseFrom: { value: V(0, 0, 0) }, uPalette: { value: Array.from({ length: 16 }, () => V(0, 0, 0)) } };
@@ -185,7 +186,9 @@ KINDS.allinone = { ...KINDS.laptop, size: [3.9, 2.4], battery: null, stand: true
 export const PRODUCTS = {
   // Legion Go 8APU1: gamepad 210 × 131 × 20.1 mm, 298.83 × 131 × 40.7 mm with the controllers; 8.8" 16:10 screen
   // ROG Flow Z13 2022 (GZ301): tablet 302 × 204 × 12–15.9 mm, 13.4" 16:10; keyboard cover 302 × 220 × 5.6 mm
-  'flow-z13-2022': { kind: 'tablet', size: [2.8, 1.86], cpu: [-.42, -.34, .52], gpu: [.42, -.34, .44], memory: [-.42, .12, .7, .16], disk: [.5, .1, .5, .16], battery: [0, .56, 2.4, .42], net: [-1.15, -.2, .24, .22], fans: [[-1.12, -.62, .3], [1.12, -.62, .3]], build: 'flowZ13', far: 9.6, tilt: .86, rise: .2 },
+  // inside, from the cooling film and the cut-away of the series (front view, 1 = 100 mm): the fans at the upper corners, the processor right of
+  // the middle and the graphics left of it with its four GDDR6 below, the two LPDDR5 by the processor, the SSD 2230 under its door below the window, the battery across the bottom
+  'flow-z13-2022': { kind: 'tablet', called: 'ROG Flow Z13', size: [3.02, 2.04], cpu: [.42, -.46, .5], gpu: [-.17, -.47, .36], memory: [.42, -.2, .42, .14], disk: [-.86, .68, .3, .22], drive: 'M.2 2230', battery: [.08, .62, 2.36, .74], net: [.02, -.78, .2, .14], ram: 'LPDDR5', fans: [[-1.11, -.44, .27], [1.16, -.44, .27]], build: 'flowZ13', far: 11.5, tilt: 1.12, rise: .02, shift: -.06, pivot: 1.0, alone: { far: 8.4, pivot: .02, tilt: 1.02 }, panel: '13.4"  1920 × 1200' },
   'legion-go': { kind: 'handheld', called: 'Legion Go 1', size: [2.0, 1.22], cpu: [-.38, -.34, .36], gpu: [.0, -.34, .25], memory: [-.14, .0, .6, .17], disk: [-.82, .26, .45, .236], battery: [.22, .33, 1.54, .36], net: [-.84, -.12, .2, .14], drive: 'M.2 2242', slot: [-.37, -.585], flash: [-.77, -.47, .062, .08], panel: '8.8"  2560 × 1600', pads: '2.4 GHz', /* W25R256JW, 8 x 6 mm, measured from the processor on iFixit's photo of the board */ ram: 'LPDDR5X', fans: [[.495, -.33, .19]], build: 'legionGo', quiet: true, far: 6.5, tilt: 1.14, rise: .03, shift: -.075, back: true },
 };
 
@@ -822,17 +825,81 @@ export class Scene {
     named('Y1', left, () => left.on(round(118, 206, 34, 82, 9), .02, 'M2', .95)); named('Y3', right, () => right.on(round(847, 206, 34, 82, 9), .02, 'M1', .95));
   }
 
-  /** ASUS ROG Flow Z13 (2022): the tablet with its kickstand, and the keyboard cover lying in front of it (ASUS spec sheet). */
-  _flowZ13(layer, line) {
-    const body = this.body, TW = 3.02, TD = 2.04, KD = 2.2;
+  /**
+   * ASUS ROG Flow Z13 (2022, GZ301), drawn in ink over its own parts, from the ASUS pages of the 2022 and 2023 series (the same
+   * chassis): 302 x 204 x 12 mm, a 13.4" 16:10 screen, the keyboard cover of 302 x 220 x 5.6 mm. Every number is in millimetres
+   * from the middle of the front, x to the right and y downwards, as one looks at the screen. Inside: the vapor chamber across
+   * the top with a fan at each upper corner, the processor and the graphics with its four GDDR6 between them, the battery below
+   * (the cooling film and the cut-away pictures of the series). Back: the 06 grille, the vents by the camera, the window with its
+   * RGB light, the red mark, the kickstand (to 170 degrees) with the microSD and the SSD door under it. The edges and the back follow
+   * the drawings of the ASUS E-Manual (GZ301ZE): right, power, volume, USB-A, audio; left, the battery light, Thunderbolt 4, the XG
+   * Mobile port with a USB-C under its cover; top, the exhausts; bottom, the keyboard connector.
+   */
+  _flowZ13(layer) {
+    const body = this.body, M = v => v / 100, P = list => list.map(([x, y]) => [M(x), M(y)]);
+    const strong = rim(.6, 1.15), fine = rim(.5, .8), glow = rim(.72, 1.7), red = rim(.95, 1.3), dark = ink(), darker = ink(.6);
+    for (const m of [strong, fine, glow, red]) m.side = T.DoubleSide;
     body.rotation.set(0, 0, 0); body.position.y = 0;
-    layer(solid(plate(TW, .08, TD, .08), chip(.16), line), -.16, -.46);
-    const stand = layer(solid(plate(TW * .94, .016, TD * .6, .04), chip(.14), line), -.28, -.7); stand.position.z = TD * .18; stand.rotation.x = .2; // opens to 170 degrees
-    const glass = layer(solid(plate(TW, .03, TD, .08), shell(.5, .8), line), .18, .62);
-    glass.add(at(this._screen(2.885, 1.803), 0, .025, 0)); // 13.4" at 16:10: 288.5 × 180.3 mm
-    glass.add(at(solid(new T.CylinderGeometry(.018, .018, .02, 16), chip(.6), null), 0, .03, -TD / 2 + .06)); // the front camera
-    const cover = layer(solid(plate(TW, .056, KD, .08), chip(.16), line), -.1, -.3); cover.position.z = TD / 2 + KD / 2 + .12;
-    cover.add(this._keys(TW * .88, KD * .5, -KD * .12)); cover.add(at(solid(plate(TW * .36, .012, KD * .28, .04), shell(.55, .6), line), 0, .035, KD * .3)); // keys, and the touchpad below them
+    const draw = (to, list, y, width = .008, closed = true, material = fine) => { const m = new T.Mesh(pen(P(list), width * 1.8, closed), material); m.position.y = y; to.add(m); return m; };
+    const round = (x, y, w, h, r) => [[x + w - r, y + r, -90], [x + w - r, y + h - r, 0], [x + r, y + h - r, 90], [x + r, y + r, 180]].flatMap(([cx, cy, from]) => Array.from({ length: 6 }, (_, i) => { const a = (from + i * 18) * Math.PI / 180; return [cx + r * Math.cos(a), cy + r * Math.sin(a)]; }));
+    const circle = (x, y, r, n = 48) => Array.from({ length: n }, (_, i) => [x + r * Math.cos(i / n * 2 * Math.PI), y + r * Math.sin(i / n * 2 * Math.PI)]);
+    const block = (list, low, high, material = dark) => { const s = new T.Shape(P(list).map(([x, z]) => new T.Vector2(x, -z))), g = new T.ExtrudeGeometry(s, { depth: high - low, bevelEnabled: false }); g.rotateX(-Math.PI / 2); g.translate(0, low, 0); return new T.Mesh(g, material); };
+    const hatch = (to, x0, y0, x1, y1, step, lean, y, material = fine) => { for (let x = x0; x <= x1; x += step) draw(to, [[x, y1], [x + lean, y0]], y, .005, false, material); };
+    const W = 151, H = 102, T0 = -.06, T1 = .06; // 302 x 204 x 12 mm
+    const frame = round(-W, -H, 302, 204, 9);
+
+    // the back, as seen through the front: the shell and everything printed and cut on it
+    const back = layer(new T.Group(), -.1, -.45); back.add(block(frame, T0 - .01, T0, darker)); draw(back, frame, T0 - .012, .01, true, strong);
+    const out = T0 + .003; // drawn on the inner side of the back, so that the front shows them as through glass
+    const win = [[10, 7], [-123, 7], [-112, 45], [-21, 45]]; // the window, CNC-milled, with the board under it: a trapezoid
+    back.add(block(win, T0, T0 + .002, ink(.9, .4)));
+    const art = out => { // on both sides of the shell: seen through the front and from behind
+      // measures from the drawings of the ASUS E-Manual (GZ301ZE, pages 16 and 18), turned to the front view
+      draw(back, round(28, -59, 52, 57, 12), out, .007); draw(back, round(85, -59, 54, 57, 12), out, .007); // the 06 grille, 12 to 123 mm from the right edge
+      hatch(back, 33, -55, 75, -6, 4.2, 7, out); hatch(back, 90, -55, 134, -6, 4.2, 7, out);
+      hatch(back, -131, -62, -64, -14, 4.2, 9, out); // the field of slanted slits beside the camera
+      hatch(back, -120, -1, 11, 4, 3, 2, out); // the strip of slits above the window
+      draw(back, circle(-134.5, -82, 4.2, 20), out, .007, true, strong); draw(back, round(-140, -89, 12, 16, 3), out, .006); // the rear camera, 8 MP
+      draw(back, circle(36, -92, 1, 10), out, .005); // the rear microphone
+      draw(back, win, out, .012, true, glow); // the window, lit in RGB
+      draw(back, [[114, 70], [142, 89], [114, 89]], out, .01, true, red); // the red mark of ROG
+      draw(back, [[-W + 4, 7], [W - 4, 7]], out, .006, false); // where the kickstand begins
+    };
+    art(out); art(T0 - .016);
+    // the kickstand, with its hinges at both ends and the microSD under it
+    const stand = layer(new T.Group(), -.18, -.7);
+    const kick = [[-W + 3, 8], [-125, 8], [-114, 47], [-19, 47], [12, 8], [W - 3, 8], [W - 3, H - 3], [-W + 3, H - 3]]; // 109 mm from the top down, around the window
+    stand.add(block(kick, T0 - .03, T0 - .022, darker)); draw(stand, kick, T0 - .032, .009, true, strong);
+    for (const x of [-140, 140]) draw(stand, round(x - 5, 9, 10, 16, 2), T0 - .034, .007, true, strong);
+    draw(stand, round(81, 28, 23, 15, 2), T0 - .021, .006, true, fine); // the microSD, UHS-II
+    draw(stand, round(-111, 48, 50, 40, 3), T0 - .021, .006, true, fine); // the door of the SSD M.2 2230, one screw
+    // the sides: a frame, so that the parts inside show when it opens
+    const sides = round(-W, -H, 302, 204, 9); sides.holes = undefined; const ring = new T.Shape(P(sides).map(([x, z]) => new T.Vector2(x, -z))); ring.holes.push(new T.Path(P(round(-W + 1.5, -H + 1.5, 299, 201, 8)).map(([x, z]) => new T.Vector2(x, -z))));
+    { const g = new T.ExtrudeGeometry(ring, { depth: T1 - T0, bevelEnabled: false }); g.rotateX(-Math.PI / 2); g.translate(0, T0, 0); layer(new T.Mesh(g, shell(.5, .7)), 0, 0); }
+    // the edges: left, power with its light, Thunderbolt 4, the XG Mobile port, volume; right, USB-A and the jack; bottom, the keyboard connector
+    const edge = layer(new T.Group(), 0, 0), port = (x, y, along, high, vertical = true, material = strong) => { const g = vertical ? new T.BoxGeometry(.012, M(high), M(along)) : new T.BoxGeometry(M(along), M(high), .012); const s = solid(g, darker, material); s.position.set(M(x), 0, M(y)); edge.add(s); return s; };
+    // E-Manual, right and left views (mm from the top edge): right, power 31-45, volume 58-85, USB-A 141-154, audio jack 164-170, speaker 175-194;
+    // left, battery light 65-67, Thunderbolt 4 77-86, under a rubber cover the XG Mobile 141-158 and USB-C 3.2 159-169, speaker 177-193
+    const at0 = mm => mm - H, grille = (x, from, to) => { for (let y = from; y <= to; y += 3) port(x, at0(y), 1.4, 4, true, fine); };
+    port(W, at0(38), 14, 3.5); port(W, at0(71.5), 27, 3); port(W, at0(147.5), 13, 5.5); port(W, at0(167), 6, 6); grille(W, 176, 193);
+    edge.add(at(new T.Mesh(new T.SphereGeometry(.007, 10, 8), glow), M(-W - .5), 0, M(at0(66))));
+    port(-W, at0(81.5), 9, 3.2); port(-W, at0(155.5), 37, 7, true, fine); port(-W, at0(149.5), 17, 4.5); port(-W, at0(164), 10, 3.2); grille(-W, 178, 192);
+    // top: the exhaust of each fan at the corners; bottom: the keyboard connector (6 pins), its two latch holes and screws
+    for (const [from, to] of [[-127, -62], [84, 147]]) for (let x = from; x <= to; x += 4) port(x, -H, 2, 3, false, fine);
+    port(0, H, 16, 2.5, false); for (let i = 0; i < 6; i++) edge.add(at(new T.Mesh(new T.CylinderGeometry(.006, .006, .02, 8).rotateX(Math.PI / 2), glow), M(-6.25 + i * 2.5), 0, M(H + .4)));
+    for (const x of [-22.5, 22.5]) port(x, H, 9, 2.5, false, fine);
+    for (const x of [-32.5, 32.5]) edge.add(at(new T.Mesh(new T.CylinderGeometry(.008, .008, .02, 10).rotateX(Math.PI / 2), strong), M(x), 0, M(H + .4)));
+    // the front: the glass, the 13.4" screen (288.5 x 180.3 mm) and the camera above it
+    // bezels measured on the E-Manual front view: 6.7 mm left, 6.9 right, 9.9 top, 14.8 bottom; the camera 7.8 mm right of the middle
+    const glass = layer(new T.Group(), .1, .7); draw(glass, frame, T1, .013, true, strong); draw(glass, round(-144.3, -92.1, 287.4, 179.8, 2), T1, .007, true, fine);
+    const screen = this._screen(2.84, 1.77); screen.position.set(-.001, T1 - .002, M(-2.2)); glass.add(screen);
+    draw(glass, circle(7.8, -96.4, 1.6, 16), T1, .006, true, strong); draw(glass, circle(25.3, -96.4, .6, 8), T1, .004, true, glow);
+    // the keyboard cover, open in front of it: 302 x 220 x 5.6 mm, the keys and the touchpad, its light along the keys
+    const cover = this.cover = layer(new T.Group(), -.02, -.12), K0 = H + 4, kb = round(-W, K0, 302, 220, 8); cover.visible = this.coverOn !== false; // only when it is on (app.js: now.cover)
+    cover.add(block(kb, T0, T0 + .056, darker)); draw(cover, kb, T0 + .058, .012, true, strong);
+    draw(cover, round(-136, K0 + 14, 272, 104, 4), T0 + .058, .007, true, glow);
+    for (let r = 0; r < 6; r++) for (let c = 0; c < 15; c++) { const w = 272 / 15, h = r ? 104 / 6 : 104 / 6 * .7, y = K0 + 14 + (r ? 104 / 6 * .7 + (r - 1) * 104 / 6 : 0); draw(cover, round(-136 + c * w + 1.2, y + 1.2, w - 2.4, h - 2.4, 1.2), T0 + .059, .0045, true, fine); }
+    draw(cover, round(-52.5, K0 + 130, 105, 64, 4), T0 + .058, .008, true, strong); // the touchpad
   }
 
   _keys(w, d, z) {
@@ -896,7 +963,27 @@ export class Scene {
   history(values) { if (this.trace) { const d = this.trace.image.data; for (let n = 0; n < 64; n++) d[n * 4] = (values[values.length - 64 + n] || 0) * 2.55; this.trace.needsUpdate = true; } }
 
   /** Flies to a part, or back to the whole machine. `view` is one of the pages that are not a part. */
+  /** A piece of the kit in place of the machine (gear3d.js); null brings the machine back. */
+  showGear(kind) {
+    this.gearKind = kind;
+    if (this.gearOn) { this.world.remove(this.gearOn.group); this.gearOn = null; this.body && (this.body.visible = true); this.links.forEach(l => { l.stream.points.visible = true; }); }
+    if (!kind) return;
+    this.gearMade ||= {};
+    const made = this.gearMade[kind] ||= buildGear(kind, { T, pen, rim, ink, shell });
+    this.gearOn = made; this.world.add(made.group); made.group.quaternion.identity();
+    this.spin.identity(); this._gearGoal();
+  }
+  _gearGoal() {
+    const wide = this.gl.domElement.clientWidth / Math.max(1, this.gl.domElement.clientHeight), f = this.gearOn.live.frame;
+    this.aim = null; this.star = null; this.whole = false; this.openGoal = 0; this.calm = 0; this.zoom = 1;
+    this.goal = { turn: f.turn || 0, tilt: f.tilt, far: f.far * (wide < 1 ? 1.5 : wide < 1.3 ? 1.18 : 1), shift: wide < 1 ? 0 : .2, rise: wide < 1 ? .2 : 0 };
+  }
+  /** A key, a mouse button or a touch of the buds: lit on the drawing while it is down. */
+  pressGear(what, on) { return !!this.gearOn && pressGear(this.gearOn.live, what, on); }
   focus(name, view) {
+    if (view === 'gear' && this.gearOn) return this._gearGoal();
+    if (view !== 'gear' && this.gearOn) this.showGear(null);
+    this.lastFocus = [name, view];
     const p = name && this.parts[name], wide = this.gl.domElement.clientWidth / Math.max(1, this.gl.domElement.clientHeight), narrow = wide < 1 ? 1.5 : wide < 1.3 ? 1.18 : 1, stand = this.stand;
     this.aim = p ? name : null; this.star = !p && this.product?.back && ['lights', 'pad'].includes(view) ? view : null; this.facing = ''; this.flipped = false; this.settle(); this.calm = 0; this.whole = !p && !view; this.zoom = 1;
     if (p) { this.openGoal = 1; this.goal = { turn: stand ? -.3 : -.7, tilt: stand ? .12 : .5, far: (name === 'battery' || name === 'fans' ? 3.8 : 2.7) * narrow, shift: wide < 1 ? 0 : .2, rise: wide < 1 ? .2 : 0 }; if (name === 'fans' && this.product?.quiet) { this.openGoal = .4; Object.assign(this.goal, { turn: 2.78, tilt: .34, far: 3.9 * narrow }); }
@@ -904,9 +991,13 @@ export class Scene {
       if (wide >= 1) this.goal.shift = .13; if (view) { this.goal.far *= 1.3; } }
     else if (this.star) { this.openGoal = 0; this.goal = { turn: 0, tilt: view === 'pad' ? this.follow ? 1.565 : 1.0 : 1.14, far: view === 'pad' ? 8 : 9.2, shift: view === 'pad' ? .13 : .115, rise: .02 }; }
     else if (view) { this.openGoal = view === 'computer' ? 1 : this.product ? .12 : .35; this.goal = { turn: view === 'processes' ? .6 : .5, tilt: stand ? .18 : view === 'sensors' ? 1.2 : .7, far: (view === 'computer' ? 10 : 9) * narrow, shift: wide < 1 ? 0 : .24, rise: wide < 1 ? .26 : 0 }; }
-    else if (this.product) { this.openGoal = .03; this.goal = { turn: 0, tilt: this.product.tilt, far: this.product.far * narrow, shift: wide < 1 ? 0 : this.product.shift || 0, rise: this.product.rise }; } // a real machine: whole, from the front, as in the maker's photo
+    else if (this.product) { const f = this.framing(); this.openGoal = .03; this.goal = { turn: 0, tilt: f.tilt, far: f.far * narrow, shift: wide < 1 ? 0 : this.product.shift || 0, rise: this.product.rise }; } // a real machine: whole, from the front, as in the maker's photo
     else { this.openGoal = .55; this.goal = { turn: this.kind === 'laptop' ? -.42 : -.5, tilt: stand ? .16 : .56, far: ({ desktop: 9.6, tower: 11.6, allinone: 9.6, mini: 7.2 }[this.kind] || (this.kind === 'laptop' ? 10.2 : this.kind === 'tablet' ? 9.4 : 8.8)) * narrow, shift: 0, rise: .085 }; }
   }
+  /** How a real machine is framed: a Flow Z13 without its keyboard cover is only the tablet. */
+  framing() { return this.product && (this.coverOn === false && this.product.alone ? { ...this.product, ...this.product.alone } : this.product); }
+  /** The keyboard cover of a Flow Z13 came on or off: it shows or hides, and the camera goes to what is there. */
+  covered(on) { if (on === this.coverOn) return; this.coverOn = on; if (this.cover) this.cover.visible = on !== false; this.focus(...(this.lastFocus || [null])); }
   /** Energy goes through the whole machine: a change of mode. */
   pulse(name = 'cpu') { const p = this.parts[name] || this.parts.cpu; p.anchor.getWorldPosition(shared.uPulseFrom.value); shared.uPulse.value = 0; }
   /** The light of the sticks and of the screen, and what the hands do to the controllers. */
@@ -983,12 +1074,13 @@ export class Scene {
     const breathe = this.motion ? Math.sin(t * .7) * .035 : 0; this.body.position.y = ({ desktop: .35, tower: .62, allinone: .55 }[this.kind] ?? -.05) + breathe;
     const body = this.body, pivot = V(0, 0, 0); this.calm = this.held ? 0 : this.calm + real;
     this.stance ||= body.quaternion.clone(); body.quaternion.copy(this.stance); body.position.x = body.position.z = 0;
-    if (this.aim && this.parts[this.aim]) this.parts[this.aim].anchor.getWorldPosition(pivot); else pivot.set(0, { laptop: .62, tower: .5, desktop: .25, allinone: .35 }[this.kind] ?? (this.product?.back ? body.position.y : .08), this.kind === 'tablet' ? .4 : 0);
+    if (this.aim && this.parts[this.aim]) this.parts[this.aim].anchor.getWorldPosition(pivot); else pivot.set(0, { laptop: .62, tower: .5, desktop: .25, allinone: .35 }[this.kind] ?? (this.product?.back ? body.position.y : .08), this.framing()?.pivot ?? (this.kind === 'tablet' ? .4 : 0));
     const shows = this.motion && !this.parked && !this.held && this.whole && this.product?.back && this.calm > 10; if (!shows) this.turning = null;
     if (shows) this._show(dt);
     else if (this.upright || this.calm > 16 && !this.product?.back) this.spin.slerp(this.straight, soft(3));
     else if (!this.held && Math.abs(this.hand.x) + Math.abs(this.hand.y) > .02) { const quiet = this.calm, slow = Math.exp(-dt * 2.8); this.roll(this.hand.x * dt, this.hand.y * dt); this.hand.x *= slow; this.hand.y *= slow; this.calm = quiet; } // it goes on a little after the finger
     body.quaternion.premultiply(this.spin); body.position.sub(pivot).applyQuaternion(this.spin).add(pivot); body.updateMatrixWorld(true);
+    if (this.gearOn) { const g = this.gearOn.group; g.quaternion.copy(this.spin); g.position.y = breathe; pivot.set(0, this.gearOn.live.frame.pivot, 0); moveGear(this.gearOn.live, dt); }
     for (const p of Object.values(this.parts)) {
       if (p.goal == null) continue;
       p.heat += (p.goal - p.heat) * soft(2); p.shown = (p.shown || 0) + ((p.load || 0) - (p.shown || 0)) * soft(3);
@@ -1045,6 +1137,7 @@ export class Scene {
     const near = !!this.whole && (this.zoom || 1) < .78; if (near !== this.close) { this.close = near; this.approached?.(near); }
     if (away !== this.away) { this.away = away; this.turned?.(away); } // its front is not seen: nothing to point at
     const w = this.canvas.clientWidth, h = this.canvas.clientHeight; if (this.home) this.slide = this.slide.map(v => v * (1 - k)); this.camera.setViewOffset(w, h, (this.shift - this.slide[0]) * w, (this.rise - this.slide[1]) * h, w, h);
+    if (this.gearOn) { body.visible = false; for (const s of [...this.links, ...this.work, ...this.flows, ...this.breath]) s.stream.points.visible = false; }
     this.composer.render(dt);
   }
 }
