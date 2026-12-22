@@ -7,6 +7,7 @@ import { OutputPass } from './vendor/OutputPass.js';
 import { all, color, heatOf, melt } from './palette.js';
 import { TINT, source } from './backdrops.js';
 import { OVER, wide } from './wide.js';
+import { buildGear, moveGear, pressGear } from './gear3d.js';
 
 const V = (x, y, z) => new T.Vector3(x, y, z);
 const shared = { uTime: { value: 0 }, uReveal: { value: -4 }, uPulse: { value: 99 }, uPulseFrom: { value: V(0, 0, 0) }, uPalette: { value: Array.from({ length: 16 }, () => V(0, 0, 0)) } };
@@ -962,7 +963,26 @@ export class Scene {
   history(values) { if (this.trace) { const d = this.trace.image.data; for (let n = 0; n < 64; n++) d[n * 4] = (values[values.length - 64 + n] || 0) * 2.55; this.trace.needsUpdate = true; } }
 
   /** Flies to a part, or back to the whole machine. `view` is one of the pages that are not a part. */
+  /** A piece of the kit in place of the machine (gear3d.js); null brings the machine back. */
+  showGear(kind) {
+    this.gearKind = kind;
+    if (this.gearOn) { this.world.remove(this.gearOn.group); this.gearOn = null; this.body && (this.body.visible = true); this.links.forEach(l => { l.stream.points.visible = true; }); }
+    if (!kind) return;
+    this.gearMade ||= {};
+    const made = this.gearMade[kind] ||= buildGear(kind, { T, pen, rim, ink, shell });
+    this.gearOn = made; this.world.add(made.group); made.group.quaternion.identity();
+    this.spin.identity(); this._gearGoal();
+  }
+  _gearGoal() {
+    const wide = this.gl.domElement.clientWidth / Math.max(1, this.gl.domElement.clientHeight), f = this.gearOn.live.frame;
+    this.aim = null; this.star = null; this.whole = false; this.openGoal = 0; this.calm = 0; this.zoom = 1;
+    this.goal = { turn: f.turn || 0, tilt: f.tilt, far: f.far * (wide < 1 ? 1.5 : wide < 1.3 ? 1.18 : 1), shift: wide < 1 ? 0 : .2, rise: wide < 1 ? .2 : 0 };
+  }
+  /** A key, a mouse button or a touch of the buds: lit on the drawing while it is down. */
+  pressGear(what, on) { return !!this.gearOn && pressGear(this.gearOn.live, what, on); }
   focus(name, view) {
+    if (view === 'gear' && this.gearOn) return this._gearGoal();
+    if (view !== 'gear' && this.gearOn) this.showGear(null);
     this.lastFocus = [name, view];
     const p = name && this.parts[name], wide = this.gl.domElement.clientWidth / Math.max(1, this.gl.domElement.clientHeight), narrow = wide < 1 ? 1.5 : wide < 1.3 ? 1.18 : 1, stand = this.stand;
     this.aim = p ? name : null; this.star = !p && this.product?.back && ['lights', 'pad'].includes(view) ? view : null; this.facing = ''; this.flipped = false; this.settle(); this.calm = 0; this.whole = !p && !view; this.zoom = 1;
@@ -1060,6 +1080,7 @@ export class Scene {
     else if (this.upright || this.calm > 16 && !this.product?.back) this.spin.slerp(this.straight, soft(3));
     else if (!this.held && Math.abs(this.hand.x) + Math.abs(this.hand.y) > .02) { const quiet = this.calm, slow = Math.exp(-dt * 2.8); this.roll(this.hand.x * dt, this.hand.y * dt); this.hand.x *= slow; this.hand.y *= slow; this.calm = quiet; } // it goes on a little after the finger
     body.quaternion.premultiply(this.spin); body.position.sub(pivot).applyQuaternion(this.spin).add(pivot); body.updateMatrixWorld(true);
+    if (this.gearOn) { const g = this.gearOn.group; g.quaternion.copy(this.spin); g.position.y = breathe; pivot.set(0, this.gearOn.live.frame.pivot, 0); moveGear(this.gearOn.live, dt); }
     for (const p of Object.values(this.parts)) {
       if (p.goal == null) continue;
       p.heat += (p.goal - p.heat) * soft(2); p.shown = (p.shown || 0) + ((p.load || 0) - (p.shown || 0)) * soft(3);
@@ -1116,6 +1137,7 @@ export class Scene {
     const near = !!this.whole && (this.zoom || 1) < .78; if (near !== this.close) { this.close = near; this.approached?.(near); }
     if (away !== this.away) { this.away = away; this.turned?.(away); } // its front is not seen: nothing to point at
     const w = this.canvas.clientWidth, h = this.canvas.clientHeight; if (this.home) this.slide = this.slide.map(v => v * (1 - k)); this.camera.setViewOffset(w, h, (this.shift - this.slide[0]) * w, (this.rise - this.slide[1]) * h, w, h);
+    if (this.gearOn) { body.visible = false; for (const s of [...this.links, ...this.work, ...this.flows, ...this.breath]) s.stream.points.visible = false; }
     this.composer.render(dt);
   }
 }

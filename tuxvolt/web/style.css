@@ -226,3 +226,6 @@ body:is([data-view=monitor],[data-view=settings],[data-view=computer],[data-view
 .power.over .total,.power.over{--two:#ff8f6b}.power.over .total{--c:#ff8f6b}
 @keyframes surge{0%,60%,100%{opacity:1}25%{opacity:.45}}
 [data-view=part] .tiles{gap:5px}[data-view=part] .tiles>div{padding:9px 8px 8px}[data-view=part] #panel .tiles output{font-size:23px}[data-view=part] .tiles div>small{font-size:11.5px}[data-view=part] .cells{gap:2px}
+/* the gear: the command for a copy in the home folder, and the DPI steps of a mouse */
+pre.command{white-space:pre-wrap;word-break:break-all;font:13px/1.55 ui-monospace,monospace;color:var(--soft);background:rgb(0 0 0/.28);padding:10px 12px;border-radius:12px;margin:10px 0}
+.rule.dpi{gap:12px}.rule.dpi b{flex:none;width:14px;color:var(--soft)}.rule.dpi input[type=range]{flex:1}.rule.dpi output{min-width:56px;text-align:right;font-variant-numeric:tabular-nums}.rule.dpi.on b{color:var(--accent,#fff)}

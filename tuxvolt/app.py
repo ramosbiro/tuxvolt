@@ -30,7 +30,7 @@ from .facts import facts  # noqa: E402
 from .hardware.nvidia import Nvidia  # noqa: E402
 from .i18n import _  # noqa: E402
 from .pad import Pad  # noqa: E402
-from . import gear, webhid  # noqa: E402
+from . import gear, mouse, webhid  # noqa: E402
 from .touch import Touch  # noqa: E402
 from .sampler import Sampler  # noqa: E402
 from .update import Updater  # noqa: E402
@@ -47,6 +47,15 @@ def _safe(read, empty):
     except Exception:  # noqa: BLE001 -- any failure of an optional reading
         return empty
 
+
+
+def _gear_command():
+    """For a copy in the home folder (no package, so no rule in the system): the one command that lets the kit be reached."""
+    here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    rule = next((p for p in (os.path.join(here, "70-tuxvolt-gear.rules"), os.path.join(here, "data", "70-tuxvolt-gear.rules")) if os.path.exists(p)), None)
+    if not rule or os.path.exists("/usr/lib/udev/rules.d/70-tuxvolt-gear.rules") or os.path.exists("/etc/udev/rules.d/70-tuxvolt-gear.rules"):
+        return None
+    return f"sudo install -m644 {rule} /etc/udev/rules.d/ && sudo udevadm control --reload && sudo udevadm trigger"
 
 class App(Gtk.Application):
     def __init__(self, root="/", nvidia=Nvidia, controls=system_controls.find):
@@ -170,6 +179,25 @@ class App(Gtk.Application):
         if webhid.allowed(uri):
             view.load_uri(uri)
             self.stack.set_visible_child_name("gear")
+
+    def _do_mouse(self, what):
+        """Reads the mouse (and first changes it, when the page asks): in a thread, the mouse answers in 300 ms at most."""
+        def work():
+            found = _safe(lambda: mouse.find(self._root), [])
+            if not found:
+                return GLib.idle_add(lambda: self.tell(mouse={"missing": True}))
+            name, _product, path = found[0]
+            try:
+                with mouse.Mouse(name, path) as m:
+                    if what.get("change"):
+                        mouse.apply(m, what["change"])
+                    state = m.read()
+            except PermissionError:
+                state = {"denied": True, "command": _gear_command()}
+            except (OSError, ValueError) as error:
+                state = {"error": str(error)}
+            GLib.idle_add(lambda: self.tell(mouse=state))
+        threading.Thread(target=work, daemon=True).start()
 
     def _gear_now(self):
         """The gear plugged in, told to the page when it changes."""

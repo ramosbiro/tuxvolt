@@ -26,6 +26,7 @@ install:
 	install -Dm644 data/$(ID).svg $(DESTDIR)$(DATADIR)/icons/hicolor/scalable/apps/$(ID).svg
 	install -Dm644 data/$(ID).metainfo.xml $(DESTDIR)$(DATADIR)/metainfo/$(ID).metainfo.xml
 	install -Dm644 data/tuxvolt.1 $(DESTDIR)$(DATADIR)/man/man1/tuxvolt.1
+	install -Dm644 data/70-tuxvolt-gear.rules $(DESTDIR)$(DATADIR)/tuxvolt/70-tuxvolt-gear.rules
 ifndef NO_SYSTEM
 	sed 's|@datadir@|$(DATADIR)|' data/install-update.in > $(DESTDIR)$(DATADIR)/tuxvolt/install-update
 	chmod 755 $(DESTDIR)$(DATADIR)/tuxvolt/install-update

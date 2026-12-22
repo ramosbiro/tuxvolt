@@ -2,6 +2,15 @@
 
 This project follows [semantic versioning](https://semver.org).
 
+## 0.2.1 (2026-12-22, test build)
+
+- The ROG Flow Z13 (2022 to 2024, GZ301) drawn in ink to the millimetre of the ASUS E-Manual: the window on the back, the 06 grille, the kickstand, both fans, every port where it really is. Its keyboard cover only shows when it is plugged in.
+- Gear: the keyboards, mice, headsets and controllers plugged in, by USB or Bluetooth, each with its own page below the parts, drawn in the same ink.
+- ROG Spatha X: profile, the four DPI steps with their colors, polling rate, angle snapping, the lights of each zone and sleep on battery, as in Armoury Crate, straight to the mouse. Every button pressed lights on the drawing.
+- ROG Falchion Ace 75 HE: ROG Gear Link, the official ASUS page, opens inside TuxVolt and reaches the keyboard as Chrome would (WebHID): actuation point, Rapid Trigger, keys, lights, profiles. Every key pressed sinks and lights on the drawing.
+- ROG Cetra True Wireless: the connection and the battery, with the case and both buds drawn.
+- A udev rule lets the person at the computer reach these devices, as with game controllers; a copy in the home folder shows the one command that installs it.
+
 ## 0.2.0 (2026-12-22)
 
 - The whole Legion Go, front and back, from the owner's photos: triggers, grips, rear buttons, the wheel, the fan where the manual has it. It follows the hands and every finger: pinch, twist, turn.

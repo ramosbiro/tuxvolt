@@ -25,12 +25,19 @@ export async function demo(receive) {
       sensors: [{ chip: big ? 'k10temp' : 'coretemp', part: 'cpu', sensors: [{ label: big ? 'Tctl' : 'Package id 0', number: 1, kind: 'temperature', value: heat, low: 41, high: 88 }] }, { chip: big ? 'nct6799' : 'asus', part: 'board', sensors: [{ label: 'cpu_fan', number: 1, kind: 'fan', value: 1700 + 3900 * load, low: 1700, high: 5100 }, { label: 'gpu_fan', number: 2, kind: 'fan', value: 1600 + 3600 * load, low: 1600, high: 4800 }] }, { chip: 'nvme', part: 'disk', sensors: [{ label: 'Composite', number: 1, kind: 'temperature', value: 41 + 9 * load, low: 39, high: 52 }] }],
       processes: wanted ? apps.map(([name, share, memory], n) => ({ pid: 1000 + 137 * n, name, command: '/usr/bin/' + name, user: 'ana', mine: n < 11, memory: memory * G, load: share * load * 1.6 * (.8 + Math.random() * .4), born: '1' })) : undefined, cost: .8 } });
   };
+  // the ROG kit plugged in, as on the computer this was made on
+  let mouse = { model: 'spatha-x', battery: 87, charging: false, sleep: 5, low_warning: 20, profile: 0, dpi_slot: 2, dpi: [400, 800, 1600, 3200], rate: 1000, angle_snap: false, dpi_colors: ['#3b5bff', '#2fd46b', '#ffd23f', '#ff3b3b'], lights: { logo: { mode: 'static', brightness: 80, color: '#ff2a55', speed: 0 } } };
+  if (!wired) receive({ gear: [{ kind: 'keyboard', model: 'falchion-ace-75-he', name: 'ROG Falchion Ace 75 HE', links: ['USB'], battery: null }, { kind: 'mouse', model: 'spatha-x', name: 'ROG Spatha X', links: ['2.4 GHz'], battery: null },
+    { kind: 'earbuds', model: 'cetra-tw', name: 'ROG Cetra True Wireless', links: ['Bluetooth'], battery: 64 }] });
   for (let n = 0; n < 90; n++) step();
   setInterval(step, 1000);
   return what => {
     if (what.do === 'control') { const c = controls.find(c => c.id === what.id); c.value = what.value; receive({ control: { id: c.id, value: c.value, worked: true, note: '' } }); }
     if (what.do === 'config') { config = { ...config, ...what.values }; receive({ config }); }
     if (what.do === 'want') { wanted = what.processes; }
+    if (what.do === 'mouse') { const c = what.change || {}; if (c.dpi) { mouse.dpi[c.dpi[0]] = c.dpi[1]; if (c.dpi[2]) mouse.dpi_colors[c.dpi[0]] = c.dpi[2]; } if (c.rate) mouse.rate = c.rate; if ('angle_snap' in c) mouse.angle_snap = c.angle_snap; if ('profile' in c) mouse.profile = c.profile;
+      if (c.lights) mouse.lights.logo = { ...mouse.lights.logo, ...c.lights }; if (c.energy) Object.assign(mouse, c.energy); setTimeout(() => receive({ mouse: { ...mouse } }), 120); }
+    if (what.do === 'gear_site') window.open('https://gearlink.asus.com/', '_blank', 'noopener');
     if (what.do === 'stop') receive({ stopped: { name: what.name, worked: true } });
   };
 }
