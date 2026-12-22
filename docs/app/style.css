@@ -4,7 +4,9 @@
 *{box-sizing:border-box;margin:0}
 html,body{height:100%;overflow:hidden;background:var(--back);color:var(--ink);font:400 15px/1.45 Saira,system-ui,sans-serif;-webkit-font-smoothing:antialiased;user-select:none;-webkit-user-select:none;cursor:default}
 button,input{font:inherit;color:inherit}button{background:none;border:0;cursor:pointer;padding:0}
-:focus-visible{outline:2px solid var(--light);outline-offset:3px;border-radius:4px}
+:focus-visible{outline:2px solid var(--light);outline-offset:3px}
+/* only for what has no corners of its own: whatever is chosen keeps its shape */
+:where(:focus-visible){border-radius:4px}:where(.pad :focus){border-radius:12px}
 #scene{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}#scene:active{cursor:grabbing}#scene.over{cursor:pointer}
 #scrim{position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity .7s;background:linear-gradient(90deg,transparent 30%,rgb(5 4 12/.82) 62%,rgb(5 4 12/.94))}
 body:not([data-view=machine]) #scrim{opacity:1}
@@ -42,7 +44,7 @@ body:not([data-view=machine]) #panel{opacity:1;transform:none;pointer-events:aut
 canvas.chart[hidden]{display:none}canvas.chart:not([hidden]){width:100%;height:clamp(130px,25vh,240px);display:block;margin:14px 0 4px}
 .facts{display:grid;grid-template-columns:repeat(auto-fill,minmax(136px,1fr));gap:14px 22px;margin-top:16px}
 .facts div{min-width:0}.facts dt{font-size:13px;color:var(--soft)}.facts dd{margin:0;font-size:18px;font-stretch:84%;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
-.turn{display:flex;gap:6px;float:right;margin:-2px -10px 0 12px}.turn button{width:42px;height:42px;border-radius:50%;color:var(--soft);font-size:22px;line-height:1}.turn button:hover{color:var(--ink);background:rgb(255 255 255/.07)}
+.turn{display:flex;gap:6px;float:right;margin:-9px -10px 0 12px}.turn button{width:42px;height:42px;border-radius:50%;color:var(--soft);font-size:22px;line-height:1}.turn button:hover{color:var(--ink);background:rgb(255 255 255/.07)}
 .threads{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:7px;margin:14px 0 4px}
 .threads i{display:block;height:34px;position:relative;background:rgb(255 255 255/.05);overflow:hidden;font:500 12px/34px Saira;font-stretch:75%;padding-left:7px;color:var(--ink)}
 .threads i::before{content:"";position:absolute;inset:0;transform-origin:bottom;transform:scaleY(var(--v,0));background:var(--c);opacity:.75;transition:transform .8s cubic-bezier(.2,.8,.2,1),background .8s}.threads i span{position:relative}
@@ -109,10 +111,118 @@ body:not([data-view=machine]) #who{opacity:0;pointer-events:none}
 .fingers .sw{width:72px;height:42px;border-radius:21px}.fingers .sw::after{width:34px;height:34px}.fingers .sw[aria-checked=true]::after{transform:translateX(30px)}
 .fingers .key{min-height:50px;padding:10px 22px;border-radius:25px}.fingers .rule.line{min-height:54px}.fingers input[type=range]{height:56px}
 .fingers input[type=range]::-webkit-slider-thumb{width:32px;height:32px;margin-top:-12px}.fingers td{height:48px}
-.pad :focus,.pad #panel :focus{outline:3px solid var(--ink);outline-offset:4px;border-radius:12px}
+.pad :focus,.pad #panel :focus{outline:3px solid var(--ink);outline-offset:4px}
 .pad .key:focus,.pad .sw:focus,.pad #back:focus{border-radius:28px}.pad #dock button:focus{outline-offset:-3px;border-radius:16px}.pad .swatch:focus{border-radius:50%}
 .pad #panel:focus{outline:none}.pad #panel input[type=range]:focus{outline:none}
 /* a slider is framed together with its name and value, with room around: the bar never touches the frame */
 .fingers .rule{margin:24px 0 14px}.pad #panel .rule:has(>input[type=range]:focus),.pad #panel .ctl:has(>input[type=range]:focus){outline:3px solid var(--ink);outline-offset:10px;border-radius:8px}.fingers .ctl:has(>input[type=range]){padding:6px 0;margin-top:26px;border-top:0}.fingers .ctl:has(>input[type=range])>.note:empty{display:none}
 /* no arrow under a finger or with a controller: it comes back when a mouse moves */
 .bare,.bare *{cursor:none!important}.pad tr:focus{outline-offset:-3px}.dot.held{fill:var(--light)}
+/* its front turned away: no lines to its parts */
+#lines{transition:opacity .4s}.behind #lines{opacity:0}
+/* so near that it fills the window: nothing written over it */
+.tag,#who{transition:opacity .4s}.near[data-view=machine] :is(.tag,#lines,#who){opacity:0;pointer-events:none}
+/* only hands.js moves a slider where there are fingers */
+:is(.fingers,.direct) #panel input[type=range]{pointer-events:none}
+/* the bar at the side, only its icons */
+#dock{transition:width .35s cubic-bezier(.2,.8,.2,1)}#who,#back{transition:left .35s cubic-bezier(.2,.8,.2,1),opacity .4s}
+body.slim{--side:76px}.slim #dock button span{display:none}.slim #dock button{justify-content:center;padding:0}
+@media (max-width:1080px),(max-height:520px),(max-aspect-ratio:1/1){#fold{display:none}}
+/* inside a part the machine has the room, the words stand small at the right */
+@media (min-width:761px) and (min-aspect-ratio:1/1){
+[data-view=part] #panel{width:min(31vw,430px);padding-left:8px}[data-view=part] #panel h2{font-size:21px;gap:8px}[data-view=part] #panel p{font-size:13px}
+[data-view=part] .big{gap:14px;margin:8px 0 2px}[data-view=part] .big .n{font-size:clamp(40px,4.6vw,64px)}[data-view=part] .big div{padding-bottom:2px}[data-view=part] .big div b{font-size:20px}[data-view=part] .big div span{font-size:12px}
+[data-view=part] canvas.chart:not([hidden]){height:clamp(90px,17vh,150px);margin:10px 0 2px}[data-view=part] .threads{grid-template-columns:repeat(8,1fr);gap:4px}[data-view=part] .threads i{height:30px;line-height:30px;padding-left:5px;font-size:11px}
+[data-view=part] .facts{grid-template-columns:1fr 1fr;gap:9px 14px;margin-top:12px}[data-view=part] .facts dt{font-size:11.5px}[data-view=part] .facts dd{font-size:15px}}
+[data-view=part] #panel h2{overflow-wrap:anywhere}
+/* what each thing is, beside it */
+.tag b[data-model]:not([data-model=""])::after{content:attr(data-model);display:block;font-size:11px;font-weight:400;color:var(--faint);overflow:hidden;text-overflow:ellipsis}
+#notes{position:fixed;inset:0;pointer-events:none;z-index:5}#notes div{position:absolute;left:0;top:0;transition:opacity .4s}#notes div::before{content:"";position:absolute;left:-3px;top:-3px;width:6px;height:6px;border-radius:50%;background:var(--light)}
+#notes div::after{content:"";position:absolute;left:-.5px;bottom:3px;width:1px;height:var(--h);background:linear-gradient(0deg,var(--light),rgb(255 255 255/.5))}#notes span{position:absolute;left:-12px;bottom:calc(var(--h) + 3px);white-space:nowrap;font-size:12.5px;font-weight:550;color:var(--ink);background:rgb(10 9 22/.78);border:1px solid rgb(255 255 255/.16);border-radius:9px;padding:3px 9px}
+#notes .main span{font-size:16px;font-weight:650;border-color:var(--light);padding:5px 12px}#notes .under::after{bottom:auto;top:3px}#notes .under span{bottom:auto;top:calc(var(--h) + 3px)}
+.split{margin:12px 0 4px}.bar4{display:flex;gap:2px;height:14px;border-radius:7px;overflow:hidden}.bar4 i{transition:flex .6s;min-width:2px}.split ul{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:7px}.split li{display:flex;align-items:center;gap:9px;font-size:13.5px;color:var(--soft)}.split li i{width:11px;height:11px;border-radius:3px;flex:none}.split li b{margin-inline-start:auto;color:var(--ink);font-size:15px;font-weight:550;font-variant-numeric:tabular-nums}
+#panel .facts.sheet{grid-template-columns:repeat(auto-fill,minmax(190px,1fr));margin-top:8px}.facts.sheet dd{white-space:normal;font-size:16.5px;overflow-wrap:anywhere}
+#panel .facts.more{border-top:1px solid rgb(255 255 255/.1);padding-top:12px}
+/* how a disk is divided */
+.pieces{margin:12px 0 4px}.pieces h4{margin:0 0 7px;font-size:13px;font-weight:550;color:var(--soft)}.pieces .bar4 i{background:rgb(255 255 255/.12)}.pieces .bar4 u{display:block;height:100%;background:var(--light)}
+.piece{display:grid;grid-template-columns:1fr auto;gap:0 10px;margin-top:9px;font-size:13.5px}.piece b{font-weight:550;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.piece span{font-variant-numeric:tabular-nums}.piece small{grid-column:1/-1;color:var(--soft);font-size:11.5px;overflow-wrap:anywhere}.piece.full span{color:#ff7a66}
+/* the parts, below the pages */
+#dock section{display:flex;flex-direction:column;gap:4px;margin-top:10px;padding-top:12px;border-top:1px solid rgb(255 255 255/.09)}#dock section small{padding:0 16px 2px;font-size:12px;color:var(--faint)}.slim #dock section small{display:none}
+#dock button,#dock section button{min-height:46px;flex:none;font-size:15px}#dock button[hidden]{display:none}#dock span{overflow:hidden;text-overflow:ellipsis}
+/* the pages that show the machine itself at work */
+@media (min-width:900px) and (min-aspect-ratio:1/1){body:is([data-view=lights],[data-view=pad],[data-view=performance]) #panel{width:min(41vw,560px)}}
+#panel .rule .line{display:flex;align-items:center;gap:14px}#panel .rule .line b{flex:1}#panel .key.small{min-height:34px;padding:4px 14px;font-size:13px}.rule .row{display:flex;align-items:center;gap:12px}.rule .row b{flex:1}
+.lamps{display:flex;flex-wrap:wrap;gap:10px;margin:10px 0}.lamps .swatch{width:44px;height:44px;border-radius:50%;border:3px solid transparent;background-clip:padding-box}.lamps .swatch[aria-checked=true]{border-color:var(--ink)}
+#ask{position:fixed;inset:0;display:grid;place-items:center;background:rgb(5 4 14/.72);z-index:60}#ask>div{max-width:440px;padding:26px 30px;border-radius:22px;background:#15132a;border:1px solid rgb(255 255 255/.14);text-align:center}#ask h3{margin:0 0 6px;font-size:21px}#ask .key{margin-top:14px}
+.live{margin-top:6px}.live>b{display:block;margin-top:12px}.live .line{display:flex;align-items:center;gap:14px;margin-top:12px}.live .line b{flex:1}.live output{font-size:15px;font-variant-numeric:tabular-nums;white-space:pre}
+.rounds{display:flex;gap:26px;margin:10px 0 14px}.round{display:flex;flex-direction:column;align-items:center;gap:6px}.round i{position:relative;width:104px;height:104px;border-radius:50%;border:2px solid rgb(255 255 255/.2);background:radial-gradient(rgb(255 255 255/.06),transparent 70%)}.round i::after{content:"";position:absolute;left:calc(50% - 11px + var(--x,0)*40px);top:calc(50% - 11px + var(--y,0)*40px);width:22px;height:22px;border-radius:50%;background:var(--light);box-shadow:0 0 16px var(--light)}.round small{color:var(--soft)}
+.pull{display:flex;align-items:center;gap:12px;margin:8px 0}.pull b{width:28px}.pull i{flex:1;height:12px;border-radius:6px;background:rgb(255 255 255/.1);overflow:hidden}.pull u{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--cold),var(--light))}.pull output{width:48px;text-align:end}
+.pressed{display:flex;flex-wrap:wrap;gap:7px;min-height:36px;margin-top:8px}.pressed span{padding:5px 12px;border-radius:10px;background:rgb(255 255 255/.08);font-weight:600;font-size:14px}.pressed .on{background:var(--light);color:var(--on)}
+body:is([data-view=lights],[data-view=pad]) #scrim{background:linear-gradient(90deg,transparent 52%,rgb(5 4 14/.9) 62%)}
+/* the machine straight again, and its back */
+#pose{position:fixed;z-index:25;bottom:clamp(8px,1.8vh,18px);right:clamp(10px,1.8vw,26px);display:flex;gap:2px}#pose button{width:44px;height:44px;display:grid;place-items:center;border-radius:50%;color:var(--ink);opacity:.55;transition:opacity .3s,background .3s}#pose button[hidden]{display:none}#pose svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}#pose button:is(:hover,:active,:focus-visible){opacity:1;background:rgb(255 255 255/.08)}.direct #pose button:hover:not(:active){opacity:.55;background:none}#spin .play,#spin.off .pause{display:none}#spin.off .play{display:inline}#spin.off{opacity:.8!important}
+body:not([data-view=machine]) #pose{right:calc(min(41vw,560px) + 12px)}body[data-view=part] #pose{right:calc(min(31vw,430px) + 12px)}@media (max-width:760px),(max-aspect-ratio:1/1){body:not([data-view=machine]) #pose{right:10px;bottom:auto;top:calc(38vh - 52px)}}
+body:is([data-view=monitor],[data-view=settings],[data-view=computer],[data-view=performance]) #pose{display:none}
+.owners{margin-top:14px;padding-top:12px;border-top:1px solid rgb(255 255 255/.09)}.owners h4{margin:0 0 8px;font-size:15px}.users{list-style:none;margin:0;padding:0}.users li{position:relative;display:flex;justify-content:space-between;gap:12px;padding:5px 0 8px;font-size:14px}.users li::after{content:"";position:absolute;left:0;bottom:2px;height:3px;border-radius:2px;width:calc(var(--v)*100%);background:rgb(59 175 255)}.users li.gpu::after{background:rgb(255 158 52)}.users span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.proof{height:8px;border-radius:4px;background:rgb(255 255 255/.1);overflow:hidden;margin:4px 0 12px}.proof i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--cold),var(--light));transition:width .3s}.proof.ok i,.pull.ok u{background:rgb(52 214 124)}
+.pressed .ok{background:rgb(34 160 92/.45);color:#b6ffd6}.legend{display:flex;gap:18px;margin:10px 0!important;font-size:13px}.legend span::before{content:"";display:inline-block;width:11px;height:11px;border-radius:4px;margin-right:7px;background:rgb(255 255 255/.14)}.legend .st_now::before{background:var(--light)}.legend .st_done::before{background:rgb(34 190 105)}
+.stick{display:flex;gap:18px;align-items:center;margin:18px 0}.stick canvas{width:132px;height:132px;flex:none}.stick>div{flex:1;min-width:0}.stick small{color:var(--soft)}.pull{font-size:13px}.pull i{position:relative;overflow:visible!important}.pull u{border-radius:6px}.pull s{position:absolute;top:-4px;width:3px;height:20px;margin-left:-1.5px;border-radius:2px;background:#fff}.pull s[hidden]{display:none}.stick .pull{margin:4px 0;gap:8px}.stick .pull b{width:16px}.stick .pull i{height:8px}.stick .pull s{height:14px;top:-3px}.pull output{width:auto!important;min-width:128px;font-size:13px!important}.pull.big i{height:16px}.pull.big s{height:24px}
+#paint{position:fixed;inset:0;z-index:70;background:#06051a;touch-action:none}#paint canvas{position:absolute;inset:0;width:100%;height:100%}#paint>div{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none;text-align:center}#paint b{font-size:54px}#paint h3{margin:0}#paint .key{pointer-events:auto;margin-top:8px}
+#panel .tabs{margin:16px 0 22px;display:grid!important;grid-template-columns:repeat(4,1fr);gap:6px;padding:5px;border-radius:26px;background:rgb(255 255 255/.06)}.tabs .key{padding:0 6px;min-height:46px;background:none;font-size:15px}
+.board{display:grid;grid-template-columns:repeat(auto-fill,minmax(116px,1fr));gap:8px;margin-top:14px}.board button{min-height:62px;padding:8px 10px;border-radius:16px;background:rgb(255 255 255/.06);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:var(--ink)}.board span{font-size:12.5px;color:var(--light);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.board .changed{box-shadow:inset 0 0 0 1.5px var(--light)}
+.wrap{flex-wrap:wrap;margin:12px 0}.options{max-height:none}.options .key{min-width:54px}.keys .key[aria-checked=true]{background:var(--light);color:var(--on)}
+#aim,#colors{position:fixed;inset:0;z-index:75;background:#06051a}#aim i{position:absolute;width:60px;height:60px;margin:-30px;border:2px solid var(--light);border-radius:50%;background:linear-gradient(var(--light),var(--light)) center/2px 100% no-repeat,linear-gradient(var(--light),var(--light)) center/100% 2px no-repeat}#aim p,#colors p{position:absolute;left:0;right:0;top:64%;text-align:center;font-size:19px;color:#fff;text-shadow:0 1px 6px #000}
+.wrap,#panel .ctl>.line{display:flex;align-items:center;gap:12px}
+#dock button{scroll-margin-bottom:14px;scroll-margin-top:14px}
+#paint .key{background:var(--light);color:var(--on);min-width:130px;min-height:56px}
+/* only the words take the finger: beside them it is the machine that it wants */
+.tag{pointer-events:none}body[data-view=machine]:not(.near) .tag>:not(u){pointer-events:auto;width:fit-content;max-width:100%}.tag.right>*{margin-left:auto}
+[data-view=bios] #panel{width:min(38vw,520px)}[data-view=bios] #panel>p{margin:8px 0}[data-view=bios] #panel>.tools{margin:12px 0 20px}[data-view=bios] #panel section p+p{margin-top:8px}@media (max-width:760px),(max-aspect-ratio:1/1){[data-view=bios] #panel{width:auto}}
+[data-view=bios] #panel .sheet{grid-template-columns:1fr 1fr;gap:10px 14px}
+#panel .ctl.card{background:rgb(255 255 255/.035);border:1px solid rgb(255 255 255/.09);border-radius:20px;padding:14px 18px 18px;margin-top:14px}#panel .ctl.card>header h3{font-size:17px}#panel .ctl.card .both{margin-top:4px}
+#dock section.end{margin-top:6px}
+#panel .pads .sides{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:6px 0 4px}#panel .pads .side{display:flex;flex-direction:column;gap:2px;padding:12px 14px;border-radius:14px;background:rgb(255 255 255/.04)}#panel .pads .side .n{font-size:30px;font-weight:550;font-stretch:80%}#panel .pads .side small{color:var(--soft)}#panel .pads .side.off .n{color:var(--faint)}
+#panel .pads .side{position:relative}#panel .pads .side em{order:1;font-style:normal;font-size:12px;color:var(--faint);margin-top:6px}#panel .pads .side .n{order:2}#panel .pads .side small{order:3}#panel .pads .side b{order:0}
+#fold{position:fixed;left:var(--side);top:50%;width:16px;height:64px;margin-top:-32px;padding:0;display:grid;place-items:center;color:var(--soft);background:rgb(12 10 24/.78);border:1px solid rgb(255 255 255/.09);border-left:0;border-radius:0 10px 10px 0;z-index:21;touch-action:manipulation;transition:left .35s cubic-bezier(.2,.8,.2,1),color .2s}
+#fold::before{content:'';position:absolute;inset:-14px -10px -14px -6px}#fold:hover{color:var(--ink)}
+#fold svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;transition:transform .35s}.slim #fold svg{transform:scaleX(-1)}
+.pad #fold:focus{border-radius:0 10px 10px 0;outline-offset:0}
+/* every option in a card of its own */
+#panel .ctl.plain .facts{margin-top:0}#panel .ctl.plain h3{margin:0 0 8px}#panel .ctl.plain>.big{margin-top:2px}#panel .ctl.plain .split,#panel .ctl.plain .pieces,#panel .ctl.plain .threads{margin-bottom:0}#panel .ctl.plain .split,#panel .ctl.plain .pieces{margin-top:2px}
+#panel .ctl.owners{padding-top:16px}#panel .ctl[hidden]{display:none}#panel .ctl .facts.more{border:0;padding:0}
+#panel .ctl .note:empty{display:none}#panel .ctl.card>.rule:last-child{margin-bottom:0}
+#panel .ctl.group{border:0;padding:0;margin-top:22px}#panel .ctl.group>header{min-height:0;padding:0 4px}
+#panel .ctl.group>.rule{background:rgb(255 255 255/.035);border:1px solid rgb(255 255 255/.09);border-radius:20px;padding:14px 18px;margin:12px 0 0}#panel .ctl.group>.rule b{color:var(--ink)}#panel .ctl.group>.rule .keys{margin-top:10px}
+@media (min-width:900px) and (min-aspect-ratio:1/1){[data-view=part] #panel{width:min(34vw,470px)}[data-view=part] #panel .ctl.card,[data-view=part] #panel .ctl.group>.rule{padding-left:14px;padding-right:14px;border-radius:18px}[data-view=part] #panel .ctl{margin-top:12px}}
+#panel .ctl.alone>header{display:none}#panel .ctl.alone>.rule{margin:0}#panel .ctl.alone>.rule b{color:var(--ink)}
+
+/* a color of one's own */
+#panel h3.part{margin:26px 4px 0;font-size:18px;color:var(--soft)}
+.swatch.mix,.film .mix i{background:conic-gradient(from 90deg,#ff3b5c,#ffd23f,#3ddc84,#2ec5ff,#b36bff,#ff3b5c);color:#fff;font-size:24px;font-weight:700;line-height:1;text-shadow:0 1px 4px #000;text-align:center}.film .mix i{line-height:44px;font-style:normal;background:linear-gradient(90deg,#b36bff,#2ec5ff,#3ddc84,#ffd23f,#ff3b5c)}
+.picker{margin:26px 0 4px}.square{position:relative;height:clamp(150px,26vh,230px);border-radius:14px;touch-action:none;cursor:crosshair;background:linear-gradient(0deg,#000,transparent),linear-gradient(90deg,#fff,var(--h))}
+.square .dot{position:absolute;width:34px;height:34px;margin:-17px 0 0 -17px;padding:0;border-radius:50%;background:var(--c);border:3px solid #fff;box-shadow:0 0 0 1.5px #000,0 2px 10px #000;pointer-events:none}.pad .square .dot:focus{border-radius:50%}.square .dot.held{box-shadow:0 0 0 1.5px #000,0 0 0 9px rgb(255 255 255/.45)}
+#panel .picker .rule{border:0;margin:8px 0 0;padding:0;background:none}.picker .hue::-webkit-slider-runnable-track{height:18px;border-radius:9px;background:linear-gradient(90deg,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00)}.picker .hue::-webkit-slider-thumb{margin-top:-5px}.fingers .picker .hue::-webkit-slider-thumb{margin-top:-7px;box-shadow:0 0 0 2px #000}
+.picker output{display:block;white-space:pre-wrap;font-size:15px;color:var(--soft);margin:4px 0 8px}.band{display:block;height:26px;border-radius:9px;margin:16px 0 4px}
+.film canvas{display:block;width:100%;height:72px;border-radius:9px;margin-bottom:6px}.film button[aria-checked=true] canvas{box-shadow:0 0 0 2px var(--back),0 0 0 4px var(--ink)}#panel .rule.bare2{border:0;margin:0;padding:0;background:none}
+.film{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr))}.film button{width:auto}
+#panel .rule.many{margin:16px 0}.many .keys{margin-top:8px}
+.away{display:none!important}.key.more{display:flex;align-items:center;gap:8px;margin:12px auto 0}.key.more[hidden]{display:none}.key.more svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;transition:transform .25s}.key.more[aria-expanded=true] svg{transform:scaleY(-1)}
+/* what the controller is at is framed on the edge of its own card: nothing to cut at the side of the page, nothing over the next card */
+.pad #panel .ctl.card:has(>input[type=range]:focus),.pad #panel .ctl.group>.rule:has(>input[type=range]:focus),.pad #panel .ctl.alone:has(>.rule>input[type=range]:focus){outline:3px solid var(--ink);outline-offset:-3px;border-radius:20px}
+.pad #panel .ctl.alone>.rule:has(>input[type=range]:focus){outline:0}
+@media (min-width:900px) and (min-aspect-ratio:1/1){.pad[data-view=part] #panel .ctl.card:has(>input[type=range]:focus),.pad[data-view=part] #panel .ctl.group>.rule:has(>input[type=range]:focus),.pad[data-view=part] #panel .ctl.alone:has(>.rule>input[type=range]:focus){border-radius:18px}}
+.pad #pose button:focus,.pad #panel .turn button:focus{outline-offset:-3px;border-radius:50%}
+.pad .tag:focus{border-radius:5px}
+/* the peak: power limit and boost, each in its color, and a light for each watt */
+.power{--one:var(--cold);--two:var(--light)}.power header.row small{color:var(--soft);font-size:13px;font-variant-numeric:tabular-nums}
+.tiles{display:grid;grid-template-columns:1fr auto 1fr auto 1fr;align-items:center;gap:8px;margin:12px 0 14px}.tiles>i{font-style:normal;font-size:20px;color:var(--soft)}
+.tiles>div{position:relative;min-width:0;padding:10px 12px 9px;border-radius:4px 14px 4px 14px;background:linear-gradient(160deg,color-mix(in srgb,var(--c) 22%,transparent),color-mix(in srgb,var(--c) 5%,transparent));border:1px solid color-mix(in srgb,var(--c) 45%,transparent);box-shadow:inset 0 0 18px color-mix(in srgb,var(--c) 12%,transparent)}
+.tiles>div::before{content:"";position:absolute;left:12px;top:-1px;width:26px;height:3px;border-radius:0 0 3px 3px;background:var(--c);box-shadow:0 0 10px var(--c)}
+.tiles .limit{--c:var(--one)}.tiles .extra{--c:var(--two)}.tiles .total{--c:var(--ink)}
+.tiles div>small{display:block;font-size:12.5px;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#panel .tiles output{display:block;font-size:28px;line-height:1.1;font-weight:640;font-stretch:84%;font-variant-numeric:tabular-nums;color:var(--ink)}.tiles output small{font-size:14px;font-weight:400;color:var(--soft)}
+.cells{display:flex;gap:3px;height:22px}.cells i{flex:1;min-width:0;border-radius:2px;transform:skewX(-14deg);background:rgb(255 255 255/.07);transition:background .25s,box-shadow .25s}
+.cells .limit{background:color-mix(in srgb,var(--one),#6fe3ff calc(var(--n)*2.4%));box-shadow:0 0 8px color-mix(in srgb,var(--one) 60%,transparent)}
+.cells .extra{background:var(--two);box-shadow:0 0 10px color-mix(in srgb,var(--two) 55%,transparent);animation:surge 1.8s calc(var(--n)*.07s) infinite}
+.power.over .total,.power.over{--two:#ff8f6b}.power.over .total{--c:#ff8f6b}
+@keyframes surge{0%,60%,100%{opacity:1}25%{opacity:.45}}
+[data-view=part] .tiles{gap:5px}[data-view=part] .tiles>div{padding:9px 8px 8px}[data-view=part] #panel .tiles output{font-size:23px}[data-view=part] .tiles div>small{font-size:11.5px}[data-view=part] .cells{gap:2px}
