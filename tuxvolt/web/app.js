@@ -560,11 +560,24 @@ function padPage() {
   } };
   api.felt(scene.hands); return api;
 }
+// ───── the HUD: a panel over every window, and MangoHud in the games, with the same level and corner (hud.py) ─────
+const HUD_PLACES = ['top-left', 'top-center', 'top-right', 'middle-left', null, 'middle-right', 'bottom-left', 'bottom-center', 'bottom-right'];
+function hudPage() {
+  const keep = values => { config = { ...config, ...values }; send({ do: 'config', values }); rerender(); }, on = config.hud;
+  const grid = el('div', { className: 'spots', role: 'radiogroup', ariaLabel: _('hud_place') }, ...HUD_PLACES.map(p => p ? el('button', { className: 'spot', role: 'radio', ariaChecked: String(p === config.hud_place), ariaLabel: _('hud_' + p.replace('-', '_')), title: _('hud_' + p.replace('-', '_')), disabled: !on, onclick: () => keep({ hud_place: p }) }, el('i')) : el('span', { className: 'spot screen', textContent: '' })));
+  const level = choice(['fps', 'mid', 'full'], config.hud_level, v => keep({ hud_level: v }), v => _('hud_' + v));
+  if (!on) [...level.children].forEach(b => b.disabled = true);
+  panel.replaceChildren(el('h2', { textContent: _('hud') }),
+    block(_('hud_title'), toggle(on, v => keep({ hud: v })), el('p', { className: 'note', textContent: _('hud_about') })),
+    block(_('hud_level'), null, level, el('p', { className: 'note', textContent: _('hud_' + config.hud_level + '_about') })),
+    block(_('hud_place'), null, grid),
+    block(_('hud_games'), null, el('p', { textContent: _(hello.mangohud ? 'hud_games_yes' : 'hud_games_no') }), el('p', { className: 'note', textContent: _('hud_games_when') })));
+}
 let tab = 'sensors';
 function monitor() {
-  const pick = choice(['sensors', 'processes'], tab, v => { tab = v; rerender(); }, _);
+  const pick = choice(['sensors', 'processes', 'hud'], tab, v => { tab = v; rerender(); }, _);
   pick.classList.add('tabs');
-  const inner = { sensors, processes }[tab]();
+  const inner = { sensors, processes, hud: hudPage }[tab]();
   panel.prepend(pick);
   return inner;
 }

@@ -98,10 +98,13 @@ def main():
     elif words[:1] == ["--buttons"]:
         from .buttons import watch
         sys.exit(watch())
+    elif words[:1] == ["--hud"]:
+        from .hud import run
+        sys.exit(run())
     elif words[:1] == ["report"]:
         report()
     elif words and words[0] in ("--help", "-h"):
-        print("tuxvolt            opens the window\ntuxvolt report     the computer in text\ntuxvolt --background  the automations, without the window\ntuxvolt --version")
+        print("tuxvolt            opens the window\ntuxvolt report     the computer in text\ntuxvolt --background  the automations, without the window\ntuxvolt --hud      the HUD over every window\ntuxvolt --version")
     else:
         _leave_overlay()
         from .app import App

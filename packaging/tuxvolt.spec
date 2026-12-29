@@ -17,6 +17,8 @@ Recommends:     (power-profiles-daemon or tuned-ppd)
 Recommends:     upower
 Recommends:     hwdata
 Recommends:     python3-pyyaml
+Recommends:     (typelib-1_0-GtkLayerShell-0_1 if openSUSE-release else gtk-layer-shell)
+Recommends:     mangohud
 Recommends:     polkit
 
 %global __python %{nil}

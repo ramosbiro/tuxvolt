@@ -30,7 +30,7 @@ from .facts import facts  # noqa: E402
 from .hardware.nvidia import Nvidia  # noqa: E402
 from .i18n import _  # noqa: E402
 from .pad import Pad  # noqa: E402
-from . import gear, mouse, webhid  # noqa: E402
+from . import gear, hud, mouse, webhid  # noqa: E402
 from .touch import Touch  # noqa: E402
 from .sampler import Sampler  # noqa: E402
 from .update import Updater  # noqa: E402
@@ -266,7 +266,9 @@ class App(Gtk.Application):
         cpu, machine = self.sampler.cpu, self.sampler.machine
         self.tell(hello={"version": __version__, "fingers": machine.kind == "handheld" or bool(os.environ.get("GAMESCOPE_WAYLAND_DISPLAY")), "language": i18n.language(), "texts": i18n.texts(), "config": self._page_config(), "controls": [self._control(one) for one in self.controls], "system": machine.system(), "facts": facts(self.sampler, self.window.get_display()),
                          "machine": {"name": machine.name, "maker": machine.maker, "kind": machine.kind, "virtual": machine.virtual, "product": machine.product}, "cpu": {"name": cpu.name, "full": cpu.full_name, "cores": cpu.cores, "threads": cpu.threads, "efficient": sorted(cpu.efficient), "top": cpu.top_clock},
-                         "bios": _safe(lambda: firmware.attributes(self.sampler.files), []), "firmware": self._firmware, "profile": self._profile, "battery_days": self.history.days, "peripherals": _safe(peripherals.read, []), "disk_health": _safe(health.disks, {}), "panel": _safe(lambda: display.Panel().rates, []), "setup": _safe(machine_setup.can, False)})
+                         "bios": _safe(lambda: firmware.attributes(self.sampler.files), []), "firmware": self._firmware, "profile": self._profile, "battery_days": self.history.days, "peripherals": _safe(peripherals.read, []), "disk_health": _safe(health.disks, {}), "panel": _safe(lambda: display.Panel().rates, []), "setup": _safe(machine_setup.can, False), "mangohud": _safe(hud.mangohud_found, False)})
+        if self.config["hud"]:  # after an update, or when it was closed: the panel comes back
+            _safe(lambda: hud.apply(self.config), None)
         if self.sampler.now:
             self._heard(self.sampler.now)
         threading.Thread(target=self._read_profile, daemon=True).start()
@@ -289,7 +291,7 @@ class App(Gtk.Application):
         return False
 
     def _page_config(self):
-        return {name: self.config[name] for name in ("palette", "colors", "gradients", "backdrop", "backdrop_full", "backdrop_color", "backdrop_light", "form", "fahrenheit", "every", "motion", "spin", "updates", "auto_ac", "auto_battery", "auto_game", "auto_notify", "auto_background", "auto_refresh", "accent", "test_builds", "slim")}
+        return {name: self.config[name] for name in ("palette", "colors", "gradients", "backdrop", "backdrop_full", "backdrop_color", "backdrop_light", "form", "fahrenheit", "every", "motion", "spin", "updates", "auto_ac", "auto_battery", "auto_game", "auto_notify", "auto_background", "auto_refresh", "accent", "test_builds", "slim", "hud", "hud_level", "hud_place")}
 
     @staticmethod
     def _control(one):
@@ -323,6 +325,8 @@ class App(Gtk.Application):
                 rules.autostart(self.config["auto_background"])
             if "every" in wanted:
                 self.sampler.pace(self.config["every"])
+            if {"hud", "hud_level", "hud_place"} & set(wanted):
+                hud.apply(self.config)
             self.tell(config=self._page_config())
 
     def _do_want(self, what):

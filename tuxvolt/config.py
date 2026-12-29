@@ -7,7 +7,7 @@ from gi.repository import GLib
 
 from .hardware import asus
 
-DEFAULTS = {"palette": "auto", "form": "auto", "fahrenheit": False, "every": 1.0, "motion": True, "size": [1180, 760], "updates": True, "asus_lights": {}, "auto_ac": "", "auto_battery": "", "auto_game": "", "auto_notify": True, "auto_background": False, "auto_refresh": False, "accent": "auto", "update_checked": 0, "version": "", "test_builds": False, "slim": False, "spin": True, "colors": [], "gradients": [], "backdrop": "contours", "backdrop_full": False, "backdrop_color": "auto", "backdrop_light": 1.0}
+DEFAULTS = {"palette": "auto", "form": "auto", "fahrenheit": False, "every": 1.0, "motion": True, "size": [1180, 760], "updates": True, "asus_lights": {}, "auto_ac": "", "auto_battery": "", "auto_game": "", "auto_notify": True, "auto_background": False, "auto_refresh": False, "accent": "auto", "update_checked": 0, "version": "", "test_builds": False, "slim": False, "spin": True, "colors": [], "gradients": [], "backdrop": "contours", "backdrop_full": False, "backdrop_color": "auto", "backdrop_light": 1.0, "hud": False, "hud_level": "mid", "hud_place": "top-left"}
 
 PALETTES = ("auto", "ironbow", "arctic", "lava", "phosphor", "ultraviolet", "whitehot", "turbo", "viridis", "plasma", "inferno", "magma", "synthwave")
 BACKDROPS = ("contours", "circuit", "network", "hexagons", "lightning", "tornado", "grid", "rain", "stars", "tunnel", "aurora", "nebula", "waves", "radar", "bars", "dna", "fiber", "reactor", "pulse", "orbits", "galaxy", "fire", "crystals", "triangles", "gears", "heartbeat", "particles", "none")
@@ -55,6 +55,10 @@ class Config(dict):
         for key in ("accent", "backdrop_color"):
             if self[key] != "auto" and not COLOR.fullmatch(self[key]):
                 self[key] = "auto"
+        if self["hud_level"] not in ("fps", "mid", "full"):
+            self["hud_level"] = "mid"
+        if self["hud_place"] not in ("top-left", "top-center", "top-right", "middle-left", "middle-right", "bottom-left", "bottom-center", "bottom-right"):
+            self["hud_place"] = "top-left"
         if self["backdrop"] not in BACKDROPS:
             self["backdrop"] = "contours"
         self["backdrop_light"] = min(2.0, max(.2, float(self["backdrop_light"])))

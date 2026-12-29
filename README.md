@@ -11,6 +11,7 @@ TuxVolt is a hardware control center for Linux. It draws the machine it runs on 
 - **Controllers**: a test of every button, stick, trigger and gyroscope, calibration, and changing what each button does (InputPlumber), with where each side is and its battery.
 - **Battery, BIOS and firmware**: how the battery charges and up to where, its health day by day, a BIOS page, firmware updates from the LVFS, how worn the disks are, and the batteries of mice, headsets and controllers.
 - **ASUS**: performance modes, fan curves, keyboard and Aura lights, through asusd or the kernel.
+- **HUD over everything**: FPS only, a line or a full column with graphs, in the corner you pick, over every window and over games in full screen; in games MangoHud adds the FPS at the same level and corner.
 - **Automations**: the energy profile follows the charger and the games; the screen lowers its refresh rate on battery.
 - **Everything measured**: every thread of the processor, graphics (NVIDIA, AMD, Intel), memory and who uses it, disks, fans, battery, network, processes and every sensor the kernel publishes.
 - **Touch and controller everywhere**, also in the game mode of Steam, at 60 frames a second on a handheld. Own colors, gradients and backgrounds. In 18 languages.

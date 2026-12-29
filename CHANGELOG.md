@@ -2,6 +2,11 @@
 
 This project follows [semantic versioning](https://semver.org).
 
+## 0.2.2 (2026-12-29, test build)
+
+- A HUD over every window, a game in full screen too, in Monitor > HUD: FPS only, medium (one line) or full (a column with graphs of the last minute), in any of eight places. Nobody can click it: clicks go to what is under it.
+- In games MangoHud draws the FPS inside the picture, with the same level and corner, from TuxVolt's own MangoHud file (the person's own is never touched), turned on for the games of the Plasma session. While it shows, the panel of TuxVolt steps aside. Steam's Game Mode keeps its own meter.
+
 ## 0.2.1 (2026-12-22, test build)
 
 - The ROG Flow Z13 (2022 to 2024, GZ301) drawn in ink to the millimetre of the ASUS E-Manual: the window on the back, the 06 grille, the kickstand, both fans, every port where it really is. Its keyboard cover only shows when it is plugged in.
