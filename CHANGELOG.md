@@ -2,6 +2,12 @@
 
 This project follows [semantic versioning](https://semver.org).
 
+## 0.2.3 (2026-12-29, test build)
+
+- The HUD has four levels, as the overlay of Steam on a handheld and Armoury Crate show it: FPS only, one line, a column of numbers (medium), and full: every core of the processor, graphics with clock, watts and fan, video memory, RAM, swap, disk, network, battery with the time left, fans and the rate of the screen, each with the graph of the last minute.
+- The watts of the processor, from its power sensor or from the energy counter of the kernel when a person may read it.
+- Its look is yours: background color and its opacity down to transparent, text color, graphs in color or in the text color, size, thin border, colors of your own saved with the others of TuxVolt. In games MangoHud takes the same colors at once, also in a game already open.
+
 ## 0.2.2 (2026-12-29, test build)
 
 - A HUD over every window, a game in full screen too, in Monitor > HUD: FPS only, medium (one line) or full (a column with graphs of the last minute), in any of eight places. Nobody can click it: clicks go to what is under it.

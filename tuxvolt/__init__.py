@@ -1,3 +1,3 @@
 """TuxVolt: the hardware of a Linux computer, seen and controlled in one place."""
-__version__ = "0.2.2"
+__version__ = "0.2.3"
 APP_ID = "io.github.ramosbiro.TuxVolt"

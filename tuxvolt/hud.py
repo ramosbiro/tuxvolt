@@ -1,12 +1,16 @@
 """The HUD: a small panel over every window, a game in full screen too, with what the machine is doing, in the corner the
-person picks. Nobody can click it and it takes no keys: it only shows.
+person picks, with the colors the person picks. Nobody can click it and it takes no keys: it only shows.
 
 A window of the desktop has no frame rate that another program can read; a game has, and MangoHud draws it inside the
 picture. So TuxVolt keeps its own MangoHud file (~/.config/tuxvolt/MangoHud.conf, never the person's own) with the same
-level and corner, and turns MangoHud on for the games of the Plasma session. While a game drawn by MangoHud is open the
-panel of TuxVolt steps aside, so the two never sit on top of each other. Steam's Game Mode keeps its own meter."""
+level, corner and colors, and turns MangoHud on for the games of the Plasma session. While a game drawn by MangoHud is open
+the panel of TuxVolt steps aside, so the two never sit on top of each other. Steam's Game Mode keeps its own meter.
+
+Four levels, as the overlay of Steam on a handheld and ROG's Armoury Crate show it: the frame rate only, one line, a
+column of numbers, and the full column with graphs, every core and everything else that is measured."""
 import math
 import os
+import re
 import time
 
 from gi.repository import GLib
@@ -14,13 +18,16 @@ from gi.repository import GLib
 from . import APP_ID
 from .i18n import _, number
 
-LEVELS = ("fps", "mid", "full")
+LEVELS = ("fps", "line", "mid", "full")
 PLACES = ("top-left", "top-center", "top-right", "middle-left", "middle-right", "bottom-left", "bottom-center", "bottom-right")
-PRESET = {"fps": 1, "mid": 2, "full": 4}  # MangoHud's own: 1 the frame rate only, 2 a line, 4 everything with graphs
+GRAPHS = ("color", "text")
 MARGIN, HISTORY = 16, 60
 FREE = {"disk", "net", "fans"}  # no top of their own: their graph is measured against the highest of the last minute
+# the colors MangoHud gives each line, so the panel and the game look alike
+COLORS = {"cpu": "#2e97cb", "gpu": "#2e9762", "vram": "#ad64c1", "ram": "#c26693", "swap": "#c26693", "disk": "#a491d3", "net": "#5f7dff", "battery": "#ff9078", "fans": "#ffd23f", "screen": "#eb5b5b"}
 HUD_ID = APP_ID + ".Hud"
 CONTROL = "tuxvolt-hud-"
+HEX = re.compile(r"#[0-9a-f]{6}")
 
 
 def _config_dir():
@@ -40,14 +47,34 @@ def autostart_file():
     return os.path.join(_config_dir(), "autostart", HUD_ID + ".desktop")
 
 
-def mango_text(level, place):
+def look(config):
+    """The person's choices, checked: (background, its opacity 0-1, text, graphs, size 0.7-2, border)."""
+    bg = config.get("hud_bg", "#000000")
+    text = config.get("hud_text", "#ffffff")
+    return (bg if HEX.fullmatch(str(bg)) else "#000000", min(100, max(0, int(config.get("hud_alpha", 80)))) / 100, text if HEX.fullmatch(str(text)) else "#ffffff",
+            config.get("hud_graph") if config.get("hud_graph") in GRAPHS else "color", min(200, max(70, int(config.get("hud_scale", 100)))) / 100, bool(config.get("hud_border", True)))
+
+
+MANGO = {  # what MangoHud shows at each level
+    "fps": "fps=1\nfps_only=1\ncpu_stats=0\ngpu_stats=0\nframetime=0\n",
+    "line": "horizontal=1\nhud_no_margin=1\ntable_columns=20\nfps=1\nframetime=0\nframe_timing=1\ncpu_stats=1\ncpu_temp=1\ngpu_stats=1\ngpu_temp=1\nram=1\nvram=1\nbattery=1\n",
+    "mid": "fps=1\nframetime=1\nframe_timing=0\ncpu_stats=1\ncpu_temp=1\ncpu_power=1\ncpu_mhz=1\ngpu_stats=1\ngpu_temp=1\ngpu_power=1\ngpu_core_clock=1\nram=1\nvram=1\nbattery=1\nbattery_watt=1\nbattery_time=1\nfan=1\ntime=1\n",
+    "full": "full=1\nframe_timing=1\nthrottling_status=1\ncore_load=1\ncore_bars=1\nfan=1\nbattery=1\nbattery_watt=1\nbattery_time=1\nswap=1\nprocmem=1\nresolution=1\nrefresh_rate=1\ntime=1\n",
+}
+
+
+def mango_text(config):
     """TuxVolt's MangoHud file. MangoHud reads it again by itself when it changes, also in a game already open."""
-    level = level if level in LEVELS else "mid"
-    place = place if place in PLACES else "top-left"
-    return ("# Written by TuxVolt (HUD). It is written again when the HUD changes in TuxVolt.\n"
-            f"preset={PRESET[level]}\nposition={place}\noffset_x={MARGIN}\noffset_y={MARGIN}\n"
-            "round_corners=12\nbackground_alpha=0.8\nfont_size=20\ntoggle_hud=Shift_R+F12\n"
-            f"control={CONTROL}%p\n")
+    level = config.get("hud_level") if config.get("hud_level") in LEVELS else "line"
+    place = config.get("hud_place") if config.get("hud_place") in PLACES else "top-left"
+    bg, alpha, text, graphs, scale, _border = look(config)
+    lines = ["# Written by TuxVolt (HUD). It is written again when the HUD changes in TuxVolt.", MANGO[level].strip(),
+             f"position={place}", f"offset_x={MARGIN}", f"offset_y={MARGIN}", "round_corners=12",
+             f"background_color={bg[1:].upper()}", f"background_alpha={alpha:g}", f"text_color={text[1:].upper()}", f"font_scale={scale:g}",
+             "toggle_hud=Shift_R+F12", f"control={CONTROL}%p"]
+    if graphs == "text":  # everything in the color of the text
+        lines += [f"{name}={text[1:].upper()}" for name in ("cpu_color", "gpu_color", "vram_color", "ram_color", "engine_color", "io_color", "frametime_color", "battery_color", "wine_color", "media_player_color", "network_color")]
+    return "\n".join(lines) + "\n"
 
 
 def env_text():
@@ -111,7 +138,7 @@ def apply(config, start=True):
     """Puts in place what the HUD of the settings asks for: MangoHud's file, the games of the session, the panel at login."""
     from .rules import command
     if config["hud"]:
-        _write(mango_file(), mango_text(config["hud_level"], config["hud_place"]))
+        _write(mango_file(), mango_text(config))
         _write(env_file(), env_text())
         _write(autostart_file(), f"[Desktop Entry]\nType=Application\nName=TuxVolt HUD\nExec={' '.join(command())} --hud\nIcon={APP_ID}\nNoDisplay=true\nX-GNOME-Autostart-enabled=true\n")
         if start and not running():
@@ -123,11 +150,41 @@ def apply(config, start=True):
 
 # ───── what the panel says ─────
 
+class Rapl:
+    """The watts of the processor package, from the energy counter of the kernel, when it lets a person read it."""
+    PATH = "/sys/class/powercap/intel-rapl:0/energy_uj"
+
+    def __init__(self, path=PATH):
+        self.path, self.before = path, None
+
+    def read(self):
+        try:
+            with open(self.path, encoding="ascii") as file:
+                energy = int(file.read())
+        except (OSError, ValueError):
+            return None
+        now, before = (energy, time.monotonic()), self.before
+        self.before = now
+        if not before or now[1] <= before[1] or energy < before[0]:
+            return None
+        return (energy - before[0]) / 1e6 / (now[1] - before[1])
+
+
 def _main_gpu(now):
     cards = now.get("graphics") or []
     if not cards:
         return None
     return max(cards, key=lambda c: ((c.get("load") or 0), bool(c.get("main"))))
+
+
+def cpu_watts(now, rapl=None):
+    """A power sensor of the processor, else the energy counter."""
+    for chip in now.get("sensors") or []:
+        if chip.get("part") == "cpu":
+            for one in chip.get("sensors") or []:
+                if one.get("kind") == "power" and one.get("value"):
+                    return one["value"]
+    return now.get("cpu_watts") if now.get("cpu_watts") is not None else (rapl.read() if rapl else None)
 
 
 def _rate(amount):
@@ -149,28 +206,48 @@ def _heat(value, fahrenheit=False):
     return f"{round(value * 9 / 5 + 32) if fahrenheit else round(value)}°"
 
 
-def rows(now, level, fahrenheit=False, clock=None):
-    """[(label, value, line, share)] of what the panel shows. `line` names the history drawn under it in full; the share
-    is 0 to 1, or the amount itself for the lines in FREE, or None for no graph."""
-    if level not in ("mid", "full") or not now:
+def _ghz(value):
+    return f"{number(value, 1)} GHz" if value else None
+
+
+def _watts(value):
+    return f"{number(value, 0 if value >= 10 else 1)} W" if value else None
+
+
+def _hours(value):
+    if not value or value <= 0 or value > 99:
+        return None
+    hours, minutes = divmod(round(value * 60), 60)
+    return f"{hours} h {minutes:02d}" if hours else f"{minutes} min"
+
+
+def _join(*parts):
+    return "  ".join(p for p in parts if p)
+
+
+def rows(now, level, fahrenheit=False, clock=None, screen=None):
+    """[(label, value, line, share)] of what the panel shows. `line` names the history drawn under it (full) and its
+    color; the share is 0 to 1, or the amount itself for the lines in FREE, or None for no graph."""
+    if level not in ("line", "mid", "full") or not now:
         return []
-    found = []
+    wide, found = level in ("mid", "full"), []
     cpu = now.get("cpu") or {}
-    if cpu:
-        parts = [f"{round(cpu.get('load') or 0)}%", _heat(cpu.get("temperature"), fahrenheit)]
-        if level == "full" and cpu.get("clock"):
-            parts.append(f"{number(cpu['clock'], 1)} GHz")
-        found.append(("CPU", "  ".join(p for p in parts if p), "cpu", (cpu.get("load") or 0) / 100))
     gpu = _main_gpu(now)
+    apu = bool(gpu and gpu.get("inside"))  # the graphics inside the processor: its watts are of the whole chip
+    if cpu:
+        watts = cpu_watts(now)
+        found.append(("CPU", _join(f"{round(cpu.get('load') or 0)}%", _heat(cpu.get("temperature"), fahrenheit), wide and _ghz(cpu.get("clock")), wide and _watts(watts)), "cpu", (cpu.get("load") or 0) / 100))
     if gpu:
-        parts = [f"{round(gpu.get('load') or 0)}%", _heat(gpu.get("temperature"), fahrenheit), f"{round(gpu['watts'])} W" if gpu.get("watts") else None]
-        found.append(("GPU", "  ".join(p for p in parts if p), "gpu", (gpu.get("load") or 0) / 100))
+        found.append(("APU" if apu and level == "full" else "GPU", _join(f"{round(gpu.get('load') or 0)}%", _heat(gpu.get("temperature"), fahrenheit), wide and _ghz(gpu.get("clock")), _watts(gpu.get("watts")),
+                                                                     level == "full" and gpu.get("fan") and f"{round(gpu['fan'])} rpm"), "gpu", (gpu.get("load") or 0) / 100))
+    if wide and gpu and gpu.get("memory") and gpu.get("memory_used") is not None:
+        found.append(("VRAM", f"{_gb(gpu['memory_used'])} / {_gb(gpu['memory'])} GB", "vram", gpu["memory_used"] / gpu["memory"]))
     memory = now.get("memory") or {}
     if memory.get("total"):
-        value = f"{_gb(memory['used'])} / {_gb(memory['total'])} GB" if level == "full" else f"{_gb(memory['used'])} GB"
+        value = f"{_gb(memory['used'])} / {_gb(memory['total'])} GB" if wide else f"{_gb(memory['used'])} GB"
         found.append(("RAM", value, "ram", memory["used"] / memory["total"]))
-    if level == "full" and gpu and gpu.get("memory") and gpu.get("memory_used") is not None:
-        found.append(("VRAM", f"{_gb(gpu['memory_used'])} / {_gb(gpu['memory'])} GB", "vram", gpu["memory_used"] / gpu["memory"]))
+    if level == "full" and memory.get("swap"):
+        found.append(("Swap", f"{_gb(memory.get('swap_used') or 0)} / {_gb(memory['swap'])} GB", "swap", None))
     if level == "full":
         disks = now.get("disks") or []
         if disks:
@@ -182,14 +259,14 @@ def rows(now, level, fahrenheit=False, clock=None):
             found.append((_("network"), f"↓ {_rate(down)}  ↑ {_rate(up)}", "net", down + up))
     battery = now.get("battery") or {}
     if battery and battery.get("level") is not None and battery.get("capacity"):
-        watts = battery.get("watts") or 0
-        sign = "" if battery.get("state") == "charging" else "−"
-        value = f"{battery['level']}%" + (f"  {sign}{number(abs(watts), 1)} W" if watts else "")
-        found.append((_("battery"), value, "battery", battery["level"] / 100))
-    if level == "full":
-        fans = now.get("fans") or []
-        if fans:
-            found.append((_("fans"), "  ".join(f"{round(rpm)}" for _name, rpm in fans) + " rpm", "fans", max(rpm for _name, rpm in fans)))
+        watts, charging = battery.get("watts") or 0, battery.get("state") == "charging"
+        power = f"{'+' if charging else '−'}{number(abs(watts), 1)} W" if watts else None
+        found.append((_("battery"), _join(f"{battery['level']}%", power, wide and _hours(battery.get("hours"))), "battery", battery["level"] / 100))
+    fans = now.get("fans") or []
+    if wide and fans:
+        found.append((_("fans"), "  ".join(f"{round(rpm)}" for _name, rpm in fans) + " rpm", "fans", max(rpm for _name, rpm in fans)))
+    if level == "full" and screen:
+        found.append((_("hud_screen"), f"{screen} Hz", "screen", None))
     found.append(("", clock or time.strftime("%H:%M"), "", None))
     return found
 
@@ -199,6 +276,10 @@ def anchors(place):
     place = place if place in PLACES else "top-left"
     row, column = place.split("-")
     return row == "top", row == "bottom", column == "left", column == "right"
+
+
+def rgb(hex_color):
+    return tuple(int(hex_color[i:i + 2], 16) / 255 for i in (1, 3, 5))
 
 
 # ───── the panel ─────
@@ -232,6 +313,7 @@ def run():
 def Panel(app, layer_shell):
     from gi.repository import Gdk, Gtk, Pango, PangoCairo
     import cairo
+    import threading
     from .config import Config
     from .sampler import Sampler
 
@@ -257,13 +339,28 @@ def Panel(app, layer_shell):
                 self.stick()
             self.connect("draw", self._draw)
             self.connect("realize", lambda *_a: self._through())
-            self.lines, self.history, self.place, self.size = [], {}, None, (1, 1)
+            self.lines, self.history, self.cores, self.place, self.size, self.look, self.screen = [], {}, [], None, (1, 1), None, None
+            self.rapl, self.now = Rapl(), {}
             self.sampler = Sampler(every=1.0)
             self.sampler.wanted = False
             self.sampler.heard.append(self._heard)
             self.sampler.start()
             GLib.timeout_add_seconds(1, self._look)
+            GLib.timeout_add_seconds(15, self._screen)
+            self._screen()
             self._look()
+
+        def _screen(self):
+            """The refresh rate, for the full level; asked of the desktop now and then, away from the window."""
+            def ask():
+                try:
+                    from .display import Panel as Screen
+                    self.screen = Screen().current
+                except Exception:  # noqa: BLE001 -- an extra reading
+                    self.screen = None
+            if self.config["hud_level"] == "full":
+                threading.Thread(target=ask, daemon=True).start()
+            return True
 
         def _through(self):
             """Clicks and the finger go to what is under it."""
@@ -277,7 +374,7 @@ def Panel(app, layer_shell):
                 self.sampler.rest()
                 self.app.quit()
                 return False
-            place = self.config["hud_place"]
+            place, seen = self.config["hud_place"], look(self.config) + (self.config["hud_level"],)
             if place != self.place:
                 self.place = place
                 top, bottom, left, right = anchors(place)
@@ -285,7 +382,11 @@ def Panel(app, layer_shell):
                     for edge, on in ((layer_shell.Edge.TOP, top), (layer_shell.Edge.BOTTOM, bottom), (layer_shell.Edge.LEFT, left), (layer_shell.Edge.RIGHT, right)):
                         layer_shell.set_anchor(self, edge, on)
                         layer_shell.set_margin(self, edge, MARGIN)
-                self._show()
+                self._move()
+            if seen != self.look:  # colors, size or level changed in TuxVolt: drawn again now
+                self.look = seen
+                if self.now:
+                    self._heard(self.now)
             self._show()
             return True
 
@@ -312,22 +413,26 @@ def Panel(app, layer_shell):
             self.move(x, y)
 
         def _heard(self, now):
-            for label, _value, line, share in rows(now, "full"):
+            self.now = now
+            if now.get("cpu") and "cpu_watts" not in now:
+                now["cpu_watts"] = self.rapl.read()
+            for _label, _value, line, share in rows(now, "full", screen=self.screen):
                 if share is not None and line:
                     self.history.setdefault(line, []).append(share)
                     del self.history[line][:-HISTORY]
-            self.lines = rows(now, self.config["hud_level"], self.config["fahrenheit"])
+            self.cores = list((now.get("cpu") or {}).get("threads") or [])
+            self.lines = rows(now, self.config["hud_level"], self.config["fahrenheit"], screen=self.screen)
             self._measure()
             self._show()
             self.queue_draw()
 
-        # sizes in pixels of the screen; Gtk scales them for the person's screen
-        PAD, GAP, GRAPH = 10, 14, 16
+        # ---- drawing; every size grows with the size the person picked ----
+        def _k(self):
+            return look(self.config)[4]
 
         def _layout(self, cr, text, size, bold=False):
             layout = PangoCairo.create_layout(cr)
-            font = Pango.FontDescription.from_string(f"Sans {'Bold ' if bold else ''}{size}")
-            layout.set_font_description(font)
+            layout.set_font_description(Pango.FontDescription.from_string(f"Sans {'Bold ' if bold else ''}{size * self._k():.1f}"))
             attrs = Pango.AttrList()
             try:
                 attrs.insert(Pango.attr_font_features_new("tnum"))
@@ -337,19 +442,25 @@ def Panel(app, layer_shell):
             layout.set_text(text, -1)
             return layout
 
+        def _graphs(self):
+            return self.config["hud_level"] == "full"
+
         def _measure(self):
-            surface = cairo.ImageSurface(cairo.FORMAT_ARGB32, 1, 1)
-            cr = cairo.Context(surface)
-            full = self.config["hud_level"] == "full"
-            if full:
-                width = max((self._layout(cr, label, 9).get_pixel_size()[0] + 16 + self._layout(cr, value, 10, True).get_pixel_size()[0] for label, value, _l, _s in self.lines), default=0)
-                width = max(width, 200)
-                height = sum(20 + (self.GRAPH + 4 if line in self.history else 0) for _lb, _v, line, _s in self.lines)
-                size = (width + 2 * self.PAD, height + 2 * self.PAD - 4)
+            k, cr = self._k(), cairo.Context(cairo.ImageSurface(cairo.FORMAT_ARGB32, 1, 1))
+            pad, row, graph = 10 * k, 20 * k, 16 * k
+            if self.config["hud_level"] == "line":
+                width = sum(self._layout(cr, label, 9).get_pixel_size()[0] + (6 * k if label else 0) + self._layout(cr, value, 10, True).get_pixel_size()[0] for label, value, _l, _s in self.lines)
+                size = (width + 14 * k * max(0, len(self.lines) - 1) + 2 * pad + 4, 30 * k)
             else:
-                width = sum(self._layout(cr, label, 9).get_pixel_size()[0] + (6 if label else 0) + self._layout(cr, value, 10, True).get_pixel_size()[0] for label, value, _l, _s in self.lines)
-                width += self.GAP * max(0, len(self.lines) - 1)
-                size = (width + 2 * self.PAD + 4, 30)
+                width = max((self._layout(cr, label, 9).get_pixel_size()[0] + 16 * k + self._layout(cr, value, 10, True).get_pixel_size()[0] for label, value, _l, _s in self.lines), default=0)
+                height = 0
+                for _label, _value, line, _share in self.lines:
+                    height += row
+                    if self._graphs() and line in self.history:
+                        height += graph + 4 * k
+                    if self._graphs() and line == "cpu" and self.cores:
+                        height += 14 * k
+                size = (max(width, 220 * k) + 2 * pad, height + 2 * pad - 4 * k)
             size = tuple(int(math.ceil(v)) for v in size)
             if size != self.size:
                 self.size = size
@@ -362,58 +473,69 @@ def Panel(app, layer_shell):
             cr.set_source_rgba(0, 0, 0, 0)
             cr.paint()
             cr.set_operator(cairo.OPERATOR_OVER)
+            bg, alpha, text, _graphs, k, border = look(self.config)
             w, h = self.get_allocated_width(), self.get_allocated_height()
-            r = 12
+            r = min(12 * k, h / 2 - 1)
             cr.new_sub_path()
             cr.arc(w - r - .5, r + .5, r, -math.pi / 2, 0)
             cr.arc(w - r - .5, h - r - .5, r, 0, math.pi / 2)
             cr.arc(r + .5, h - r - .5, r, math.pi / 2, math.pi)
             cr.arc(r + .5, r + .5, r, math.pi, 3 * math.pi / 2)
             cr.close_path()
-            cr.set_source_rgba(0, 0, 0, .8)
+            cr.set_source_rgba(*rgb(bg), alpha)
             cr.fill_preserve()
-            cr.set_source_rgba(1, 1, 1, .18)
+            cr.set_source_rgba(*rgb(text), .18 if border else 0)
             cr.set_line_width(1)
             cr.stroke()
-            if self.config["hud_level"] == "full":
-                self._column(cr, w)
+            if self.config["hud_level"] == "line":
+                self._line(cr, h, k, text)
             else:
-                self._line(cr, h)
+                self._column(cr, w, k, text)
             return True
 
-        def _text(self, cr, x, y, text, size, bold, alpha):
+        def _ink(self, line):
+            _bg, _a, text, graphs, _k, _b = look(self.config)
+            return rgb(COLORS.get(line, text) if graphs == "color" and line in COLORS else text)
+
+        def _text(self, cr, x, y, text, size, bold, color, alpha):
             layout = self._layout(cr, text, size, bold)
-            cr.set_source_rgba(1, 1, 1, alpha)
+            cr.set_source_rgba(*color, alpha)
             cr.move_to(x, y)
             PangoCairo.show_layout(cr, layout)
             return layout.get_pixel_size()
 
-        def _line(self, cr, h):
-            x = self.PAD + 2
-            for label, value, _line, _share in self.lines:
+        def _line(self, cr, h, k, text):
+            x = 12 * k
+            for label, value, line, _share in self.lines:
                 if label:
                     lw, lh = self._layout(cr, label, 9).get_pixel_size()
-                    self._text(cr, x, (h - lh) / 2, label, 9, False, .62)
-                    x += lw + 6
+                    self._text(cr, x, (h - lh) / 2, label, 9, True, self._ink(line), .95)
+                    x += lw + 6 * k
                 vw, vh = self._layout(cr, value, 10, True).get_pixel_size()
-                self._text(cr, x, (h - vh) / 2, value, 10, True, .96)
-                x += vw + self.GAP
+                self._text(cr, x, (h - vh) / 2, value, 10, True, rgb(text), .96)
+                x += vw + 14 * k
 
-        def _column(self, cr, w):
-            y = self.PAD
+        def _column(self, cr, w, k, text):
+            pad, y = 10 * k, 10 * k
             for label, value, line, _share in self.lines:
-                self._text(cr, self.PAD, y + 2, label, 9, False, .62)
+                self._text(cr, pad, y + 2 * k, label, 9, True, self._ink(line), .95)
                 vw, _vh = self._layout(cr, value, 10, True).get_pixel_size()
-                self._text(cr, w - self.PAD - vw, y, value, 10, True, .96)
-                y += 20
+                self._text(cr, w - pad - vw, y, value, 10, True, rgb(text), .96)
+                y += 20 * k
+                if not self._graphs():
+                    continue
                 points = self.history.get(line)
                 if points:
-                    self._graph(cr, self.PAD, y, w - 2 * self.PAD, self.GRAPH, points, line)
-                    y += self.GRAPH + 4
+                    self._graph(cr, pad, y, w - 2 * pad, 16 * k, points, line)
+                    y += 20 * k
+                if line == "cpu" and self.cores:
+                    self._cores(cr, pad, y, w - 2 * pad, 10 * k)
+                    y += 14 * k
 
         def _graph(self, cr, x, y, width, height, points, line):
+            ink = self._ink(line)
             cr.rectangle(x, y, width, height)  # the place of the whole minute, also before it is filled
-            cr.set_source_rgba(1, 1, 1, .05)
+            cr.set_source_rgba(*ink, .07)
             cr.fill()
             if line in FREE:
                 top = max(points) or 1
@@ -425,12 +547,27 @@ def Panel(app, layer_shell):
                 cr.line_to(start + n * step, y + height - max(0, min(1, share)) * height)
             cr.line_to(start + (len(points) - 1) * step, y + height)
             cr.close_path()
-            cr.set_source_rgba(1, 1, 1, .14)
+            cr.set_source_rgba(*ink, .22)
             cr.fill()
             for n, share in enumerate(points):
                 (cr.move_to if n == 0 else cr.line_to)(start + n * step, y + height - max(0, min(1, share)) * height)
-            cr.set_source_rgba(1, 1, 1, .7)
+            cr.set_source_rgba(*ink, .9)
             cr.set_line_width(1.2)
             cr.stroke()
+
+        def _cores(self, cr, x, y, width, height):
+            """Every thread of the processor, as on the overlay of a handheld."""
+            ink, count = self._ink("cpu"), len(self.cores)
+            gap = 2 if count < 40 else 1
+            each = (width - gap * (count - 1)) / count
+            for n, load in enumerate(self.cores):
+                left = x + n * (each + gap)
+                cr.rectangle(left, y, each, height)
+                cr.set_source_rgba(*ink, .12)
+                cr.fill()
+                filled = height * max(0, min(1, (load or 0) / 100))
+                cr.rectangle(left, y + height - filled, each, filled)
+                cr.set_source_rgba(*ink, .85)
+                cr.fill()
 
     return _Panel()

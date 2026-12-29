@@ -11,7 +11,7 @@ O TuxVolt é uma central de hardware para Linux. Ele desenha em 3D a máquina em
 - **Controles**: teste de cada botão, analógico, gatilho e giroscópio, calibração e troca do que cada botão faz (InputPlumber), com onde está cada lado e a bateria de cada um.
 - **Bateria, BIOS e firmware**: como a bateria carrega e até onde, a saúde dela dia a dia, a página da BIOS, atualizações de firmware pelo LVFS, o desgaste dos discos e as baterias de mouse, fone e controle.
 - **ASUS**: modos de desempenho, curvas de ventoinha, luz do teclado e Aura, pelo asusd ou pelo kernel.
-- **HUD por cima de tudo**: só FPS, uma linha ou a coluna completa com gráficos, no canto que você escolher, por cima de todas as janelas e dos jogos em tela cheia; nos jogos o MangoHud põe o FPS no mesmo nível e no mesmo canto.
+- **HUD por cima de tudo**: só FPS, uma linha, uma coluna de números ou tudo com gráficos e cada núcleo, no canto, nas cores, na opacidade e no tamanho que você escolher, por cima de todas as janelas e dos jogos em tela cheia; nos jogos o MangoHud põe o FPS com a mesma aparência.
 - **Automações**: o perfil de energia segue o carregador e os jogos; a tela baixa a taxa de atualização na bateria.
 - **Tudo medido**: cada núcleo do processador, placa de vídeo (NVIDIA, AMD, Intel), memória e quem usa, discos, ventoinhas, bateria, rede, processos e todo sensor que o kernel publica.
 - **Toque e controle em tudo**, também no modo game do Steam, a 60 quadros por segundo num portátil. Cores, degradês e fundos próprios. Em 18 idiomas.
