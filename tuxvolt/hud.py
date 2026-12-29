@@ -348,7 +348,9 @@ def Panel(app, layer_shell):
                 self.set_visual(visual)
             if self.layered:
                 layer_shell.init_for_window(self)
-                layer_shell.set_namespace(self, "tuxvolt-hud")
+                # KWin reads the kind of a layer from its name (scopeToType in layershellv1window.cpp): "dock" is a panel;
+                # any other name makes a normal window, and effects made for windows (rounded corners) would cut its corners
+                layer_shell.set_namespace(self, "dock")
                 layer_shell.set_layer(self, layer_shell.Layer.OVERLAY)
                 layer_shell.set_keyboard_mode(self, layer_shell.KeyboardMode.NONE)
                 layer_shell.set_exclusive_zone(self, -1)  # over the panels too, and it moves nothing

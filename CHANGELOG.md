@@ -2,6 +2,10 @@
 
 This project follows [semantic versioning](https://semver.org).
 
+## 0.2.7 (2026-12-29, test build)
+
+- KWin now takes the HUD for a panel, as it is, and not for a normal window: effects that round the corners of windows (KDE Rounded Corners) no longer cut its corners, glued to the edge or not.
+
 ## 0.2.6 (2026-12-29, test build)
 
 - The HUD follows a change in TuxVolt at once (place, distance, colors, size), instead of at the next second.
