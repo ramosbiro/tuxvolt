@@ -644,6 +644,11 @@
  "hud_graph_color": "Kolorowe",
  "hud_graph_text": "W kolorze tekstu",
  "hud_scale": "Rozmiar",
- "hud_border": "Cienka ramka",
- "hud_look_about": "Kolory zapisane tutaj pojawiają się też w innych wyborach koloru w TuxVolt. Wszystko działa od razu, także w otwartej już grze."
+ "hud_border": "Ramka",
+ "hud_look_about": "Kolory zapisane tutaj pojawiają się też w innych wyborach koloru w TuxVolt. Wszystko działa od razu, także w otwartej już grze.",
+ "hud_border_color": "Kolor ramki",
+ "hud_border_alpha": "Krycie ramki",
+ "hud_margin": "Odległość od krawędzi ekranu",
+ "hud_glued": "Przyklejony",
+ "hud_place_about": "Trzyma się wybranego rogu: po zmniejszeniu lub powiększeniu kurczy się i rośnie od niego. Przy 0 px przylega do krawędzi, z prostymi rogami po tej stronie."
 }

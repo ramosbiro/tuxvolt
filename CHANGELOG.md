@@ -2,6 +2,12 @@
 
 This project follows [semantic versioning](https://semver.org).
 
+## 0.2.4 (2026-12-29, test build)
+
+- The border of the HUD: on or off, its color and its opacity.
+- The distance from the edge of the screen, from 4 px by default down to 0, glued to it with square corners on that side; MangoHud follows it in games.
+- Smaller, down to 40%, and tighter inside. It holds on to its corner: made smaller or bigger, it shrinks and grows from there.
+
 ## 0.2.3 (2026-12-29, test build)
 
 - The HUD has four levels, as the overlay of Steam on a handheld and Armoury Crate show it: FPS only, one line, a column of numbers (medium), and full: every core of the processor, graphics with clock, watts and fan, video memory, RAM, swap, disk, network, battery with the time left, fans and the rate of the screen, each with the graph of the last minute.

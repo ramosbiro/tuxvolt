@@ -644,6 +644,11 @@
  "hud_graph_color": "Renkli",
  "hud_graph_text": "Metin renginde",
  "hud_scale": "Boyut",
- "hud_border": "İnce kenarlık",
- "hud_look_about": "Burada kaydettiğiniz renkler TuxVolt'un diğer renk seçimlerinde de görünür. Her şey hemen geçerli olur, açık bir oyunda bile."
+ "hud_border": "Kenarlık",
+ "hud_look_about": "Burada kaydettiğiniz renkler TuxVolt'un diğer renk seçimlerinde de görünür. Her şey hemen geçerli olur, açık bir oyunda bile.",
+ "hud_border_color": "Kenarlık rengi",
+ "hud_border_alpha": "Kenarlık opaklığı",
+ "hud_margin": "Ekran kenarına uzaklık",
+ "hud_glued": "Yapışık",
+ "hud_place_about": "Seçilen köşeye tutunur: küçültülünce ya da büyütülünce oradan küçülür ve büyür. 0 px'de kenara yapışır, o taraftaki köşeler düz olur."
 }

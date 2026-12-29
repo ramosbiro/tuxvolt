@@ -644,6 +644,11 @@
  "hud_graph_color": "Có màu",
  "hud_graph_text": "Theo màu chữ",
  "hud_scale": "Kích thước",
- "hud_border": "Viền mảnh",
- "hud_look_about": "Các màu bạn lưu ở đây cũng có trong các lựa chọn màu khác của TuxVolt. Mọi thứ áp dụng ngay, kể cả trong trò chơi đang mở."
+ "hud_border": "Viền",
+ "hud_look_about": "Các màu bạn lưu ở đây cũng có trong các lựa chọn màu khác của TuxVolt. Mọi thứ áp dụng ngay, kể cả trong trò chơi đang mở.",
+ "hud_border_color": "Màu viền",
+ "hud_border_alpha": "Độ mờ của viền",
+ "hud_margin": "Khoảng cách tới mép màn hình",
+ "hud_glued": "Sát mép",
+ "hud_place_about": "Bảng bám vào góc đã chọn: khi thu nhỏ hay phóng to, nó co và giãn từ đó. Ở 0 px nó sát mép, các góc phía đó vuông."
 }

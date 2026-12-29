@@ -644,6 +644,11 @@
  "hud_graph_color": "In color",
  "hud_graph_text": "In the text color",
  "hud_scale": "Size",
- "hud_border": "Thin border",
- "hud_look_about": "The colors you save here are also in the other color choices of TuxVolt. Everything counts at once, also inside a game already open."
+ "hud_border": "Border",
+ "hud_look_about": "The colors you save here are also in the other color choices of TuxVolt. Everything counts at once, also inside a game already open.",
+ "hud_border_color": "Border color",
+ "hud_border_alpha": "Border opacity",
+ "hud_margin": "Distance from the edge of the screen",
+ "hud_glued": "Glued",
+ "hud_place_about": "It holds on to the corner you pick: made smaller or bigger, it shrinks and grows from there. At 0 px it is glued to the edge, with square corners on that side."
 }

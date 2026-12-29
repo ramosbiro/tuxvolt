@@ -291,7 +291,7 @@ class App(Gtk.Application):
         return False
 
     def _page_config(self):
-        return {name: self.config[name] for name in ("palette", "colors", "gradients", "backdrop", "backdrop_full", "backdrop_color", "backdrop_light", "form", "fahrenheit", "every", "motion", "spin", "updates", "auto_ac", "auto_battery", "auto_game", "auto_notify", "auto_background", "auto_refresh", "accent", "test_builds", "slim", "hud", "hud_level", "hud_place", "hud_bg", "hud_alpha", "hud_text", "hud_graph", "hud_scale", "hud_border")}
+        return {name: self.config[name] for name in ("palette", "colors", "gradients", "backdrop", "backdrop_full", "backdrop_color", "backdrop_light", "form", "fahrenheit", "every", "motion", "spin", "updates", "auto_ac", "auto_battery", "auto_game", "auto_notify", "auto_background", "auto_refresh", "accent", "test_builds", "slim", "hud", "hud_level", "hud_place", "hud_bg", "hud_alpha", "hud_text", "hud_graph", "hud_scale", "hud_border", "hud_border_color", "hud_border_alpha", "hud_margin")}
 
     @staticmethod
     def _control(one):

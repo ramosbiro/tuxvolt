@@ -644,6 +644,11 @@
  "hud_graph_color": "Coloridos",
  "hud_graph_text": "Na cor do texto",
  "hud_scale": "Tamanho",
- "hud_border": "Contorno fino",
- "hud_look_about": "As cores que você salvar aqui ficam também nas outras escolhas de cor do TuxVolt. Tudo vale na hora, também dentro do jogo aberto."
+ "hud_border": "Borda",
+ "hud_look_about": "As cores que você salvar aqui ficam também nas outras escolhas de cor do TuxVolt. Tudo vale na hora, também dentro do jogo aberto.",
+ "hud_border_color": "Cor da borda",
+ "hud_border_alpha": "Opacidade da borda",
+ "hud_margin": "Distância da borda da tela",
+ "hud_glued": "Colado",
+ "hud_place_about": "Ele fica preso ao canto escolhido: ao diminuir ou aumentar o tamanho, encolhe e cresce a partir dele. Em 0 px fica colado na borda, com os cantos retos do lado dela."
 }

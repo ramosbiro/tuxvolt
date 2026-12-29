@@ -644,6 +644,11 @@
  "hud_graph_color": "Farbig",
  "hud_graph_text": "In der Textfarbe",
  "hud_scale": "Größe",
- "hud_border": "Dünner Rand",
- "hud_look_about": "Hier gespeicherte Farben stehen auch bei den anderen Farbwahlen von TuxVolt. Alles gilt sofort, auch in einem schon geöffneten Spiel."
+ "hud_border": "Rand",
+ "hud_look_about": "Hier gespeicherte Farben stehen auch bei den anderen Farbwahlen von TuxVolt. Alles gilt sofort, auch in einem schon geöffneten Spiel.",
+ "hud_border_color": "Randfarbe",
+ "hud_border_alpha": "Deckkraft des Rands",
+ "hud_margin": "Abstand zum Bildschirmrand",
+ "hud_glued": "Angedockt",
+ "hud_place_about": "Es bleibt an der gewählten Ecke: kleiner oder größer gemacht, schrumpft und wächst es von dort aus. Bei 0 px liegt es direkt am Rand, mit eckigen Ecken auf dieser Seite."
 }

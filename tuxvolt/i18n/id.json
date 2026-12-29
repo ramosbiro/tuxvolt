@@ -644,6 +644,11 @@
  "hud_graph_color": "Berwarna",
  "hud_graph_text": "Warna teks",
  "hud_scale": "Ukuran",
- "hud_border": "Garis tepi tipis",
- "hud_look_about": "Warna yang Anda simpan di sini juga muncul di pilihan warna lain TuxVolt. Semuanya langsung berlaku, juga di dalam gim yang sedang terbuka."
+ "hud_border": "Garis tepi",
+ "hud_look_about": "Warna yang Anda simpan di sini juga muncul di pilihan warna lain TuxVolt. Semuanya langsung berlaku, juga di dalam gim yang sedang terbuka.",
+ "hud_border_color": "Warna garis tepi",
+ "hud_border_alpha": "Opasitas garis tepi",
+ "hud_margin": "Jarak dari tepi layar",
+ "hud_glued": "Menempel",
+ "hud_place_about": "Panel tetap di sudut yang dipilih: saat diperkecil atau diperbesar, ia menyusut dan membesar dari sana. Pada 0 px ia menempel di tepi, dengan sudut lurus di sisi itu."
 }

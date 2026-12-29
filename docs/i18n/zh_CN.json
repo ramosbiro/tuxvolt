@@ -644,6 +644,11 @@
  "hud_graph_color": "彩色",
  "hud_graph_text": "使用文字颜色",
  "hud_scale": "大小",
- "hud_border": "细边框",
- "hud_look_about": "在这里保存的颜色也会出现在 TuxVolt 的其他颜色选择中。所有更改立即生效，已打开的游戏中也一样。"
+ "hud_border": "边框",
+ "hud_look_about": "在这里保存的颜色也会出现在 TuxVolt 的其他颜色选择中。所有更改立即生效，已打开的游戏中也一样。",
+ "hud_border_color": "边框颜色",
+ "hud_border_alpha": "边框不透明度",
+ "hud_margin": "与屏幕边缘的距离",
+ "hud_glued": "贴边",
+ "hud_place_about": "它固定在所选的角落：缩小或放大时都从那里收缩和扩展。0 px 时紧贴边缘，那一侧的角为直角。"
 }

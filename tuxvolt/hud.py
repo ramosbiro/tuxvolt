@@ -8,6 +8,7 @@ the panel of TuxVolt steps aside, so the two never sit on top of each other. Ste
 
 Four levels, as the overlay of Steam on a handheld and ROG's Armoury Crate show it: the frame rate only, one line, a
 column of numbers, and the full column with graphs, every core and everything else that is measured."""
+import collections
 import math
 import os
 import re
@@ -21,7 +22,7 @@ from .i18n import _, number
 LEVELS = ("fps", "line", "mid", "full")
 PLACES = ("top-left", "top-center", "top-right", "middle-left", "middle-right", "bottom-left", "bottom-center", "bottom-right")
 GRAPHS = ("color", "text")
-MARGIN, HISTORY = 16, 60
+HISTORY = 60
 FREE = {"disk", "net", "fans"}  # no top of their own: their graph is measured against the highest of the last minute
 # the colors MangoHud gives each line, so the panel and the game look alike
 COLORS = {"cpu": "#2e97cb", "gpu": "#2e9762", "vram": "#ad64c1", "ram": "#c26693", "swap": "#c26693", "disk": "#a491d3", "net": "#5f7dff", "battery": "#ff9078", "fans": "#ffd23f", "screen": "#eb5b5b"}
@@ -47,12 +48,27 @@ def autostart_file():
     return os.path.join(_config_dir(), "autostart", HUD_ID + ".desktop")
 
 
+Look = collections.namedtuple("Look", "bg alpha text graphs scale border border_color border_alpha margin")
+
+
+def _hex(value, plain):
+    return value if HEX.fullmatch(str(value)) else plain
+
+
+def _int(value, low, high, plain):
+    try:
+        return min(high, max(low, int(value)))
+    except (TypeError, ValueError):
+        return plain
+
+
 def look(config):
-    """The person's choices, checked: (background, its opacity 0-1, text, graphs, size 0.7-2, border)."""
-    bg = config.get("hud_bg", "#000000")
-    text = config.get("hud_text", "#ffffff")
-    return (bg if HEX.fullmatch(str(bg)) else "#000000", min(100, max(0, int(config.get("hud_alpha", 80)))) / 100, text if HEX.fullmatch(str(text)) else "#ffffff",
-            config.get("hud_graph") if config.get("hud_graph") in GRAPHS else "color", min(200, max(70, int(config.get("hud_scale", 100)))) / 100, bool(config.get("hud_border", True)))
+    """The person's choices, checked. Opacities 0-1, size 0.4-2, the distance to the edges in pixels."""
+    text = _hex(config.get("hud_text", "#ffffff"), "#ffffff")
+    return Look(_hex(config.get("hud_bg", "#000000"), "#000000"), _int(config.get("hud_alpha", 80), 0, 100, 80) / 100, text,
+                config.get("hud_graph") if config.get("hud_graph") in GRAPHS else "color", _int(config.get("hud_scale", 100), 40, 200, 100) / 100,
+                bool(config.get("hud_border", True)), _hex(config.get("hud_border_color", "#ffffff"), "#ffffff"), _int(config.get("hud_border_alpha", 18), 0, 100, 18) / 100,
+                _int(config.get("hud_margin", 4), 0, 64, 4))
 
 
 MANGO = {  # what MangoHud shows at each level
@@ -67,9 +83,10 @@ def mango_text(config):
     """TuxVolt's MangoHud file. MangoHud reads it again by itself when it changes, also in a game already open."""
     level = config.get("hud_level") if config.get("hud_level") in LEVELS else "line"
     place = config.get("hud_place") if config.get("hud_place") in PLACES else "top-left"
-    bg, alpha, text, graphs, scale, _border = look(config)
+    mine = look(config)
+    bg, alpha, text, graphs, scale = mine.bg, mine.alpha, mine.text, mine.graphs, mine.scale
     lines = ["# Written by TuxVolt (HUD). It is written again when the HUD changes in TuxVolt.", MANGO[level].strip(),
-             f"position={place}", f"offset_x={MARGIN}", f"offset_y={MARGIN}", "round_corners=12",
+             f"position={place}", f"offset_x={mine.margin}", f"offset_y={mine.margin}", f"round_corners={round(12 * scale) if mine.margin else 0}",
              f"background_color={bg[1:].upper()}", f"background_alpha={alpha:g}", f"text_color={text[1:].upper()}", f"font_scale={scale:g}",
              "toggle_hud=Shift_R+F12", f"control={CONTROL}%p"]
     if graphs == "text":  # everything in the color of the text
@@ -374,14 +391,15 @@ def Panel(app, layer_shell):
                 self.sampler.rest()
                 self.app.quit()
                 return False
-            place, seen = self.config["hud_place"], look(self.config) + (self.config["hud_level"],)
-            if place != self.place:
+            mine = look(self.config)
+            place, seen = (self.config["hud_place"], mine.margin), mine + (self.config["hud_level"],)
+            if place != self.place:  # it holds on to its corner: growing or shrinking, it moves away from it, never off it
                 self.place = place
-                top, bottom, left, right = anchors(place)
+                top, bottom, left, right = anchors(place[0])
                 if self.layered:
                     for edge, on in ((layer_shell.Edge.TOP, top), (layer_shell.Edge.BOTTOM, bottom), (layer_shell.Edge.LEFT, left), (layer_shell.Edge.RIGHT, right)):
                         layer_shell.set_anchor(self, edge, on)
-                        layer_shell.set_margin(self, edge, MARGIN)
+                        layer_shell.set_margin(self, edge, mine.margin)
                 self._move()
             if seen != self.look:  # colors, size or level changed in TuxVolt: drawn again now
                 self.look = seen
@@ -407,9 +425,9 @@ def Panel(app, layer_shell):
             monitor = screen.get_display().get_primary_monitor() or screen.get_display().get_monitor(0)
             area = monitor.get_workarea()
             w, h = self.size
-            top, bottom, left, right = anchors(self.place)
-            x = area.x + MARGIN if left else area.x + area.width - w - MARGIN if right else area.x + (area.width - w) // 2
-            y = area.y + MARGIN if top else area.y + area.height - h - MARGIN if bottom else area.y + (area.height - h) // 2
+            (where, margin), (top, bottom, left, right) = self.place, anchors(self.place[0])
+            x = area.x + margin if left else area.x + area.width - w - margin if right else area.x + (area.width - w) // 2
+            y = area.y + margin if top else area.y + area.height - h - margin if bottom else area.y + (area.height - h) // 2
             self.move(x, y)
 
         def _heard(self, now):
@@ -428,7 +446,7 @@ def Panel(app, layer_shell):
 
         # ---- drawing; every size grows with the size the person picked ----
         def _k(self):
-            return look(self.config)[4]
+            return look(self.config).scale
 
         def _layout(self, cr, text, size, bold=False):
             layout = PangoCairo.create_layout(cr)
@@ -447,20 +465,20 @@ def Panel(app, layer_shell):
 
         def _measure(self):
             k, cr = self._k(), cairo.Context(cairo.ImageSurface(cairo.FORMAT_ARGB32, 1, 1))
-            pad, row, graph = 10 * k, 20 * k, 16 * k
+            pad, row, graph = 8 * k, 18 * k, 14 * k
             if self.config["hud_level"] == "line":
-                width = sum(self._layout(cr, label, 9).get_pixel_size()[0] + (6 * k if label else 0) + self._layout(cr, value, 10, True).get_pixel_size()[0] for label, value, _l, _s in self.lines)
-                size = (width + 14 * k * max(0, len(self.lines) - 1) + 2 * pad + 4, 30 * k)
+                width = sum(self._layout(cr, label, 9).get_pixel_size()[0] + (5 * k if label else 0) + self._layout(cr, value, 10, True).get_pixel_size()[0] for label, value, _l, _s in self.lines)
+                size = (width + 12 * k * max(0, len(self.lines) - 1) + 2 * pad + 2, 26 * k)
             else:
-                width = max((self._layout(cr, label, 9).get_pixel_size()[0] + 16 * k + self._layout(cr, value, 10, True).get_pixel_size()[0] for label, value, _l, _s in self.lines), default=0)
+                width = max((self._layout(cr, label, 9).get_pixel_size()[0] + 14 * k + self._layout(cr, value, 10, True).get_pixel_size()[0] for label, value, _l, _s in self.lines), default=0)
                 height = 0
                 for _label, _value, line, _share in self.lines:
                     height += row
                     if self._graphs() and line in self.history:
-                        height += graph + 4 * k
+                        height += graph + 3 * k
                     if self._graphs() and line == "cpu" and self.cores:
-                        height += 14 * k
-                size = (max(width, 220 * k) + 2 * pad, height + 2 * pad - 4 * k)
+                        height += 13 * k
+                size = (max(width, 200 * k) + 2 * pad, height + 2 * pad - 3 * k)
             size = tuple(int(math.ceil(v)) for v in size)
             if size != self.size:
                 self.size = size
@@ -473,20 +491,28 @@ def Panel(app, layer_shell):
             cr.set_source_rgba(0, 0, 0, 0)
             cr.paint()
             cr.set_operator(cairo.OPERATOR_OVER)
-            bg, alpha, text, _graphs, k, border = look(self.config)
+            mine = look(self.config)
+            k, text = mine.scale, mine.text
             w, h = self.get_allocated_width(), self.get_allocated_height()
             r = min(12 * k, h / 2 - 1)
+            top, bottom, left, right = anchors(self.config["hud_place"])
+            flush = mine.margin == 0  # glued to the edge: the corners on it are square
+            corner = lambda on: 0 if flush and on else r  # noqa: E731
+            tr, br, bl, tl = corner(top or right), corner(bottom or right), corner(bottom or left), corner(top or left)
             cr.new_sub_path()
-            cr.arc(w - r - .5, r + .5, r, -math.pi / 2, 0)
-            cr.arc(w - r - .5, h - r - .5, r, 0, math.pi / 2)
-            cr.arc(r + .5, h - r - .5, r, math.pi / 2, math.pi)
-            cr.arc(r + .5, r + .5, r, math.pi, 3 * math.pi / 2)
+            cr.arc(w - tr - .5, tr + .5, tr, -math.pi / 2, 0)
+            cr.arc(w - br - .5, h - br - .5, br, 0, math.pi / 2)
+            cr.arc(bl + .5, h - bl - .5, bl, math.pi / 2, math.pi)
+            cr.arc(tl + .5, tl + .5, tl, math.pi, 3 * math.pi / 2)
             cr.close_path()
-            cr.set_source_rgba(*rgb(bg), alpha)
-            cr.fill_preserve()
-            cr.set_source_rgba(*rgb(text), .18 if border else 0)
-            cr.set_line_width(1)
-            cr.stroke()
+            cr.set_source_rgba(*rgb(mine.bg), mine.alpha)
+            if mine.border and mine.border_alpha:
+                cr.fill_preserve()
+                cr.set_source_rgba(*rgb(mine.border_color), mine.border_alpha)
+                cr.set_line_width(1)
+                cr.stroke()
+            else:
+                cr.fill()
             if self.config["hud_level"] == "line":
                 self._line(cr, h, k, text)
             else:
@@ -494,8 +520,8 @@ def Panel(app, layer_shell):
             return True
 
         def _ink(self, line):
-            _bg, _a, text, graphs, _k, _b = look(self.config)
-            return rgb(COLORS.get(line, text) if graphs == "color" and line in COLORS else text)
+            mine = look(self.config)
+            return rgb(COLORS[line] if mine.graphs == "color" and line in COLORS else mine.text)
 
         def _text(self, cr, x, y, text, size, bold, color, alpha):
             layout = self._layout(cr, text, size, bold)
@@ -505,32 +531,32 @@ def Panel(app, layer_shell):
             return layout.get_pixel_size()
 
         def _line(self, cr, h, k, text):
-            x = 12 * k
+            x = 10 * k
             for label, value, line, _share in self.lines:
                 if label:
                     lw, lh = self._layout(cr, label, 9).get_pixel_size()
                     self._text(cr, x, (h - lh) / 2, label, 9, True, self._ink(line), .95)
-                    x += lw + 6 * k
+                    x += lw + 5 * k
                 vw, vh = self._layout(cr, value, 10, True).get_pixel_size()
                 self._text(cr, x, (h - vh) / 2, value, 10, True, rgb(text), .96)
-                x += vw + 14 * k
+                x += vw + 12 * k
 
         def _column(self, cr, w, k, text):
-            pad, y = 10 * k, 10 * k
+            pad, y = 8 * k, 8 * k
             for label, value, line, _share in self.lines:
                 self._text(cr, pad, y + 2 * k, label, 9, True, self._ink(line), .95)
                 vw, _vh = self._layout(cr, value, 10, True).get_pixel_size()
                 self._text(cr, w - pad - vw, y, value, 10, True, rgb(text), .96)
-                y += 20 * k
+                y += 18 * k
                 if not self._graphs():
                     continue
                 points = self.history.get(line)
                 if points:
-                    self._graph(cr, pad, y, w - 2 * pad, 16 * k, points, line)
-                    y += 20 * k
+                    self._graph(cr, pad, y, w - 2 * pad, 14 * k, points, line)
+                    y += 17 * k
                 if line == "cpu" and self.cores:
                     self._cores(cr, pad, y, w - 2 * pad, 10 * k)
-                    y += 14 * k
+                    y += 13 * k
 
         def _graph(self, cr, x, y, width, height, points, line):
             ink = self._ink(line)

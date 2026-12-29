@@ -644,6 +644,11 @@
  "hud_graph_color": "In kleur",
  "hud_graph_text": "In de tekstkleur",
  "hud_scale": "Grootte",
- "hud_border": "Dunne rand",
- "hud_look_about": "Kleuren die je hier bewaart, staan ook bij de andere kleurkeuzes van TuxVolt. Alles geldt meteen, ook in een spel dat al open is."
+ "hud_border": "Rand",
+ "hud_look_about": "Kleuren die je hier bewaart, staan ook bij de andere kleurkeuzes van TuxVolt. Alles geldt meteen, ook in een spel dat al open is.",
+ "hud_border_color": "Randkleur",
+ "hud_border_alpha": "Dekking van de rand",
+ "hud_margin": "Afstand tot de rand van het scherm",
+ "hud_glued": "Vast",
+ "hud_place_about": "Het blijft aan de gekozen hoek: kleiner of groter gemaakt, krimpt en groeit het vanaf daar. Bij 0 px zit het tegen de rand, met rechte hoeken aan die kant."
 }

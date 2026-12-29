@@ -78,8 +78,13 @@ class Hud(unittest.TestCase):
             self.assertAlmostEqual(counter.read(), 1.0, places=1)
 
     def test_the_look_is_checked(self):
-        self.assertEqual(hud.look({}), ("#000000", .8, "#ffffff", "color", 1.0, True))
-        self.assertEqual(hud.look({"hud_bg": "blue", "hud_alpha": 300, "hud_scale": 5, "hud_graph": "x", "hud_border": False}), ("#000000", 1.0, "#ffffff", "color", .7, False))
+        self.assertEqual(tuple(hud.look({})), ("#000000", .8, "#ffffff", "color", 1.0, True, "#ffffff", .18, 4))
+        mine = hud.look({"hud_bg": "blue", "hud_alpha": 300, "hud_scale": 5, "hud_graph": "x", "hud_border": False, "hud_border_color": "#ff0000", "hud_border_alpha": -4, "hud_margin": 900})
+        self.assertEqual(tuple(mine), ("#000000", 1.0, "#ffffff", "color", .4, False, "#ff0000", 0.0, 64))
+
+    def test_glued_to_the_edge(self):
+        self.assertIn("offset_x=0\nround_corners=0\n".replace("\nround", "\noffset_y=0\nround"), hud.mango_text({"hud_margin": 0}))
+        self.assertIn("round_corners=12\n", hud.mango_text({"hud_margin": 4}))
 
     def test_corners(self):
         self.assertEqual(hud.anchors("top-left"), (True, False, True, False))

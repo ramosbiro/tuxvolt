@@ -563,7 +563,7 @@ function padPage() {
 // ───── the HUD: a panel over every window, and MangoHud in the games, with the same level and corner (hud.py) ─────
 const HUD_PLACES = ['top-left', 'top-center', 'top-right', 'middle-left', null, 'middle-right', 'bottom-left', 'bottom-center', 'bottom-right'];
 const HUD_BG = ['#000000', '#0d1117', '#1a1f2e', '#0b2a3a', '#2a0b1e', '#26262b', '#ffffff'], HUD_INK = ['#ffffff', '#d9d9d9', '#ffd23f', '#ffa02e', '#3ddc84', '#2ec5ff', '#ff5fb0', '#000000'];
-const HUD_PLAIN = { hud_bg: '#000000', hud_alpha: 80, hud_text: '#ffffff', hud_graph: 'color', hud_scale: 100, hud_border: true };
+const HUD_PLAIN = { hud_bg: '#000000', hud_alpha: 80, hud_text: '#ffffff', hud_graph: 'color', hud_scale: 100, hud_border: true, hud_border_color: '#ffffff', hud_border_alpha: 18, hud_margin: 4 };
 let hudMixing = null, hudLate = 0;
 function hudPage() {
   const keep = values => { config = { ...config, ...values }; send({ do: 'config', values }); rerender(); }, on = config.hud;
@@ -578,7 +578,7 @@ function hudPage() {
     if (open) out.push(picker(mine, hex => late({ [key]: hex })), el('div', { className: 'tools' }, small('save', () => { const c = config[key]; hudMixing = null; keep({ colors: known.includes(c) ? saved : [...saved, c].slice(-24) }); }, true), saved.includes(mine) && small('erase', () => { hudMixing = null; keep({ colors: saved.filter(c => c !== mine), [key]: presets[0] }); })));
     return out;
   };
-  const slider = (key, low, high, words) => { const out = el('output'), range = el('input', { type: 'range', min: low, max: high, step: 1, value: config[key], ariaLabel: _(words), oninput: () => { show(); late({ [key]: Math.round(+range.value) }); } }), show = () => { out.textContent = key === 'hud_alpha' && +range.value === 0 ? _('hud_clear') : `${range.value}%`; range.style.setProperty('--v', (range.value - low) / (high - low)); }; show(); return el('div', { className: 'rule' }, el('header', { className: 'row' }, el('b', { textContent: _(words) }), out), range); };
+  const slider = (key, low, high, words) => { const out = el('output'), range = el('input', { type: 'range', min: low, max: high, step: 1, value: config[key], ariaLabel: _(words), oninput: () => { show(); late({ [key]: Math.round(+range.value) }); } }), show = () => { out.textContent = key === 'hud_margin' ? (+range.value === 0 ? _('hud_glued') : `${range.value} px`) : key.endsWith('alpha') && +range.value === 0 ? _('hud_clear') : `${range.value}%`; range.style.setProperty('--v', (range.value - low) / (high - low)); }; show(); return el('div', { className: 'rule' }, el('header', { className: 'row' }, el('b', { textContent: _(words) }), out), range); };
   const row = (words, ...inside) => el('div', { className: 'rule' }, el('b', { textContent: _(words) }), ...inside);
   const grid = el('div', { className: 'spots', role: 'radiogroup', ariaLabel: _('hud_place') }, ...HUD_PLACES.map(p => p ? el('button', { className: 'spot', role: 'radio', ariaChecked: String(p === config.hud_place), ariaLabel: _('hud_' + p.replace('-', '_')), title: _('hud_' + p.replace('-', '_')), disabled: !on, onclick: () => keep({ hud_place: p }) }, el('i')) : el('span', { className: 'spot screen' })));
   const level = choice(['fps', 'line', 'mid', 'full'], config.hud_level, v => keep({ hud_level: v }), v => _('hud_' + v));
@@ -586,13 +586,14 @@ function hudPage() {
   panel.replaceChildren(el('h2', { textContent: _('hud') }),
     block(_('hud_title'), toggle(on, v => keep({ hud: v })), el('p', { className: 'note', textContent: _('hud_about') })),
     block(_('hud_level'), null, level, el('p', { className: 'note', textContent: _('hud_' + config.hud_level + '_about') })),
-    block(_('hud_place'), null, grid),
+    block(_('hud_place'), null, grid, slider('hud_margin', 0, 48, 'hud_margin'), el('p', { className: 'note', textContent: _('hud_place_about') })),
     block(_('hud_look'), small('hud_reset', () => { hudMixing = null; keep(HUD_PLAIN); }),
       row('hud_bg', ...colorRow('hud_bg', HUD_BG)), slider('hud_alpha', 0, 100, 'hud_alpha'),
       row('hud_text', ...colorRow('hud_text', HUD_INK)),
       row('hud_graph', choice(['color', 'text'], config.hud_graph, v => keep({ hud_graph: v }), v => _('hud_graph_' + v))),
-      slider('hud_scale', 70, 200, 'hud_scale'),
+      slider('hud_scale', 40, 200, 'hud_scale'),
       el('div', { className: 'rule line' }, el('b', { textContent: _('hud_border') }), toggle(config.hud_border, v => keep({ hud_border: v }))),
+      config.hud_border && row('hud_border_color', ...colorRow('hud_border_color', HUD_INK)), config.hud_border && slider('hud_border_alpha', 0, 100, 'hud_border_alpha'),
       el('p', { className: 'note', textContent: _('hud_look_about') })),
     block(_('hud_games'), null, el('p', { textContent: _(hello.mangohud ? 'hud_games_yes' : 'hud_games_no') }), el('p', { className: 'note', textContent: _('hud_games_when') })));
 }

@@ -644,6 +644,11 @@
  "hud_graph_color": "カラー",
  "hud_graph_text": "文字色",
  "hud_scale": "サイズ",
- "hud_border": "細い枠線",
- "hud_look_about": "ここで保存した色は TuxVolt のほかの色選択にも出ます。すべてすぐに反映され、開いているゲームにも反映されます。"
+ "hud_border": "枠線",
+ "hud_look_about": "ここで保存した色は TuxVolt のほかの色選択にも出ます。すべてすぐに反映され、開いているゲームにも反映されます。",
+ "hud_border_color": "枠線の色",
+ "hud_border_alpha": "枠線の不透明度",
+ "hud_margin": "画面の端からの距離",
+ "hud_glued": "ぴったり",
+ "hud_place_about": "選んだ隅に固定されます。小さくしても大きくしても、そこから縮み、広がります。0 px では端にぴったり付き、その側の角は四角になります。"
 }

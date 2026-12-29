@@ -7,7 +7,7 @@ from gi.repository import GLib
 
 from .hardware import asus
 
-DEFAULTS = {"palette": "auto", "form": "auto", "fahrenheit": False, "every": 1.0, "motion": True, "size": [1180, 760], "updates": True, "asus_lights": {}, "auto_ac": "", "auto_battery": "", "auto_game": "", "auto_notify": True, "auto_background": False, "auto_refresh": False, "accent": "auto", "update_checked": 0, "version": "", "test_builds": False, "slim": False, "spin": True, "colors": [], "gradients": [], "backdrop": "contours", "backdrop_full": False, "backdrop_color": "auto", "backdrop_light": 1.0, "hud": False, "hud_level": "line", "hud_place": "top-left", "hud_bg": "#000000", "hud_alpha": 80, "hud_text": "#ffffff", "hud_graph": "color", "hud_scale": 100, "hud_border": True}
+DEFAULTS = {"palette": "auto", "form": "auto", "fahrenheit": False, "every": 1.0, "motion": True, "size": [1180, 760], "updates": True, "asus_lights": {}, "auto_ac": "", "auto_battery": "", "auto_game": "", "auto_notify": True, "auto_background": False, "auto_refresh": False, "accent": "auto", "update_checked": 0, "version": "", "test_builds": False, "slim": False, "spin": True, "colors": [], "gradients": [], "backdrop": "contours", "backdrop_full": False, "backdrop_color": "auto", "backdrop_light": 1.0, "hud": False, "hud_level": "line", "hud_place": "top-left", "hud_bg": "#000000", "hud_alpha": 80, "hud_text": "#ffffff", "hud_graph": "color", "hud_scale": 100, "hud_border": True, "hud_border_color": "#ffffff", "hud_border_alpha": 18, "hud_margin": 4}
 
 PALETTES = ("auto", "ironbow", "arctic", "lava", "phosphor", "ultraviolet", "whitehot", "turbo", "viridis", "plasma", "inferno", "magma", "synthwave")
 BACKDROPS = ("contours", "circuit", "network", "hexagons", "lightning", "tornado", "grid", "rain", "stars", "tunnel", "aurora", "nebula", "waves", "radar", "bars", "dna", "fiber", "reactor", "pulse", "orbits", "galaxy", "fire", "crystals", "triangles", "gears", "heartbeat", "particles", "none")
@@ -57,13 +57,15 @@ class Config(dict):
                 self[key] = "auto"
         if self["hud_level"] not in ("fps", "line", "mid", "full"):
             self["hud_level"] = "line"
-        for key, plain in (("hud_bg", "#000000"), ("hud_text", "#ffffff")):
+        for key, plain in (("hud_bg", "#000000"), ("hud_text", "#ffffff"), ("hud_border_color", "#ffffff")):
             if not COLOR.fullmatch(self[key]):
                 self[key] = plain
         if self["hud_graph"] not in ("color", "text"):
             self["hud_graph"] = "color"
         self["hud_alpha"] = min(100, max(0, int(self["hud_alpha"])))
-        self["hud_scale"] = min(200, max(70, int(self["hud_scale"])))
+        self["hud_scale"] = min(200, max(40, int(self["hud_scale"])))
+        self["hud_border_alpha"] = min(100, max(0, int(self["hud_border_alpha"])))
+        self["hud_margin"] = min(64, max(0, int(self["hud_margin"])))
         if self["hud_place"] not in ("top-left", "top-center", "top-right", "middle-left", "middle-right", "bottom-left", "bottom-center", "bottom-right"):
             self["hud_place"] = "top-left"
         if self["backdrop"] not in BACKDROPS:
