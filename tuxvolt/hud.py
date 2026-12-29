@@ -362,6 +362,7 @@ def Panel(app, layer_shell):
             self.connect("realize", lambda *_a: self._through())
             self.lines, self.history, self.cores, self.place, self.size, self.look, self.screen = [], {}, [], None, (1, 1), None, None
             self.rapl, self.now = Rapl(), {}
+            self.born = os.stat(__file__).st_mtime
             self.sampler = Sampler(every=1.0)
             self.sampler.wanted = False
             self.sampler.heard.append(self._heard)
@@ -374,6 +375,12 @@ def Panel(app, layer_shell):
             GLib.timeout_add_seconds(15, self._screen)
             self._screen()
             self._look()
+
+        def _updated(self):
+            try:
+                return os.stat(__file__).st_mtime != self.born
+            except OSError:
+                return False
 
         def _changed(self, _monitor, one, other, _event):
             names = {f.get_basename() for f in (one, other) if f}
@@ -400,6 +407,10 @@ def Panel(app, layer_shell):
 
         def _look(self):
             self.config.reload()
+            if self._updated():  # TuxVolt was updated: the panel starts again with the new code
+                from .rules import command
+                self.sampler.rest()
+                os.execvp(command()[0], [*command(), "--hud"])
             if not self.config["hud"]:
                 self.sampler.rest()
                 self.app.quit()

@@ -2,6 +2,10 @@
 
 This project follows [semantic versioning](https://semver.org).
 
+## 0.2.8 (2026-12-29, test build)
+
+- After an update of TuxVolt the HUD starts again by itself with the new version, with no need to turn it off and on.
+
 ## 0.2.7 (2026-12-29, test build)
 
 - KWin now takes the HUD for a panel, as it is, and not for a normal window: effects that round the corners of windows (KDE Rounded Corners) no longer cut its corners, glued to the edge or not.
