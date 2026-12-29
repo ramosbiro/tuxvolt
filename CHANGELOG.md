@@ -2,6 +2,10 @@
 
 This project follows [semantic versioning](https://semver.org).
 
+## 0.2.5 (2026-12-29, test build)
+
+- With no ASUS gear plugged in, the side bar no longer shows an empty "Gear" heading between Computer and Settings.
+
 ## 0.2.4 (2026-12-29, test build)
 
 - The border of the HUD: on or off, its color and its opacity.
