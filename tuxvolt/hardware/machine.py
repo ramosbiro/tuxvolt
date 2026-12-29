@@ -11,7 +11,7 @@ MAKERS = {"asustek computer inc.": "ASUS", "asus": "ASUS", "lenovo": "Lenovo", "
           "gigabyte technology co., ltd.": "Gigabyte", "gigabyte": "Gigabyte", "acer": "Acer", "razer": "Razer", "samsung electronics co., ltd.": "Samsung", "framework": "Framework", "valve": "Valve", "asrock": "ASRock",
           "microsoft corporation": "Microsoft", "apple inc.": "Apple", "system76": "System76", "tuxedo": "TUXEDO", "huawei": "Huawei", "lg electronics": "LG", "positivo": "Positivo", "qemu": "QEMU", "raspberry pi foundation": "Raspberry Pi"}
 # Machines the 3D draws as they really are (web/scene.js PRODUCTS): what identifies each one in the board
-PRODUCTS = {"legion-go": ("Lenovo", r"\b83E1\b|Legion Go 8APU1"), "flow-z13-2022": ("ASUS", r"\bGZ301Z")}
+PRODUCTS = {"legion-go": ("Lenovo", r"\b83E1\b|Legion Go 8APU1"), "flow-z13-2022": ("ASUS", r"\bGZ301Z"), "thinkcentre-m75q-gen5": ("Lenovo", r"ThinkCentre M75q Gen 5\b")}
 
 
 class Machine:
@@ -24,11 +24,11 @@ class Machine:
         tree = files.text("/proc/device-tree/model")
         version = dmi["product_version"]
         if self.maker == "Lenovo" and re.search(r"[A-Za-z]{3}", version):  # there the name is in the version, and the product is a code
-            family, product = version, product
+            family, product = version, "" if re.fullmatch(r"\w{4}S\w{5}", product) else product  # 13E1S00R00 is an order code, nobody calls it that
         product = re.sub(r"[ _](\w+)_\1$", r" \1", product)  # ROG Flow Z13 GZ301ZE_GZ301ZE
         if product and dmi["board_name"] and f"({product.lower()})" in dmi["board_name"].lower():  # a desktop: the name is in the board
             product = re.sub(r"\s*\([^)]*\)$", "", dmi["board_name"])
-        self.model = tree or product or dmi["board_name"]
+        self.model = tree or product or (family if self.maker == "Lenovo" else "") or dmi["board_name"]
         self.series = family if family and family.lower() not in self.model.lower() and len(family) > 2 else ""
         self.board = " ".join(one for one in (MAKERS.get(dmi["board_vendor"].lower(), dmi["board_vendor"]), dmi["board_name"]) if one)
         self.bios = " ".join(one for one in (dmi["bios_version"], f"({dmi['bios_date']})" if dmi["bios_date"] else "") if one)

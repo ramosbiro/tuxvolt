@@ -2,6 +2,11 @@
 
 This project follows [semantic versioning](https://semver.org).
 
+## Unreleased
+
+- The Lenovo ThinkCentre M75q Gen 5 (Tiny) drawn in ink from Lenovo's own sheet and maintenance manual: the front and the back with every port where it really is, and inside the processor, the memory, the SSD and the fan in their places on the board.
+- A Lenovo is called by its name, without the order code (13E1S00R00) after it.
+
 ## 0.2.8 (2026-12-29, test build)
 
 - After an update of TuxVolt the HUD starts again by itself with the new version, with no need to turn it off and on.

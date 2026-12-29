@@ -189,6 +189,9 @@ export const PRODUCTS = {
   // inside, from the cooling film and the cut-away of the series (front view, 1 = 100 mm): the fans at the upper corners, the processor right of
   // the middle and the graphics left of it with its four GDDR6 below, the two LPDDR5 by the processor, the SSD 2230 under its door below the window, the battery across the bottom
   'flow-z13-2022': { kind: 'tablet', called: 'ROG Flow Z13', size: [3.02, 2.04], cpu: [.42, -.46, .5], gpu: [-.17, -.47, .36], memory: [.42, -.2, .42, .14], disk: [-.86, .68, .3, .22], drive: 'M.2 2230', battery: [.08, .62, 2.36, .74], net: [.02, -.78, .2, .14], ram: 'LPDDR5', fans: [[-1.11, -.44, .27], [1.16, -.44, .27]], build: 'flowZ13', far: 11.5, tilt: 1.12, rise: .02, shift: -.06, pivot: 1.0, alone: { far: 8.4, pivot: .02, tilt: 1.02 }, panel: '13.4"  1920 × 1200' },
+  // ThinkCentre M75q Gen 5 (Tiny): 179 x 182.9 x 36.5 mm with its feet (PSREF); the parts where the board of the Hardware Maintenance
+  // Manual has them (page 47, 0.56 mm a point): the AM5 socket behind on the right, the two SO-DIMM before it, the M.2 2280 along the left, with their contacts at the back
+  'thinkcentre-m75q-gen5': { kind: 'mini', called: 'ThinkCentre M75q Gen 5', size: [1.79, 1.829], cpu: [.155, -.245, .42], gpu: [.52, -.245, .35], memory: [.38, .345, .70, .30], disk: [-.71, .01, .8, .22], drive: 'M.2 2280', battery: null, net: [-.64, -.77, .16, .2], wifi: [-.6, .555, .3, .22], fans: [[.38, .3, .33]], build: 'thinkTiny', far: 5.7, tilt: .5, turn: -.5, rise: .05, shift: -.02 },
   'legion-go': { kind: 'handheld', called: 'Legion Go 1', size: [2.0, 1.22], cpu: [-.38, -.34, .36], gpu: [.0, -.34, .25], memory: [-.14, .0, .6, .17], disk: [-.82, .26, .45, .236], battery: [.22, .33, 1.54, .36], net: [-.84, -.12, .2, .14], drive: 'M.2 2242', slot: [-.37, -.585], flash: [-.77, -.47, .062, .08], panel: '8.8"  2560 × 1600', pads: '2.4 GHz', /* W25R256JW, 8 x 6 mm, measured from the processor on iFixit's photo of the board */ ram: 'LPDDR5X', fans: [[.495, -.33, .19]], build: 'legionGo', quiet: true, far: 6.5, tilt: 1.14, rise: .03, shift: -.075, back: true },
 };
 
@@ -430,7 +433,7 @@ export class Scene {
       Object.assign(put('battery', g, b[0], b[1]), { charge });
     }
     // network
-    if (info.net) { const d = K.net, g = new T.Group(); g.add(solid(plate(d[2], .03, d[3], .02), chip(.4), line)); Object.assign(put('net.' + info.net, g, d[0], d[1]), {}); }
+    if (info.net) { const d = K.wifi && /^wl/.test(info.net) ? K.wifi : K.net, g = new T.Group(); g.add(solid(plate(d[2], .03, d[3], .02), chip(.4), line)); Object.assign(put('net.' + info.net, g, d[0], d[1]), {}); }
     // the chip that keeps the BIOS, with its eight contacts
     if (P?.flash) { const [x, z, w, l] = P.flash, g = new T.Group(); g.add(solid(plate(w, .018, l, .006), ink(1, .8), hot)); for (let i = 0; i < 8; i++) g.add(at(solid(plate(.009, .008, .012, .002), chip(.8), null), ((i % 4) - 1.5) * .0135, 0, (i < 4 ? -1 : 1) * (l / 2 + .005))); g.add(at(this._stamp('BIOS', w * .86, .024), 0, .0115, 0)); put('bios', g, x, z); this.parts.bios.anchor.position.y = .05; }
     // fans, and the air they push out
@@ -581,6 +584,56 @@ export class Scene {
       [[-1, -.28], [1, .2]].forEach(([s, z]) => { face.add(at(solid(new T.CylinderGeometry(.16, .19, .12, 32), chip(.5), line), s * W * .385, .08, z * D)); });
       [[0, 1], [1, 0], [0, -1], [-1, 0]].forEach(([x, z]) => { face.add(at(solid(new T.CylinderGeometry(.055, .055, .05, 20), chip(.65), null), W * .385 + x * .12, .05, -.26 * D + z * .12)); face.add(at(solid(plate(.09, .04, .09, .015), chip(.55), null), -W * .385 + x * .1, .04, .22 * D + z * .1)); });
     }
+  }
+
+  /**
+   * Lenovo ThinkCentre M75q Gen 5 (Tiny), in ink over its own parts. Front and back from the photos of the PSREF sheet, in mm from the
+   * middle and from the bottom of the case; what is inside, from the board drawn in the Hardware Maintenance Manual.
+   */
+  _thinkTiny(layer) {
+    const body = this.body, M = v => v / 100, strong = rim(.6, 1.15), fine = rim(.5, .8), glow = rim(.72, 1.7), red = rim(.95, 1.3), darker = ink(.6);
+    for (const m of [strong, fine, glow, red]) m.side = T.DoubleSide;
+    body.rotation.set(0, 0, 0); body.position.y = 0;
+    const W = 89.5, H = 91.45, LOW = -.17, TOP = .175;
+    const round = (x, y, w, h, r) => [[x + w - r, y + r, -90], [x + w - r, y + h - r, 0], [x + r, y + h - r, 90], [x + r, y + r, 180]].flatMap(([cx, cy, from]) => Array.from({ length: 6 }, (_, i) => { const a = (from + i * 18) * Math.PI / 180; return [cx + r * Math.cos(a), cy + r * Math.sin(a)]; }));
+    const circle = (x, y, r, n = 32) => Array.from({ length: n }, (_, i) => [x + r * Math.cos(i / n * 2 * Math.PI), y + r * Math.sin(i / n * 2 * Math.PI)]);
+    const P = list => list.map(([x, y]) => [M(x), M(y)]), stroke = (list, width, closed, material) => new T.Mesh(pen(P(list), width * 1.8, closed), material);
+    const draw = (to, list, y, width = .007, closed = true, material = fine) => { const m = stroke(list, width, closed, material); m.position.y = y; to.add(m); return m; };
+    const block = (list, low, high, material) => { const g = new T.ExtrudeGeometry(new T.Shape(P(list).map(([x, z]) => new T.Vector2(x, -z))), { depth: high - low, bevelEnabled: false }); g.rotateX(-Math.PI / 2); g.translate(0, low, 0); return new T.Mesh(g, material); };
+    // a wall: drawn with x to the right as seen from the front, and y up from the bottom of the case
+    const wall = (to, z) => { const g = new T.Group(); g.rotation.x = Math.PI / 2; g.position.set(0, LOW, M(z)); to.add(g); return (list, width = .006, closed = true, material = fine) => { const m = stroke(list.map(([x, y]) => [x, -y]), width, closed, material); g.add(m); return m; }; };
+    const box = (cx, cy, w, h, r = .8) => round(cx - w / 2, cy - h / 2, w, h, r), frame = round(-W, -H, 179, 182.9, 4), high = 34.5;
+
+    // the chassis: the floor with its four feet, and the back with every port
+    const base = layer(new T.Group(), 0, -.42); base.add(block(frame, LOW, LOW + .008, darker)); draw(base, frame, LOW, .010, true, strong);
+    for (const x of [-77, 77]) for (const y of [-76, 76]) base.add(at(solid(new T.CylinderGeometry(.055, .045, .02, 20), darker, fine), M(x), LOW - .011, M(y)));
+    const back = wall(base, -H - .3), from = px => (771 - px) * .1195, up = px => (680 - px) * .1195, hole = (x0, y0, x1, y1, r = .6, width = .006, material = strong) => back(box((from(x0) + from(x1)) / 2, (up(y0) + up(y1)) / 2, Math.abs(from(x0) - from(x1)), up(y0) - up(y1), r), width, true, material); // points of the photo of the back
+    back(box(0, high / 2, 177, high - 1, 2), .008, true, strong);
+    for (let n = 0; n < 11; n++) for (const [a, b] of [[430, 478], [486, 532]]) hole(110 + n * 54.6, a, 155 + n * 54.6, b, .3, .005, fine); // the way out of the hot air, behind the heat sink
+    hole(745, 434, 805, 460); back(circle(from(749), up(502), 4.5), .006); // the lock, and the screw of the cover
+    for (const x of [985, 1270]) { hole(x - 88, 428, x + 88, 517, 4, .005, fine); for (const s of [-104, 104]) back(circle(from(x + s), up(470), 1.9, 16), .004); } // the two optional ports, closed
+    for (const [x, y, r] of [[77, 456, 2], [1456, 456, 2], [92, 582, 3.2], [1441, 580, 3.3]]) back(circle(from(x), up(y), r, 20), .005);
+    hole(150, 565, 264, 620, .8, .007); hole(178, 580, 236, 606, .3, .004, fine); // power
+    back([[298, 568], [452, 568], [452, 620], [318, 620], [298, 602]].map(([x, y]) => [from(x), up(y)]), .007, true, strong); // DisplayPort
+    back([[668, 568], [795, 568], [795, 594], [776, 615], [687, 615], [668, 594]].map(([x, y]) => [from(x), up(y)]), .007, true, strong); // HDMI
+    for (const [a, b, y0, y1] of [[500, 620, 556, 612], [826, 940, 560, 610], [970, 1083, 560, 610], [1113, 1225, 560, 610]]) { hole(a, y0, b, y1, .5, .007); hole(a + 12, y0 + 12, b - 12, y0 + 24, .2, .004, fine); }
+    hole(1252, 570, 1388, 650, .5, .007); hole(1290, 562, 1350, 584, .3, .005, fine); // network
+    for (let n = 0; n < 8; n++) back([[from(1285 + n * 9), up(622)], [from(1285 + n * 9), up(642)]], .004, false, glow);
+
+    // the fan that blows over the heat sink, above the memory: it has no reading of its own, so it is only drawn
+    if (!this.parts.fans) { const fan = layer(new T.Group(), 0, .3), y = .11; for (const [r, w, m] of [[40, .008, strong], [33, .005, fine], [11, .006, strong]]) draw(fan, circle(38, 30, r, 48), y, w, true, m); for (let n = 0; n < 23; n++) { const a = n / 23 * 2 * Math.PI, spot = (r, t) => [38 + r * Math.cos(a + t), 30 + r * Math.sin(a + t)]; draw(fan, [spot(12, 0), spot(22, .16), spot(32, .42)], y, .0035, false); } }
+
+    // the cover: the top, the sides and the front, with the bars of its grille and the ports
+    const cover = layer(new T.Group(), 0, .78); cover.add(block(frame, TOP - .008, TOP, shell(.4, .22))); draw(cover, frame, TOP + .001, .012, true, strong); draw(cover, round(-W + 2.5, -H + 2.5, 174, 177.9, 3), TOP + .001, .004);
+    for (const x of [-W, W]) for (const y of [-H + 4, H - 4]) { const post = new T.Mesh(new T.CylinderGeometry(.004, .004, TOP - LOW, 6), strong); cover.add(at(post, M(x), (TOP + LOW) / 2, M(y))); }
+    const front = wall(cover, H + .3), y0 = 8.2;
+    front(box(0, high / 2, 179, high, 2.5), .010, true, strong); front([[-W, 16.2], [W, 16.2]], .008, false, strong);
+    for (let n = 0; n < 5; n++) front(box(0, 18 + n * 4.02, 178, 1.6, .5), .005, true, n === 4 ? strong : fine);
+    front(circle(4.1, y0, 3.2, 24), .007, true, strong); front(circle(4.1, y0, 1.7, 16), .004); // headphones and microphone
+    for (const x of [19.4, 37.7]) { front(box(x, y0, 13.5, 6, .6), .007, true, strong); front(box(x, y0 + 1, 11, 1.7, .2), .004); } // USB-A 10 Gbps, the second always on
+    front(box(53.8, y0, 10, 4.2, 2.1), .007, true, strong); front(box(53.8, y0, 6.6, .9, .4), .004); // USB-C 10 Gbps
+    front(circle(63.8, y0, .9, 12), .006, true, glow); front(circle(74.5, y0, 5.8, 40), .009, true, strong); front(circle(74.5, y0, .9, 12), .006, true, glow); // the light of the disk, and the power button with its own
+    front(circle(52, 32.6, .7, 10), .006, true, red); // the red light above
   }
 
   /**
@@ -991,7 +1044,7 @@ export class Scene {
       if (wide >= 1) this.goal.shift = .13; if (view) { this.goal.far *= 1.3; } }
     else if (this.star) { this.openGoal = 0; this.goal = { turn: 0, tilt: view === 'pad' ? this.follow ? 1.565 : 1.0 : 1.14, far: view === 'pad' ? 8 : 9.2, shift: view === 'pad' ? .13 : .115, rise: .02 }; }
     else if (view) { this.openGoal = view === 'computer' ? 1 : this.product ? .12 : .35; this.goal = { turn: view === 'processes' ? .6 : .5, tilt: stand ? .18 : view === 'sensors' ? 1.2 : .7, far: (view === 'computer' ? 10 : 9) * narrow, shift: wide < 1 ? 0 : .24, rise: wide < 1 ? .26 : 0 }; }
-    else if (this.product) { const f = this.framing(); this.openGoal = .03; this.goal = { turn: 0, tilt: f.tilt, far: f.far * narrow, shift: wide < 1 ? 0 : this.product.shift || 0, rise: this.product.rise }; } // a real machine: whole, from the front, as in the maker's photo
+    else if (this.product) { const f = this.framing(); this.openGoal = .03; this.goal = { turn: f.turn || 0, tilt: f.tilt, far: f.far * narrow, shift: wide < 1 ? 0 : this.product.shift || 0, rise: this.product.rise }; } // a real machine: whole, from the front, as in the maker's photo
     else { this.openGoal = .55; this.goal = { turn: this.kind === 'laptop' ? -.42 : -.5, tilt: stand ? .16 : .56, far: ({ desktop: 9.6, tower: 11.6, allinone: 9.6, mini: 7.2 }[this.kind] || (this.kind === 'laptop' ? 10.2 : this.kind === 'tablet' ? 9.4 : 8.8)) * narrow, shift: 0, rise: .085 }; }
   }
   /** How a real machine is framed: a Flow Z13 without its keyboard cover is only the tablet. */

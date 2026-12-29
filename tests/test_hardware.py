@@ -33,6 +33,12 @@ class OnFakes(unittest.TestCase):
         self.assertEqual((laptop.name, laptop.maker, laptop.kind), ("ASUS ROG Flow Z13 GZ301ZE", "ASUS", "tablet"))
         self.assertEqual((desktop.name, desktop.kind), ("MSI MAG X670E TOMAHAWK WIFI", "desktop"))
 
+    def test_thinkcentre(self):
+        for name, text in (("sys_vendor", "LENOVO"), ("product_name", "13E1S00R00"), ("product_version", "ThinkCentre M75q Gen 5"), ("product_family", "ThinkCentre M75q Gen 5"), ("chassis_type", "35")):
+            self.desktop.put(f"/sys/class/dmi/id/{name}", text)
+        tiny = Machine(Files(self.desktop.root))
+        self.assertEqual((tiny.name, tiny.kind, tiny.product), ("Lenovo ThinkCentre M75q Gen 5", "mini", "thinkcentre-m75q-gen5"))
+
     def test_processor(self):
         cpu = Cpu(Files(self.laptop.root))
         self.assertEqual((cpu.cores, cpu.threads, len(cpu.efficient)), (14, 20, 8))
