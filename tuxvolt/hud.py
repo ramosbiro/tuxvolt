@@ -314,6 +314,8 @@ def run():
     except (ValueError, ImportError):
         GtkLayerShell = None
 
+    GLib.set_prgname("tuxvolt-hud")  # the name the desktop knows the panel by (also the namespace of its layer)
+
     class App(Gtk.Application):
         def __init__(self):
             super().__init__(application_id=HUD_ID, flags=Gio.ApplicationFlags.FLAGS_NONE)
@@ -363,9 +365,18 @@ def Panel(app, layer_shell):
             self.sampler.heard.append(self._heard)
             self.sampler.start()
             GLib.timeout_add_seconds(1, self._look)
+            # a change in TuxVolt shows at once, not at the next second: the settings file is watched
+            from gi.repository import Gio
+            self.watch = Gio.File.new_for_path(os.path.dirname(self.config.path)).monitor_directory(Gio.FileMonitorFlags.WATCH_MOVES, None)
+            self.watch.connect("changed", self._changed)
             GLib.timeout_add_seconds(15, self._screen)
             self._screen()
             self._look()
+
+        def _changed(self, _monitor, one, other, _event):
+            names = {f.get_basename() for f in (one, other) if f}
+            if os.path.basename(self.config.path) in names:
+                GLib.idle_add(lambda: self._look() and False)
 
         def _screen(self):
             """The refresh rate, for the full level; asked of the desktop now and then, away from the window."""
@@ -495,15 +506,16 @@ def Panel(app, layer_shell):
             k, text = mine.scale, mine.text
             w, h = self.get_allocated_width(), self.get_allocated_height()
             r = min(12 * k, h / 2 - 1)
-            top, bottom, left, right = anchors(self.config["hud_place"])
-            flush = mine.margin == 0  # glued to the edge: the corners on it are square
-            corner = lambda on: 0 if flush and on else r  # noqa: E731
-            tr, br, bl, tl = corner(top or right), corner(bottom or right), corner(bottom or left), corner(top or left)
+            top, bottom, left, right = (on and mine.margin == 0 for on in anchors(self.config["hud_place"]))
+            # glued to an edge: that side runs past the screen, so the background reaches the last pixel and the border
+            # of that side is out of sight; the lines across it go all the way, and the corners on it are square
+            x0, x1, y0, y1 = (-2 if left else .5), (w + 2 if right else w - .5), (-2 if top else .5), (h + 2 if bottom else h - .5)
+            tr, br, bl, tl = (0 if a or b else r for a, b in ((top, right), (bottom, right), (bottom, left), (top, left)))
             cr.new_sub_path()
-            cr.arc(w - tr - .5, tr + .5, tr, -math.pi / 2, 0)
-            cr.arc(w - br - .5, h - br - .5, br, 0, math.pi / 2)
-            cr.arc(bl + .5, h - bl - .5, bl, math.pi / 2, math.pi)
-            cr.arc(tl + .5, tl + .5, tl, math.pi, 3 * math.pi / 2)
+            cr.arc(x1 - tr, y0 + tr, tr, -math.pi / 2, 0)
+            cr.arc(x1 - br, y1 - br, br, 0, math.pi / 2)
+            cr.arc(x0 + bl, y1 - bl, bl, math.pi / 2, math.pi)
+            cr.arc(x0 + tl, y0 + tl, tl, math.pi, 3 * math.pi / 2)
             cr.close_path()
             cr.set_source_rgba(*rgb(mine.bg), mine.alpha)
             if mine.border and mine.border_alpha:

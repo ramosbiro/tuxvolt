@@ -2,6 +2,12 @@
 
 This project follows [semantic versioning](https://semver.org).
 
+## 0.2.6 (2026-12-29, test build)
+
+- The HUD follows a change in TuxVolt at once (place, distance, colors, size), instead of at the next second.
+- Glued to the edge, its background and border reach the last pixel of the screen, with no line of light between them.
+- The panel is called tuxvolt-hud on the desktop, so effects that round the corners of windows can leave it out by that name.
+
 ## 0.2.5 (2026-12-29, test build)
 
 - With no ASUS gear plugged in, the side bar no longer shows an empty "Gear" heading between Computer and Settings.
