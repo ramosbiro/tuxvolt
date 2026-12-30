@@ -57,6 +57,20 @@ def _gear_command():
         return None
     return f"sudo install -m644 {rule} /etc/udev/rules.d/ && sudo udevadm control --reload && sudo udevadm trigger"
 
+def fit(window, width, height):
+    """The window never opens larger than the screen: what does not fit, with its title and the bar of the desktop, opens
+    maximized, that is the size the desktop itself knows."""
+    display = Gdk.Display.get_default()
+    screens = [display.get_monitor(i).get_geometry() for i in range(display.get_n_monitors())] if display else []
+    if screens:
+        screen = min(screens, key=lambda one: one.width * one.height)
+        most = screen.width - 24, screen.height - 110
+        if width > most[0] or height > most[1]:
+            window.maximize()
+        width, height = min(width, most[0]), min(height, most[1])
+    window.set_default_size(width, height)
+
+
 class App(Gtk.Application):
     def __init__(self, root="/", nvidia=Nvidia, controls=system_controls.find):
         super().__init__(application_id=APP_ID)
@@ -113,12 +127,12 @@ class App(Gtk.Application):
         view.connect("web-process-terminated", lambda *_a: self._reload())
         view.load_uri("tuxvolt:///index.html")
         self.window = Gtk.ApplicationWindow(application=self, title="TuxVolt", icon_name=APP_ID)
-        self.window.set_default_size(*self.config["size"])
+        fit(self.window, *self.config["size"])
         self.window.set_size_request(360, 420)
         self.stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.SLIDE_LEFT_RIGHT, transition_duration=220)  # the program, and the pages of the gear makers over it
         self.stack.add_named(view, "main")
         self.window.add(self.stack)
-        self.window.connect("delete-event", lambda *_a: self.config.change(size=list(self.window.get_size())))
+        self.window.connect("delete-event", lambda *_a: None if self.window.is_maximized() else self.config.change(size=list(self.window.get_size())))
         self.window.connect("window-state-event", lambda _w, event: self.sampler.rest() if event.new_window_state & Gdk.WindowState.ICONIFIED else self.sampler.start())
         self.pad = Pad(lambda pads: self.tell(pads=pads))  # a controller, read from the kernel while the window is in use
         self.touch = Touch()  # and the fingers, all of them, in the game mode
