@@ -335,6 +335,7 @@ def Panel(app, layer_shell):
     import threading
     from .config import Config
     from .sampler import Sampler
+    from .update import keep
 
     class _Panel(Gtk.Window):
         def __init__(self):
@@ -363,6 +364,7 @@ def Panel(app, layer_shell):
             self.lines, self.history, self.cores, self.place, self.size, self.look, self.screen = [], {}, [], None, (1, 1), None, None
             self.rapl, self.now = Rapl(), {}
             self.born = os.stat(__file__).st_mtime
+            keep(self.config)
             self.sampler = Sampler(every=1.0)
             self.sampler.wanted = False
             self.sampler.heard.append(self._heard)

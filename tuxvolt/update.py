@@ -8,6 +8,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import tarfile
 import tempfile
 import threading
@@ -126,6 +127,15 @@ def install(version):
         return subprocess.run(command, env={**os.environ, "DEBIAN_FRONTEND": "noninteractive"}, check=False).returncode
 
 
+def look(config, kind):
+    """What there is for this kind of installation, newer or not: (version, file name, sha256), or None."""
+    where = RELEASES + "/latest/download/SHA256SUMS"
+    if config.get("test_builds"):  # the person asked for test builds: the newest release of all, stable or not
+        tag = newest_tag(fetch(LISTING, 1 << 21, "sha256", None).decode())
+        where = f"{RELEASES}/download/v{tag}/SHA256SUMS" if tag else where
+    return newest(fetch(where, 1 << 16, "sha256", None).decode(), kind)
+
+
 class Updater:
     """One state at a time, always changed in the main loop: None, looking, downloading, latest, ready, installing, failed
     or other (somebody else updates this copy). `progress` goes from 0 to 1 while something is downloaded, or is None. `idle()` tells whether nothing of ours is on the screen: only then a
@@ -158,11 +168,7 @@ class Updater:
             kind = kind_of()
             if not kind or kind != "home" and not os.path.exists(HELPER):
                 return "other", None, None
-            where = RELEASES + "/latest/download/SHA256SUMS"
-            if self.config.get("test_builds"):  # the person asked for test builds: the newest release of all, stable or not
-                tag = newest_tag(fetch(LISTING, 1 << 21, "sha256", None).decode())
-                where = f"{RELEASES}/download/v{tag}/SHA256SUMS" if tag else where
-            found = newest(fetch(where, 1 << 16, "sha256", None).decode(), kind)
+            found = look(self.config, kind)
             if not found:
                 return "failed", None, None
             if numbers(found[0]) <= numbers(__version__):
@@ -244,3 +250,55 @@ class Updater:
                 replace_home(self._content, HERE)
             except (OSError, Damaged, tarfile.TarError):
                 pass
+
+
+def in_background(config, window_open):
+    """`tuxvolt --update`, called every hour by the timer of the user (see timer()), for who seldom opens the window: a copy
+    in the home folder is replaced in silence, and the HUD and the automations start again by themselves with the new one.
+    For a package, that needs the password, a notice tells it once for each version. An open window looks for itself."""
+    if not config["updates"] or window_open:
+        return 0
+    try:
+        kind = kind_of()
+        found = kind and look(config, kind)
+        if not found or numbers(found[0]) <= numbers(__version__):
+            return 0
+        if kind == "home":
+            replace_home(package(found[0], kind)[1], HERE)
+        elif config["told"] != found[0]:
+            from .i18n import _
+            from .rules import notify
+            notify(_("update_ready").format(found[0]))
+            config.change(told=found[0])
+    except (OSError, ValueError, Damaged, tarfile.TarError):
+        return 1
+    return 0
+
+
+def lasting(command):
+    """Whether the program is in a place where it stays. In some systems /home is a link: both sides without links."""
+    return os.path.basename(command) == "tuxvolt" and command.startswith(("/usr/", os.path.realpath(os.path.expanduser("~/.local")) + os.sep))
+
+
+def timer(on, command=None):
+    """The hourly timer, in the folder of the user. Without systemd, only the open window looks for new versions."""
+    command = command or os.path.realpath(sys.argv[0])
+    if not lasting(command) or not shutil.which("systemctl") or not os.path.isdir("/run/systemd/system"):
+        return
+    folder = os.path.join(GLib.get_user_config_dir(), "systemd", "user")
+    units = {"tuxvolt-update.service": f"[Unit]\nDescription=TuxVolt update\n\n[Service]\nType=oneshot\nExecCondition=/usr/bin/test -x {command}\nExecStart={command} --update\n",
+             "tuxvolt-update.timer": "[Unit]\nDescription=TuxVolt update, every hour\n\n[Timer]\nOnStartupSec=6min\nOnUnitActiveSec=1h\nRandomizedDelaySec=3min\n\n[Install]\nWantedBy=timers.target\n"}
+    try:
+        os.makedirs(folder, exist_ok=True)
+        for name, text in units.items():
+            with open(os.path.join(folder, name), "w", encoding="utf-8") as file:
+                file.write(text)
+        for words in (["daemon-reload"], ["enable", "--now", "tuxvolt-update.timer"] if on else ["disable", "--now", "tuxvolt-update.timer"]):
+            subprocess.run(["systemctl", "--user", *words], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=20, check=False)
+    except (OSError, subprocess.SubprocessError):
+        pass
+
+
+def keep(config):
+    """The timer as the person wants it, away from the main loop."""
+    threading.Thread(target=timer, args=(config["updates"],), daemon=True).start()

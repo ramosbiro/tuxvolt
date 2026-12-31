@@ -95,6 +95,12 @@ def main():
     elif words[:1] == ["--background"]:
         from .rules import background
         sys.exit(background())
+    elif words[:1] == ["--update"]:
+        from . import APP_ID
+        from .config import Config
+        from .rules import agent_running
+        from .update import in_background
+        sys.exit(in_background(Config(), agent_running(APP_ID)))
     elif words[:1] == ["--buttons"]:
         from .buttons import watch
         sys.exit(watch())
@@ -104,7 +110,7 @@ def main():
     elif words[:1] == ["report"]:
         report()
     elif words and words[0] in ("--help", "-h"):
-        print("tuxvolt            opens the window\ntuxvolt report     the computer in text\ntuxvolt --background  the automations, without the window\ntuxvolt --hud      the HUD over every window\ntuxvolt --version")
+        print("tuxvolt            opens the window\ntuxvolt report     the computer in text\ntuxvolt --background  the automations, without the window\ntuxvolt --hud      the HUD over every window\ntuxvolt --update   a newer version, if there is one\ntuxvolt --version")
     else:
         _leave_overlay()
         from .app import App

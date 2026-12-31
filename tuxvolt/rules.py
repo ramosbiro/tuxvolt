@@ -109,10 +109,10 @@ def notify(body):
         pass
 
 
-def agent_running():
+def agent_running(name=AGENT):
     try:
         bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
-        return bus.call_sync("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "NameHasOwner", GLib.Variant("(s)", (AGENT,)), None, 0, 1000, None).unpack()[0]
+        return bus.call_sync("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "NameHasOwner", GLib.Variant("(s)", (name,)), None, 0, 1000, None).unpack()[0]
     except GLib.Error:
         return False
 
@@ -144,8 +144,17 @@ def background():
     from . import controls
     from .config import Config
     from .hardware import Files
+    from .update import keep
     loop, files = GLib.MainLoop(), Files()
     config = Config()
+    born = os.stat(__file__).st_mtime
+    keep(config)
+
+    def updated():
+        try:
+            return os.stat(__file__).st_mtime != born
+        except OSError:
+            return False
 
     def owned(*_a):
         profile = controls.Profile(lambda: None)
@@ -153,6 +162,8 @@ def background():
 
         def tick():
             config.reload()
+            if updated():  # TuxVolt was updated: again, with the new code
+                os.execvp(command()[0], [*command(), "--background"])
             if not config["auto_background"]:
                 loop.quit()
                 return False

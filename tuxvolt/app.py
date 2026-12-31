@@ -33,7 +33,7 @@ from .pad import Pad  # noqa: E402
 from . import gear, hud, mouse, webhid  # noqa: E402
 from .touch import Touch  # noqa: E402
 from .sampler import Sampler  # noqa: E402
-from .update import Updater  # noqa: E402
+from .update import Updater, keep  # noqa: E402
 
 WEB = os.path.join(os.path.dirname(os.path.realpath(__file__)), "web")
 LINKS = {"website": "https://ramosbiro.github.io/tuxvolt/", "code": "https://github.com/ramosbiro/tuxvolt", "report": "https://github.com/ramosbiro/tuxvolt/issues/new/choose"}
@@ -93,6 +93,7 @@ class App(Gtk.Application):
         install.connect("activate", lambda *_a: (self.withdraw_notification("update"), self.updater.install()))
         self.add_action(install)
         self.updater.start()
+        keep(self.config)
         self.history = History()
         self._firmware = self._profile = None
         threading.Thread(target=lambda: GLib.idle_add(self._found_firmware, fwupd.read()), daemon=True).start()
@@ -337,6 +338,8 @@ class App(Gtk.Application):
             self.config.accept({name: value for name, value in wanted.items() if name in self._page_config()})
             if "auto_background" in wanted:
                 rules.autostart(self.config["auto_background"])
+            if "updates" in wanted:
+                keep(self.config)
             if "every" in wanted:
                 self.sampler.pace(self.config["every"])
             if any(name.startswith("hud") for name in wanted):

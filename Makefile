@@ -43,6 +43,8 @@ install-user:
 	sed -i 's|^Exec=tuxvolt|Exec=$(HOME)/.local/bin/tuxvolt|' $(HOME)/.local/share/applications/$(ID).desktop
 
 uninstall-user:
+	-systemctl --user disable --now tuxvolt-update.timer 2>/dev/null
+	rm -f $(HOME)/.config/systemd/user/tuxvolt-update.*
 	rm -rf $(HOME)/.local/share/tuxvolt
 	rm -f $(HOME)/.local/bin/tuxvolt $(HOME)/.local/share/applications/$(ID).desktop $(HOME)/.local/share/icons/hicolor/scalable/apps/$(ID).svg \
 	      $(HOME)/.local/share/metainfo/$(ID).metainfo.xml $(HOME)/.local/share/man/man1/tuxvolt.1
