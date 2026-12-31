@@ -60,4 +60,7 @@ Architecture, decisions, numbers and limits: **[TECHNOLOGY.md](TECHNOLOGY.md)**.
 
 Related projects: [asusctl](https://github.com/OpenGamingCollective/asusctl), [g-helper-linux](https://github.com/utajum/g-helper-linux), [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB).
 
+## Support
+This project is made by one person, in free time, and it is free, with no ads and no accounts. If it was useful to you, your support, of any amount, helps the work to go on. **[Support](https://ramosbiro.github.io/apoio/?lang=en)** (Pix, for Brazilian banks). A star or a report also helps.
+
 Independent project, with no link to any maker. Brands belong to their owners and are named only to tell which computer is which. Provided with no warranty, under the [GPL 3.0](LICENSE). By [Leandro Ramos](https://github.com/ramosbiro).
