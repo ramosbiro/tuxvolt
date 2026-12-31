@@ -16,7 +16,7 @@ for (const [name, way] of Object.entries(ways)) { const b = document.createEleme
 tabs.firstChild.click();
 document.querySelector('.cmd button').onclick = async e => { await navigator.clipboard.writeText(code.textContent); const b = e.currentTarget, was = b.textContent; b.textContent = '✓'; setTimeout(() => { b.textContent = was; }, 1400); };
 // the other languages, with the flags; without them the button above goes on
-import('/idiomas/vida.js?v=2').then(m => m.page(button, new URL('textos.js?v=1', document.baseURI).href, (k, say) => {
+import('/idiomas/vida.js?v=2').then(m => m.page(button, new URL('textos.js?v=2', document.baseURI).href, (k, say) => {
   speak(k === 'pt' ? 'pt' : 'en'); const other = language !== k; language = k;
   document.title = say('TuxVolt: a hardware control center for Linux');
   if (live && other) show();
