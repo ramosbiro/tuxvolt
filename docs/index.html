@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<script>/* a file that did not arrive is asked for again, and the page never stays bare */addEventListener('error',e=>{const t=e.target,u=t&&(t.href||t.src);if(!u||!/^(LINK|SCRIPT)$/.test(t.tagName))return;if(t.tagName==='LINK'){if(t.rel!=='stylesheet')return;const n=+(t.dataset.n||0)+1;if(n<5)setTimeout(()=>{const l=t.cloneNode();l.dataset.n=n;l.href=u.replace(/[?&]again=\d+/,'')+(u.replace(/[?&]again=\d+/,'').includes('?')?'&':'?')+'again='+n;t.replaceWith(l)},500*n)}else{try{const k='again'+location.pathname,n=+(sessionStorage[k]||0);if(n<2){sessionStorage[k]=n+1;setTimeout(()=>location.reload(),900*(n+1))}}catch{}}},true)</script>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>TuxVolt: a hardware control center for Linux</title>
 <meta name="description" content="Your computer in 3D, with its real parts, temperatures and fans, and the controls of its maker: power limit, fans, battery, controllers and BIOS. A hardware control center for Linux. Free and open source.">
@@ -15,7 +16,7 @@
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="preload" href="saira.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/idiomas/vida.css?v=2">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=e0e0106f">
 </head>
 <body>
 <header>
@@ -88,6 +89,6 @@
   <p data-pt="Feito em Python, GTK, WebKit, WebGL (three.js), D-Bus e InputPlumber, por Leandro Ramos. Licença GPL 3.0. Projeto independente, sem vínculo com nenhum fabricante; as marcas citadas são de seus donos.">Made in Python, GTK, WebKit, WebGL (three.js), D-Bus and InputPlumber, by Leandro Ramos. GPL 3.0 license. Independent project, with no link to any maker; the brands named belong to their owners.</p>
   <p><a href="https://ramosbiro.github.io/tuxkeys/">TuxKeys</a><a href="https://ramosbiro.github.io/tuxjoy/">TuxJoy</a><a href="https://ramosbiro.github.io/tuxgrid/">TuxGrid</a><a href="https://ramosbiro.github.io/tuxstyle/">TuxStyle</a><a href="https://ramosbiro.github.io/">ramosbiro.github.io</a></p>
 </footer>
-<script src="site.js"></script>
+<script src="site.js?v=0fce09a3"></script>
 </body>
 </html>
