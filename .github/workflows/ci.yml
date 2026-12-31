@@ -38,3 +38,13 @@ jobs:
           version=${GITHUB_REF_NAME#v}
           awk -v v="## $version " 'index($0, v) == 1 {on = 1; next} /^## / {on = 0} on' CHANGELOG.md > notes.md
           gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" dist/* --title "TuxVolt $version" --notes-file notes.md $(grep -q "^## $version .*test build" CHANGELOG.md && echo --prerelease)  # a pre-release made by hand stays as it is
+      - name: Stable
+        if: github.ref == 'refs/heads/main'
+        env: {GH_TOKEN: "${{ github.token }}"}
+        run: |  # a test build whose title in CHANGELOG.md no longer says so becomes the latest version, with the notes since the stable one before
+          version=$(sed -n 's/^__version__ = "\(.*\)"$/\1/p' tuxvolt/__init__.py)
+          grep -q "^## $version .*test build" CHANGELOG.md && exit 0
+          [ "$(gh release view "v$version" --json isPrerelease -q .isPrerelease 2>/dev/null)" = true ] || exit 0
+          before=$(gh release view --json tagName -q .tagName)
+          awk -v v="## $version " -v b="## ${before#v} " 'index($0, b) == 1 {exit} index($0, v) == 1 {on = 1} on' CHANGELOG.md > notes.md
+          gh release edit "v$version" --prerelease=false --latest --notes-file notes.md

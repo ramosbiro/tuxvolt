@@ -2,7 +2,7 @@
 
 This project follows [semantic versioning](https://semver.org).
 
-## 0.2.11 (2026-12-31, test build)
+## 0.2.11 (2026-12-31)
 
 - TuxVolt updates itself without its window open: a timer of the user looks every hour. The HUD and the automations start again by themselves with the new version. A package still asks for the password, and tells once that there is a new version. **Look for new versions**, in the settings, turns it off.
 
