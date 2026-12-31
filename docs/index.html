@@ -14,6 +14,7 @@
 <meta name="theme-color" content="#0a0618">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="preload" href="saira.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/idiomas/vida.css?v=2">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -26,7 +27,7 @@
   <div class="say">
     <h1 data-pt="O seu hardware, ao vivo e no seu controle">Your hardware, live and in your hands</h1>
     <p data-pt="O TuxVolt desenha em 3D a máquina em que está rodando, com as peças reais na cor da temperatura, e controla o que o fabricante deixa: TDP, ventoinhas, bateria, controles e BIOS. Para Linux, livre e de graça.">TuxVolt draws the machine it runs on in 3D, with its real parts in the color of their temperature, and controls what the maker lets: power limit, fans, battery, controllers and BIOS. For Linux, free and open source.</p>
-    <p class="go"><a class="key" href="#install" data-pt="Instalar">Install</a><a class="plain" href="https://github.com/ramosbiro/tuxvolt/releases/latest" data-pt="Baixar">Download</a></p>
+    <p class="go"><a class="key" href="#install" data-pt="Instalar">Install</a><a class="plain" href="https://github.com/ramosbiro/tuxvolt/releases/latest" data-pt="Baixar">Download</a><a class="help" href="https://ramosbiro.github.io/apoio/"><svg class="heart" width="20" height="18" viewBox="0 0 200 184" aria-hidden="true"><path d="M100 176C40 136 8 104 8 62C8 32 30 12 56 12C76 12 92 22 100 40C108 22 124 12 144 12C170 12 192 32 192 62C192 104 160 136 100 176Z"/></svg><span data-pt="Apoiar">Support</span></a></p>
   </div>
   <figure id="live">
     <div class="kinds" role="radiogroup" aria-label="Computer"><button role="radio" data-kind="tablet" aria-checked="true" data-pt="2 em 1">2-in-1</button><button role="radio" data-kind="laptop" aria-checked="false" data-pt="Notebook">Laptop</button><button role="radio" data-kind="desktop" aria-checked="false" data-pt="Computador de mesa">Desktop</button><button role="radio" data-kind="tower" aria-checked="false" data-pt="Full tower">Full tower</button><button role="radio" data-kind="allinone" aria-checked="false" data-pt="Tudo em um">All-in-one</button><button role="radio" data-kind="mini" aria-checked="false" data-pt="Mini PC">Mini PC</button><button role="radio" data-kind="handheld" aria-checked="false" data-pt="Portátil de jogos">Handheld</button></div>
@@ -74,11 +75,18 @@
   <p class="small" data-pt="Depois disso, a atualização é automática, com a sua permissão. Testado num Lenovo Legion Go com Bazzite e numa máquina virtual com Fedora KDE; os outros computadores, com dados simulados. Se rodar no seu, conte para nós.">After that it updates itself, with your permission. Tried on a Lenovo Legion Go with Bazzite and in a virtual machine with Fedora KDE; other computers with simulated data. If it runs on yours, tell us.</p>
   <p class="go"><a class="key" href="https://github.com/ramosbiro/tuxvolt/releases/latest" data-pt="Ir para as versões">Go to the releases</a><a class="plain" href="https://github.com/ramosbiro/tuxvolt/issues/new/choose" data-pt="Contar como foi">Tell us how it went</a></p>
 </section>
+
+<section class="support-band" id="donate"><div class="gift">
+  <div><h2 data-pt="Apoie o que você usa">Support what you use</h2>
+  <p data-pt="Eu os desenvolvo sozinho, nas horas livres. São gratuitos, sem anúncios e sem cadastro, porque uma boa ferramenta deve chegar a quem precisa dela.">I develop them alone, in my free time. They are free, with no ads and no accounts, because a good tool should reach those who need it.</p>
+  <p data-pt="Se algum deles facilitou o seu dia, o seu apoio ajuda a manter todos.">If one of them made your day easier, your support helps to keep them all.</p>
+  <a class="help" href="https://ramosbiro.github.io/apoio/"><svg class="heart" width="20" height="18" viewBox="0 0 200 184" aria-hidden="true"><path d="M100 176C40 136 8 104 8 62C8 32 30 12 56 12C76 12 92 22 100 40C108 22 124 12 144 12C170 12 192 32 192 62C192 104 160 136 100 176Z"/></svg><span data-pt="Quero apoiar">I want to support</span></a></div>
+  <div class="gift-heart" aria-hidden="true"><svg class="heart" width="300" height="276" viewBox="0 0 200 184" aria-hidden="true"><path d="M100 176C40 136 8 104 8 62C8 32 30 12 56 12C76 12 92 22 100 40C108 22 124 12 144 12C170 12 192 32 192 62C192 104 160 136 100 176Z"/></svg><img src="icon.svg" alt="" width="112" height="112" loading="lazy"></div>
+</div></section>
 </main>
 <footer>
   <p data-pt="Feito em Python, GTK, WebKit, WebGL (three.js), D-Bus e InputPlumber, por Leandro Ramos. Licença GPL 3.0. Projeto independente, sem vínculo com nenhum fabricante; as marcas citadas são de seus donos.">Made in Python, GTK, WebKit, WebGL (three.js), D-Bus and InputPlumber, by Leandro Ramos. GPL 3.0 license. Independent project, with no link to any maker; the brands named belong to their owners.</p>
   <p><a href="https://ramosbiro.github.io/tuxkeys/">TuxKeys</a><a href="https://ramosbiro.github.io/tuxgrip/">TuxGrip</a><a href="https://ramosbiro.github.io/tuxgrid/">TuxGrid</a><a href="https://ramosbiro.github.io/tuxstyle/">TuxStyle</a><a href="https://ramosbiro.github.io/">ramosbiro.github.io</a></p>
-  <p id="donate"><a href="https://ramosbiro.github.io/apoio/" data-pt="Apoie, se quiser">Support, if you wish</a></p>
 </footer>
 <script src="site.js"></script>
 </body>
