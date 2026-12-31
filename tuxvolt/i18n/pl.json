@@ -650,5 +650,10 @@
  "hud_border_alpha": "Krycie ramki",
  "hud_margin": "Odległość od krawędzi ekranu",
  "hud_glued": "Przyklejony",
- "hud_place_about": "Trzyma się wybranego rogu: po zmniejszeniu lub powiększeniu kurczy się i rośnie od niego. Przy 0 px przylega do krawędzi, z prostymi rogami po tej stronie."
+ "hud_place_about": "Trzyma się wybranego rogu: po zmniejszeniu lub powiększeniu kurczy się i rośnie od niego. Przy 0 px przylega do krawędzi, z prostymi rogami po tej stronie.",
+ "sup": "Wesprzyj ten projekt",
+ "sup_d": "Bezpłatny i bez reklam, tworzony przez jedną osobę w wolnym czasie.",
+ "sup_ask": "Czy był przydatny?",
+ "sup_yes": "Wesprzyj",
+ "sup_no": "Nie, dziękuję"
 }

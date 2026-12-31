@@ -231,3 +231,8 @@ pre.command{white-space:pre-wrap;word-break:break-all;font:13px/1.55 ui-monospac
 .rule.dpi{gap:12px}.rule.dpi b{flex:none;width:14px;color:var(--soft)}.rule.dpi input[type=range]{flex:1}.rule.dpi output{min-width:56px;text-align:right;font-variant-numeric:tabular-nums}.rule.dpi.on b{color:var(--accent,#fff)}
 
 .spots{display:grid;grid-template-columns:repeat(3,64px);grid-template-rows:repeat(3,40px);gap:6px;margin:10px 0;padding:8px;border:1px solid rgb(255 255 255/.18);border-radius:12px;width:max-content}.spot{border:1px solid rgb(255 255 255/.18);border-radius:8px;background:none;display:grid;place-items:center;cursor:pointer}.spot i{width:14px;height:8px;border-radius:3px;border:1px solid var(--soft)}.spot[aria-checked=true]{background:rgb(255 255 255/.15);border-color:var(--light)}.spot[aria-checked=true] i{background:var(--light);border-color:var(--light)}.spot:disabled{opacity:.35;cursor:default}.spot.screen{border:0}
+/* the heart of who wishes to support */
+.heart svg,#dock .love svg{display:block;width:26px;height:26px;fill:#ff4a3d;stroke:#ff4a3d;stroke-width:1.7;stroke-linejoin:round}#dock .love svg{width:24px;height:24px}
+#panel .ctl.card.love{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:4px 16px;padding:16px 18px;background:linear-gradient(100deg,rgb(255 74 61/.2),rgb(255 255 255/.035) 75%);border-color:rgb(255 74 61/.38)}.card.love .note{margin:2px 0 0}.love .key:last-child{background:#ff4a3d;color:#240503;font-weight:650}
+#ask .heart{display:grid;place-items:center;margin-bottom:10px}#ask .heart svg{width:46px;height:46px}#ask.love .both{display:flex;justify-content:center;gap:10px}
+@media (max-width:760px){#panel .ctl.card.love{grid-template-columns:auto 1fr}.card.love .key{grid-column:1/-1}}

@@ -650,5 +650,10 @@
  "hud_border_alpha": "Opacidad del borde",
  "hud_margin": "Distancia al borde de la pantalla",
  "hud_glued": "Pegado",
- "hud_place_about": "Se queda sujeto a la esquina elegida: al hacerlo más pequeño o más grande, encoge y crece desde ahí. Con 0 px queda pegado al borde, con las esquinas rectas de ese lado."
+ "hud_place_about": "Se queda sujeto a la esquina elegida: al hacerlo más pequeño o más grande, encoge y crece desde ahí. Con 0 px queda pegado al borde, con las esquinas rectas de ese lado.",
+ "sup": "Apoya este proyecto",
+ "sup_d": "Gratis y sin anuncios, hecho por una persona en su tiempo libre.",
+ "sup_ask": "¿Te ha sido útil?",
+ "sup_yes": "Apoyar",
+ "sup_no": "No, gracias"
 }

@@ -650,5 +650,10 @@
  "hud_border_alpha": "Độ mờ của viền",
  "hud_margin": "Khoảng cách tới mép màn hình",
  "hud_glued": "Sát mép",
- "hud_place_about": "Bảng bám vào góc đã chọn: khi thu nhỏ hay phóng to, nó co và giãn từ đó. Ở 0 px nó sát mép, các góc phía đó vuông."
+ "hud_place_about": "Bảng bám vào góc đã chọn: khi thu nhỏ hay phóng to, nó co và giãn từ đó. Ở 0 px nó sát mép, các góc phía đó vuông.",
+ "sup": "Ủng hộ dự án này",
+ "sup_d": "Miễn phí, không quảng cáo, do một người làm trong thời gian rảnh.",
+ "sup_ask": "Ứng dụng có hữu ích với bạn không?",
+ "sup_yes": "Ủng hộ",
+ "sup_no": "Không, cảm ơn"
 }

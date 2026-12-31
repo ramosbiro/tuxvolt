@@ -650,5 +650,10 @@
  "hud_border_alpha": "Kenarlık opaklığı",
  "hud_margin": "Ekran kenarına uzaklık",
  "hud_glued": "Yapışık",
- "hud_place_about": "Seçilen köşeye tutunur: küçültülünce ya da büyütülünce oradan küçülür ve büyür. 0 px'de kenara yapışır, o taraftaki köşeler düz olur."
+ "hud_place_about": "Seçilen köşeye tutunur: küçültülünce ya da büyütülünce oradan küçülür ve büyür. 0 px'de kenara yapışır, o taraftaki köşeler düz olur.",
+ "sup": "Bu projeyi destekle",
+ "sup_d": "Ücretsiz ve reklamsız, tek bir kişi tarafından boş zamanında yapıldı.",
+ "sup_ask": "İşine yaradı mı?",
+ "sup_yes": "Destekle",
+ "sup_no": "Hayır, teşekkürler"
 }

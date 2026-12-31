@@ -4,7 +4,7 @@
 
 TuxVolt is a hardware control center for Linux that draws the computer it runs on in 3D, with its real parts in the color of their temperature. The hard part is variety: each maker, driver and system service exposes the hardware in its own way. The program has to discover what exists, read it without disturbing it and change it without running as root.
 
-This document describes version 0.2.12.
+This document describes version 0.2.13.
 
 ## Stack
 
@@ -68,7 +68,7 @@ Problem: who only uses the HUD seldom opens the window, and stayed on an old ver
 
 ## Numbers
 
-Measured in the repository at version 0.2.12.
+Measured in the repository at version 0.2.13.
 
 | What was counted | Value |
 |---|---|

@@ -32,6 +32,7 @@ export async function demo(receive) {
   for (let n = 0; n < 90; n++) step();
   setInterval(step, 1000);
   return what => {
+    if (what.do === 'open' && what.link === 'support') window.open('https://ramosbiro.github.io/apoio/', '_blank', 'noopener');
     if (what.do === 'control') { const c = controls.find(c => c.id === what.id); c.value = what.value; receive({ control: { id: c.id, value: c.value, worked: true, note: '' } }); }
     if (what.do === 'config') { config = { ...config, ...what.values }; receive({ config }); }
     if (what.do === 'want') { wanted = what.processes; }

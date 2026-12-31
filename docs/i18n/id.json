@@ -650,5 +650,10 @@
  "hud_border_alpha": "Opasitas garis tepi",
  "hud_margin": "Jarak dari tepi layar",
  "hud_glued": "Menempel",
- "hud_place_about": "Panel tetap di sudut yang dipilih: saat diperkecil atau diperbesar, ia menyusut dan membesar dari sana. Pada 0 px ia menempel di tepi, dengan sudut lurus di sisi itu."
+ "hud_place_about": "Panel tetap di sudut yang dipilih: saat diperkecil atau diperbesar, ia menyusut dan membesar dari sana. Pada 0 px ia menempel di tepi, dengan sudut lurus di sisi itu.",
+ "sup": "Dukung proyek ini",
+ "sup_d": "Gratis dan tanpa iklan, dibuat oleh satu orang di waktu luangnya.",
+ "sup_ask": "Apakah ini bermanfaat bagi Anda?",
+ "sup_yes": "Dukung",
+ "sup_no": "Tidak, terima kasih"
 }

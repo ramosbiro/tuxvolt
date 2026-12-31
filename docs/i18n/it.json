@@ -650,5 +650,10 @@
  "hud_border_alpha": "Opacità del bordo",
  "hud_margin": "Distanza dal bordo dello schermo",
  "hud_glued": "Attaccato",
- "hud_place_about": "Resta agganciato all'angolo scelto: rimpicciolito o ingrandito, si restringe e cresce da lì. A 0 px è attaccato al bordo, con gli angoli dritti da quel lato."
+ "hud_place_about": "Resta agganciato all'angolo scelto: rimpicciolito o ingrandito, si restringe e cresce da lì. A 0 px è attaccato al bordo, con gli angoli dritti da quel lato.",
+ "sup": "Sostieni questo progetto",
+ "sup_d": "Gratuito e senza pubblicità, fatto da una sola persona nel tempo libero.",
+ "sup_ask": "Ti è stato utile?",
+ "sup_yes": "Sostieni",
+ "sup_no": "No, grazie"
 }

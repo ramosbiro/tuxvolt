@@ -36,7 +36,13 @@ from .sampler import Sampler  # noqa: E402
 from .update import Updater, keep  # noqa: E402
 
 WEB = os.path.join(os.path.dirname(os.path.realpath(__file__)), "web")
-LINKS = {"website": "https://ramosbiro.github.io/tuxvolt/", "code": "https://github.com/ramosbiro/tuxvolt", "report": "https://github.com/ramosbiro/tuxvolt/issues/new/choose"}
+LINKS = {"support": "https://ramosbiro.github.io/apoio/", "website": "https://ramosbiro.github.io/tuxvolt/", "code": "https://github.com/ramosbiro/tuxvolt", "report": "https://github.com/ramosbiro/tuxvolt/issues/new/choose"}
+
+
+def in_game_mode():
+    return bool(os.environ.get("GAMESCOPE_WAYLAND_DISPLAY"))
+
+
 POLICY = "default-src tuxvolt:; style-src tuxvolt: 'unsafe-inline'; img-src tuxvolt: data: blob:; object-src 'none'; base-uri 'none'; form-action 'none'"
 
 
@@ -279,7 +285,7 @@ class App(Gtk.Application):
     def _do_hello(self, _what):
         self._ready = True
         cpu, machine = self.sampler.cpu, self.sampler.machine
-        self.tell(hello={"version": __version__, "fingers": machine.kind == "handheld" or bool(os.environ.get("GAMESCOPE_WAYLAND_DISPLAY")), "language": i18n.language(), "texts": i18n.texts(), "config": self._page_config(), "controls": [self._control(one) for one in self.controls], "system": machine.system(), "facts": facts(self.sampler, self.window.get_display()),
+        self.tell(hello={"version": __version__, "support": not in_game_mode(), "invite": self._invite(), "fingers": machine.kind == "handheld" or in_game_mode(), "language": i18n.language(), "texts": i18n.texts(), "config": self._page_config(), "controls": [self._control(one) for one in self.controls], "system": machine.system(), "facts": facts(self.sampler, self.window.get_display()),
                          "machine": {"name": machine.name, "maker": machine.maker, "kind": machine.kind, "virtual": machine.virtual, "product": machine.product}, "cpu": {"name": cpu.name, "full": cpu.full_name, "cores": cpu.cores, "threads": cpu.threads, "efficient": sorted(cpu.efficient), "top": cpu.top_clock},
                          "bios": _safe(lambda: firmware.attributes(self.sampler.files), []), "firmware": self._firmware, "profile": self._profile, "battery_days": self.history.days, "peripherals": _safe(peripherals.read, []), "disk_health": _safe(health.disks, {}), "panel": _safe(lambda: display.Panel().rates, []), "setup": _safe(machine_setup.can, False), "mangohud": _safe(hud.mangohud_found, False)})
         if self.config["hud"]:  # after an update, or when it was closed: the panel comes back
@@ -290,6 +296,17 @@ class App(Gtk.Application):
         self._look_again(everything=True)
         self._gear_last = None
         self._gear_now()
+
+    def _invite(self):
+        """Asked once, after two weeks of use, and never in the game mode, where nobody came to read."""
+        now = int(time.time())
+        if not self.config["since"]:
+            self.config.change(since=now)
+        if in_game_mode() or self.config["invited"] or now - self.config["since"] < 15 * 86400:
+            return False
+        self.config.change(invited=True)
+        return True
+
     def _read_profile(self):
         found = _safe(lambda: profile.read(self.sampler), [])
         GLib.idle_add(self._found_profile, found)

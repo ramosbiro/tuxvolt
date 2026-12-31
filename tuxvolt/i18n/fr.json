@@ -650,5 +650,10 @@
  "hud_border_alpha": "Opacité de la bordure",
  "hud_margin": "Distance au bord de l'écran",
  "hud_glued": "Collé",
- "hud_place_about": "Il reste accroché au coin choisi : plus petit ou plus grand, il rétrécit et grandit à partir de là. À 0 px il est collé au bord, avec les coins droits de ce côté."
+ "hud_place_about": "Il reste accroché au coin choisi : plus petit ou plus grand, il rétrécit et grandit à partir de là. À 0 px il est collé au bord, avec les coins droits de ce côté.",
+ "sup": "Soutenir ce projet",
+ "sup_d": "Gratuit et sans publicité, réalisé par une seule personne sur son temps libre.",
+ "sup_ask": "Vous a-t-il été utile ?",
+ "sup_yes": "Soutenir",
+ "sup_no": "Non, merci"
 }

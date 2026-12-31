@@ -650,5 +650,10 @@
  "hud_border_alpha": "Opacidade da borda",
  "hud_margin": "Distância da borda da tela",
  "hud_glued": "Colado",
- "hud_place_about": "Ele fica preso ao canto escolhido: ao diminuir ou aumentar o tamanho, encolhe e cresce a partir dele. Em 0 px fica colado na borda, com os cantos retos do lado dela."
+ "hud_place_about": "Ele fica preso ao canto escolhido: ao diminuir ou aumentar o tamanho, encolhe e cresce a partir dele. Em 0 px fica colado na borda, com os cantos retos do lado dela.",
+ "sup": "Apoie este projeto",
+ "sup_d": "Gratuito e sem anúncios, feito por uma pessoa nas horas livres.",
+ "sup_ask": "Foi útil para você?",
+ "sup_yes": "Apoiar",
+ "sup_no": "Não, obrigado"
 }

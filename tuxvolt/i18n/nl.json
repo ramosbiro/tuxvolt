@@ -650,5 +650,10 @@
  "hud_border_alpha": "Dekking van de rand",
  "hud_margin": "Afstand tot de rand van het scherm",
  "hud_glued": "Vast",
- "hud_place_about": "Het blijft aan de gekozen hoek: kleiner of groter gemaakt, krimpt en groeit het vanaf daar. Bij 0 px zit het tegen de rand, met rechte hoeken aan die kant."
+ "hud_place_about": "Het blijft aan de gekozen hoek: kleiner of groter gemaakt, krimpt en groeit het vanaf daar. Bij 0 px zit het tegen de rand, met rechte hoeken aan die kant.",
+ "sup": "Steun dit project",
+ "sup_d": "Gratis en zonder advertenties, door één persoon in de vrije tijd gemaakt.",
+ "sup_ask": "Had je er iets aan?",
+ "sup_yes": "Steunen",
+ "sup_no": "Nee, bedankt"
 }

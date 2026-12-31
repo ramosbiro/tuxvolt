@@ -650,5 +650,10 @@
  "hud_border_alpha": "Deckkraft des Rands",
  "hud_margin": "Abstand zum Bildschirmrand",
  "hud_glued": "Angedockt",
- "hud_place_about": "Es bleibt an der gewählten Ecke: kleiner oder größer gemacht, schrumpft und wächst es von dort aus. Bei 0 px liegt es direkt am Rand, mit eckigen Ecken auf dieser Seite."
+ "hud_place_about": "Es bleibt an der gewählten Ecke: kleiner oder größer gemacht, schrumpft und wächst es von dort aus. Bei 0 px liegt es direkt am Rand, mit eckigen Ecken auf dieser Seite.",
+ "sup": "Dieses Projekt unterstützen",
+ "sup_d": "Kostenlos und ohne Werbung, von einer Person in ihrer Freizeit gemacht.",
+ "sup_ask": "War es nützlich für dich?",
+ "sup_yes": "Unterstützen",
+ "sup_no": "Nein, danke"
 }

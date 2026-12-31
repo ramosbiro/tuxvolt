@@ -2,6 +2,10 @@
 
 This project follows [semantic versioning](https://semver.org).
 
+## 0.2.13 (2026-12-31)
+
+- A heart on the side bar, and at the top of the settings, opens the page to support the project, for whoever wishes to. After two weeks of use TuxVolt asks once, and never again. In the game mode there is none of it.
+
 ## 0.2.12 (2026-12-31)
 
 - Closing TuxVolt right after turning the touch screen off turns the touch on again. It could stay off until the computer started again.
