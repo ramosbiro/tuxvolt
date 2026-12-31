@@ -2,6 +2,11 @@
 
 This project follows [semantic versioning](https://semver.org).
 
+## 0.2.12 (2026-12-31)
+
+- Closing TuxVolt right after turning the touch screen off turns the touch on again. It could stay off until the computer started again.
+- How it is made: a technical overview of the program, in [English](TECHNOLOGY.md) and [Portuguese](TECNOLOGIA.md). The security page tells everything that asks for permission.
+
 ## 0.2.11 (2026-12-31)
 
 - TuxVolt updates itself without its window open: a timer of the user looks every hour. The HUD and the automations start again by themselves with the new version. A package still asks for the password, and tells once that there is a new version. **Look for new versions**, in the settings, turns it off.

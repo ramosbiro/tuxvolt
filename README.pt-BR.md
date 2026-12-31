@@ -50,7 +50,13 @@ Ele procura versões novas sozinho e instala com a sua permissão.
 
 ## Como é feito
 
-Python 3 com GTK e WebKit na janela; WebGL com [three.js](https://threejs.org) no holograma; `/proc`, `/sys`, hwmon e NVML nas leituras; D-Bus (power-profiles-daemon ou tuned, UPower, logind, PowerStation, Handheld Daemon, InputPlumber, asusd, fwupd, UDisks2) e os firmware-attributes do kernel nos controles; os controles do Legion Go lidos pela interface HID deles. Sem etapa de compilação. `python3 -m tests.fake desktop` abre com um computador simulado.
+- **Programa:** Python 3 com GTK e WebKit na janela, sem etapa de compilação.
+- **Holograma:** WebGL com [three.js](https://threejs.org) e shaders GLSL.
+- **Leituras:** `/proc`, `/sys`, hwmon e NVML. Os controles do Legion Go são lidos pela interface HID deles.
+- **Controles:** D-Bus (power-profiles-daemon ou tuned, UPower, logind, PowerStation, Handheld Daemon, InputPlumber, asusd, fwupd, UDisks2) e os firmware-attributes do kernel.
+- **Ideia central:** ler e alterar são partes separadas. Os leitores não precisam de root e aceitam um computador simulado: `python3 -m tests.fake desktop` abre um. As alterações passam pelos serviços do sistema e são lidas de volta.
+
+Arquitetura, decisões, números e limites: **[TECNOLOGIA.md](TECNOLOGIA.md)**.
 
 Projetos relacionados: [asusctl](https://github.com/OpenGamingCollective/asusctl), [g-helper-linux](https://github.com/utajum/g-helper-linux), [OpenRGB](https://gitlab.com/CalcProgrammer1/OpenRGB).
 

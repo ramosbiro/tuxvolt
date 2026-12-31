@@ -426,13 +426,6 @@ class App(Gtk.Application):
             GLib.idle_add(lambda said=said: self.tell(raw=said) and False)
         reader.wait()
 
-    def do_shutdown(self):
-        self._pad_rest()
-        for one in self.items:
-            if one.id == "finger":
-                one.rest()
-        Gtk.Application.do_shutdown(self)
-
     def _do_page(self, what):
         self._page, self._part = what.get("page"), str(what.get("part") or "").split(".")[0]
         if self._page == "part" and self._part in ("cpu", "gpu", "memory"):
@@ -462,6 +455,10 @@ class App(Gtk.Application):
 
     def do_shutdown(self):
         if hasattr(self, "sampler"):
+            self._pad_rest()
+            for one in self.items:
+                if one.id == "finger":
+                    one.rest()
             self.sampler.rest()
             self.updater.finish()
         if hasattr(self, "pad"):
