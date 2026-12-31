@@ -10,7 +10,7 @@ UDEVDIR ?= /usr/lib/udev/rules.d
 .PHONY: site check install install-user uninstall-user deb rpm dist clean
 
 check:
-	$(PYTHON) -m unittest discover -s tests
+	LANGUAGE=en LC_ALL=C.UTF-8 $(PYTHON) -m unittest discover -s tests
 
 install:
 	install -d $(APP)/hardware $(APP)/i18n $(APP)/web/vendor $(DESTDIR)$(PREFIX)/bin
