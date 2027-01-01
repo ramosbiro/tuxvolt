@@ -85,6 +85,23 @@ def _leave_overlay():
         pass  # with the overlay, then
 
 
+def _tray():
+    """The icon in the notification area: a touch opens the window, and the menu changes the power profile."""
+    from . import tray
+    from .controls import Profile
+    from .i18n import _
+    found = [None]
+
+    def menu(start, leave):
+        if not found[0]:  # the service of the profiles may come after the session
+            found[0] = Profile(lambda: None)
+        profile = found[0]
+        now = profile.value if profile else None
+        choices = [(_(one), lambda one=one: profile.set(one), one == now) for one in profile.options] if profile else []
+        return [*choices, *([None] if choices else []), ("TuxVolt", start, None), (_("leave"), leave, None)]
+    return tray.run(menu)
+
+
 def main():
     words = sys.argv[1:]
     if "--version" in words:
@@ -104,13 +121,15 @@ def main():
     elif words[:1] == ["--buttons"]:
         from .buttons import watch
         sys.exit(watch())
+    elif words[:1] == ["--tray"]:
+        sys.exit(_tray())
     elif words[:1] == ["--hud"]:
         from .hud import run
         sys.exit(run())
     elif words[:1] == ["report"]:
         report()
     elif words and words[0] in ("--help", "-h"):
-        print("tuxvolt            opens the window\ntuxvolt report     the computer in text\ntuxvolt --background  the automations, without the window\ntuxvolt --hud      the HUD over every window\ntuxvolt --update   a newer version, if there is one\ntuxvolt --version")
+        print("tuxvolt            opens the window\ntuxvolt report     the computer in text\ntuxvolt --background  the automations, without the window\ntuxvolt --hud      the HUD over every window\ntuxvolt --tray     the icon in the notification area\ntuxvolt --update   a newer version, if there is one\ntuxvolt --version")
     else:
         _leave_overlay()
         from .app import App

@@ -655,5 +655,7 @@
  "sup_d": "Ücretsiz ve reklamsız, tek bir kişi tarafından boş zamanında yapıldı.",
  "sup_ask": "İşine yaradı mı?",
  "sup_yes": "Destekle",
- "sup_no": "Hayır, teşekkürler"
+ "sup_no": "Hayır, teşekkürler",
+ "tray": "Bildirim alanında simge",
+ "tray_note": "TuxVolt uygulamasını açmak için saatin yanındaki simgeye dokunun. Sağ düğme güç profilini değiştirir."
 }

@@ -655,5 +655,7 @@
  "sup_d": "Gratis dan tanpa iklan, dibuat oleh satu orang di waktu luangnya.",
  "sup_ask": "Apakah ini bermanfaat bagi Anda?",
  "sup_yes": "Dukung",
- "sup_no": "Tidak, terima kasih"
+ "sup_no": "Tidak, terima kasih",
+ "tray": "Ikon di area notifikasi",
+ "tray_note": "Sentuh ikon di samping jam untuk membuka TuxVolt. Tombol kanan mengganti profil daya."
 }

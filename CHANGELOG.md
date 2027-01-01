@@ -2,6 +2,11 @@
 
 This project follows [semantic versioning](https://semver.org).
 
+## 0.3.0 (2027-01-01)
+
+- **Icon in the notification area**, beside the clock: a touch opens TuxVolt, and the right button changes the power profile without opening anything. Turn it on at the top of the settings. It is a small process of its own, so the window does not stay in memory.
+- The icon follows the colors of the panel, in KDE Plasma and in the other desktops that show these icons. GNOME needs the AppIndicator extension, and the settings have the link there.
+
 ## 0.2.13 (2026-12-31)
 
 - A heart on the side bar, and at the top of the settings, opens the page to support the project, for whoever wishes to. After two weeks of use TuxVolt asks once, and never again. In the game mode there is none of it.

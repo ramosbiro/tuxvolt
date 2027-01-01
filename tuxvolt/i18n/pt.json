@@ -655,5 +655,7 @@
  "sup_d": "Gratuito e sem anúncios, feito por uma pessoa nas horas livres.",
  "sup_ask": "Foi útil para você?",
  "sup_yes": "Apoiar",
- "sup_no": "Não, obrigado"
+ "sup_no": "Não, obrigado",
+ "tray": "Ícone na área de notificação",
+ "tray_note": "Toque no ícone ao lado do relógio para abrir o TuxVolt. O botão direito troca o perfil de energia."
 }

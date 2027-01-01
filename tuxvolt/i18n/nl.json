@@ -655,5 +655,7 @@
  "sup_d": "Gratis en zonder advertenties, door één persoon in de vrije tijd gemaakt.",
  "sup_ask": "Had je er iets aan?",
  "sup_yes": "Steunen",
- "sup_no": "Nee, bedankt"
+ "sup_no": "Nee, bedankt",
+ "tray": "Pictogram in het systeemvak",
+ "tray_note": "Raak het pictogram naast de klok aan om TuxVolt te openen. De rechterknop wisselt het energieprofiel."
 }

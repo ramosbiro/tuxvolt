@@ -655,5 +655,7 @@
  "sup_d": "Free and with no ads, made by one person in their free time.",
  "sup_ask": "Has it been useful to you?",
  "sup_yes": "Support",
- "sup_no": "No, thanks"
+ "sup_no": "No, thanks",
+ "tray": "Icon in the notification area",
+ "tray_note": "Touch the icon beside the clock to open TuxVolt. The right button changes the power profile."
 }

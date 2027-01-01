@@ -655,5 +655,7 @@
  "sup_d": "Miễn phí, không quảng cáo, do một người làm trong thời gian rảnh.",
  "sup_ask": "Ứng dụng có hữu ích với bạn không?",
  "sup_yes": "Ủng hộ",
- "sup_no": "Không, cảm ơn"
+ "sup_no": "Không, cảm ơn",
+ "tray": "Biểu tượng trong khu vực thông báo",
+ "tray_note": "Chạm vào biểu tượng cạnh đồng hồ để mở TuxVolt. Nút phải đổi cấu hình nguồn."
 }

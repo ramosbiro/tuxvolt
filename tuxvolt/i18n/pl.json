@@ -655,5 +655,7 @@
  "sup_d": "Bezpłatny i bez reklam, tworzony przez jedną osobę w wolnym czasie.",
  "sup_ask": "Czy był przydatny?",
  "sup_yes": "Wesprzyj",
- "sup_no": "Nie, dziękuję"
+ "sup_no": "Nie, dziękuję",
+ "tray": "Ikona w obszarze powiadomień",
+ "tray_note": "Dotknij ikony obok zegara, aby otworzyć TuxVolt. Prawy przycisk zmienia profil zasilania."
 }

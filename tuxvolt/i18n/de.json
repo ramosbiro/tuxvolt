@@ -655,5 +655,7 @@
  "sup_d": "Kostenlos und ohne Werbung, von einer Person in ihrer Freizeit gemacht.",
  "sup_ask": "War es nützlich für dich?",
  "sup_yes": "Unterstützen",
- "sup_no": "Nein, danke"
+ "sup_no": "Nein, danke",
+ "tray": "Symbol im Benachrichtigungsbereich",
+ "tray_note": "Das Symbol neben der Uhr antippen, um TuxVolt zu öffnen. Die rechte Taste wechselt das Energieprofil."
 }

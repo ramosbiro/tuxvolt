@@ -4,7 +4,7 @@
 
 O TuxVolt é uma central de hardware para Linux que desenha em 3D o computador em que roda, com as peças reais na cor da temperatura delas. A parte difícil é a variedade: cada fabricante, driver e serviço do sistema expõe o hardware de um jeito. O programa precisa descobrir o que existe, ler sem interferir e alterar sem rodar como root.
 
-Este documento descreve a versão 0.2.13.
+Este documento descreve a versão 0.3.0.
 
 ## Stack
 
